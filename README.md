@@ -24,6 +24,11 @@ O RunnerAuto automatiza tarefas repetitivas de gerenciamento de ports. Consulta 
 - Saves, backups, cache e ferramentas de diagnóstico.
 - Interface em português, inglês e espanhol, temas claro/escuro e notificações.
 
+  ### ☕ Apoie o projeto
+O RunnerAuto é um projeto independente e de código aberto. Contribuições voluntárias ajudam a manter o código e a infraestrutura.
+<p align="center"><a href="https://ko-fi.com/runnerauto"><img src="https://img.shields.io/badge/Ko--fi-Apoiar%20via%20Ko--fi-FF5E5B?style=for-the-badge&amp;logo=ko-fi&amp;logoColor=white" height="42" alt="Apoiar via Ko-fi"></a></p>
+<p align="center"><sub>O apoio não constitui compra de jogos, ports, acesso exclusivo ou garantia de suporte, atualizações ou serviços.</sub></p>
+
 <a id="player"></a>
 
 ## Usuário / Player
