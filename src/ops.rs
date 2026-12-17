@@ -906,34 +906,23 @@ pub fn available_drives(preferred: &Path) -> Vec<DriveCandidate> {
 
 /// Compara um executável com uma das pastas de jogo configuradas, sem shell externo.
 fn executable_is_in_game_dir(executable: &Path, game_dirs: &[PathBuf]) -> bool {
-    #[cfg(target_os = "windows")]
-    {
-        let normalize = |path: &Path| {
-            let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-            let mut normalized = resolved.to_string_lossy().replace('/', "\\").to_ascii_lowercase();
-            if let Some(stripped) = normalized.strip_prefix("\\\\?\\") {
-                normalized = stripped.to_string();
-            }
-            if let Some(stripped) = normalized.strip_prefix("\\??\\") {
-                normalized = stripped.to_string();
-            }
-            normalized
-        };
-        let image = normalize(executable);
-        game_dirs.iter().any(|dir| {
-            let base = normalize(dir);
+    // Process ownership is used by STOP. Never mix a canonical path with an
+    // unresolved path, and do not authorize a process when resolution fails.
+    let Ok(image) = fs::canonicalize(executable) else { return false; };
+    game_dirs.iter().any(|dir| {
+        let Ok(base) = fs::canonicalize(dir) else { return false; };
+        #[cfg(target_os = "windows")]
+        {
+            // Both paths now use the same canonical Windows namespace (including
+            // UNC paths). Retain the original ASCII case-insensitive comparison.
+            let image = image.to_string_lossy().replace('/', "\\").to_ascii_lowercase();
+            let base = base.to_string_lossy().replace('/', "\\").to_ascii_lowercase();
             let base = base.trim_end_matches('\\');
             image.starts_with(&format!("{}\\", base))
-        })
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        let resolved_executable = fs::canonicalize(executable).unwrap_or_else(|_| executable.to_path_buf());
-        game_dirs.iter().any(|dir| {
-            let resolved_dir = fs::canonicalize(dir).unwrap_or_else(|_| dir.clone());
-            resolved_executable.starts_with(resolved_dir)
-        })
-    }
+        }
+        #[cfg(not(target_os = "windows"))]
+        { image != base && image.starts_with(&base) }
+    })
 }
 
 #[cfg(target_os = "windows")]
@@ -1443,13 +1432,51 @@ mod tests {
 
     #[test]
     fn executable_directory_match_requires_a_child_path() {
-        let root = temp_dir("process-path");
-        let game_dir = root.join("Grand Theft Auto VI").join("game");
+        let root = tempfile::tempdir().unwrap();
+        let parent = root.path().join("Grand Theft Auto VI");
+        let game_dir = parent.join("game");
+        let backup_dir = parent.join("game-backup");
+        let nested_dir = game_dir.join("bin");
+        fs::create_dir_all(&nested_dir).unwrap();
+        fs::create_dir_all(&backup_dir).unwrap();
+        let exe = game_dir.join("game_scarlett_master.exe");
+        let nested_exe = nested_dir.join("game_scarlett_master.exe");
+        let outside_exe = backup_dir.join("game_scarlett_master.exe");
+        // Real files are required: Windows canonicalize() can otherwise
+        // resolve the directory but not the executable (e.g. a short TEMP path).
+        for path in [&exe, &nested_exe, &outside_exe] {
+            fs::write(path, b"test fixture; not executed").unwrap();
+        }
+        let dirs = [game_dir.clone()];
+        assert!(executable_is_in_game_dir(&exe, &dirs));
+        assert!(executable_is_in_game_dir(&nested_exe, &dirs));
+        assert!(!executable_is_in_game_dir(&outside_exe, &dirs));
+        assert!(!executable_is_in_game_dir(&game_dir, &dirs));
+        assert!(!executable_is_in_game_dir(&exe, &[]));
+    }
+
+    #[test]
+    fn executable_directory_match_rejects_unresolved_paths() {
+        let root = tempfile::tempdir().unwrap();
+        let game_dir = root.path().join("game");
         fs::create_dir_all(&game_dir).unwrap();
         let exe = game_dir.join("game_scarlett_master.exe");
-        assert!(executable_is_in_game_dir(&exe, &[game_dir.clone()]));
-        assert!(!executable_is_in_game_dir(&root.join("game-backup").join("game_scarlett_master.exe"), &[game_dir]));
-        let _ = fs::remove_dir_all(root);
+        assert!(!executable_is_in_game_dir(&exe, &[game_dir.clone()]));
+        fs::write(&exe, b"test fixture; not executed").unwrap();
+        assert!(!executable_is_in_game_dir(&exe, &[game_dir.join("missing")]));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn executable_directory_match_rejects_symlink_to_outside() {
+        let root = tempfile::tempdir().unwrap();
+        let game_dir = root.path().join("game");
+        fs::create_dir_all(&game_dir).unwrap();
+        let outside = root.path().join("outside.exe");
+        fs::write(&outside, b"test fixture; not executed").unwrap();
+        let linked = game_dir.join("game_scarlett_master.exe");
+        std::os::unix::fs::symlink(&outside, &linked).unwrap();
+        assert!(!executable_is_in_game_dir(&linked, &[game_dir]));
     }
 
     fn record(root: &Path) -> Installation {
