@@ -1,0 +1,159 @@
+{
+  "conflicts": [
+    [
+      "pt-BR",
+      "Pre-release",
+      "Pré-lançamento",
+      "Pré"
+    ],
+    [
+      "es",
+      "Pre-release",
+      "Prelanzamiento",
+      "Previa"
+    ],
+    [
+      "pt-BR",
+      "Release",
+      "Lançamento",
+      "Release"
+    ],
+    [
+      "es",
+      "Release",
+      "Lanzamiento",
+      "Versión"
+    ],
+    [
+      "es",
+      "[LOADING] CHECKING RELEASES",
+      "[LOADING] BUSCANDO RELEASES",
+      "[LOADING] BUSCANDO VERSIONES"
+    ],
+    [
+      "pt-BR",
+      "Installed",
+      "Instalada",
+      "Instalados"
+    ],
+    [
+      "es",
+      "Installed",
+      "Instalada",
+      "Instalados"
+    ],
+    [
+      "pt-BR",
+      "Installed",
+      "Instalada",
+      "Instalados"
+    ],
+    [
+      "es",
+      "Installed",
+      "Instalada",
+      "Instalados"
+    ],
+    [
+      "pt-BR",
+      "Installed",
+      "Instalada",
+      "Instalado"
+    ],
+    [
+      "es",
+      "Installed",
+      "Instalada",
+      "Instalado"
+    ],
+    [
+      "pt-BR",
+      "Installed on",
+      "Instalada em",
+      "Instalado em"
+    ],
+    [
+      "es",
+      "Installed on",
+      "Instalada el",
+      "Instalado en"
+    ],
+    [
+      "pt-BR",
+      "Installed on",
+      "Instalada em",
+      "Instalado em"
+    ],
+    [
+      "es",
+      "Installed on",
+      "Instalada el",
+      "Instalado el"
+    ],
+    [
+      "es",
+      "Game folder",
+      "Carpeta del Game",
+      "Carpeta del juego"
+    ],
+    [
+      "es",
+      "Game folder",
+      "Carpeta del Game",
+      "Carpeta del juego"
+    ],
+    [
+      "es",
+      "PRESET",
+      "PRESET",
+      "PREAJUSTE"
+    ],
+    [
+      "pt-BR",
+      "Custom",
+      "Personalizada",
+      "Personalizado"
+    ],
+    [
+      "es",
+      "Custom",
+      "Personalizada",
+      "Personalizado"
+    ],
+    [
+      "pt-BR",
+      "Restore defaults",
+      "Restaurar padrões",
+      "Restaurar padrão"
+    ],
+    [
+      "es",
+      "Restore defaults",
+      "Restaurar valores",
+      "Restaurar valores predeterminados"
+    ],
+    [
+      "pt-BR",
+      "INFO",
+      "INFORMAÇÃO",
+      "INFO"
+    ],
+    [
+      "es",
+      "INFO",
+      "INFORMACIÓN",
+      "INFO"
+    ],
+    [
+      "pt-BR",
+      "Restore defaults",
+      "Restaurar padrões",
+      "Restaurar padrão"
+    ]
+  ],
+  "missing": {
+    "pt-BR": [],
+    "en-US": [],
+    "es-ES": []
+  }
+}

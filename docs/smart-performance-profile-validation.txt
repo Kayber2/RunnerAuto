@@ -1,0 +1,13 @@
+Protected files byte-identical to previous ZIP: 32.
+Original source files removed: 0.
+Static profile catalog coverage: 3 native projects, 6 external catalogs; allowlisted values checked.
+Python i18n_validate --strict: 1367 keys per locale; zero missing, zero structural errors.
+Python audit_performance_profiles_i18n: 31 keys x 3 locales; passed.
+Python audit_ui_translation_coverage: zero missing inline tr keys, embedded/modular equality; 11 existing raw notification candidates in quality report.
+Python audit_requested_localization --strict: 158 descriptions and 136 labels, zero unresolved.
+Python audit_install_processing_i18n: 22 x 3, passed.
+Python audit_edge_docking_i18n: 24 x 3, passed.
+Python localization/apply_preset_descriptions.py: 127 x 3, passed.
+Rust toolchain available: False.
+Rust compile/test: NOT RUN. Windows GUI and real engine launch tests: NOT RUN. Performance measurements: NOT RUN.
+Limitations: first native INI required for MiniXS/VODKA, linked/conflicting/unsupported configs blocked, Sherex/KOVAK shared paths respected, no verified VRAM adaptation. See SMART-PERFORMANCE-PROFILES.md.

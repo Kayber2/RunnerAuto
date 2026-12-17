@@ -1,0 +1,58 @@
+{
+  "$schema": "https://raw.githubusercontent.com/crabnebula-dev/cargo-packager/main/crates/packager/schema.json",
+  "name": "runnerauto",
+  "productName": "RunnerAuto",
+  "version": "1.0.0",
+  "identifier": "com.runnerauto.app",
+  "publisher": "RunnerAuto",
+  "description": "Gerenciador de ports e versões de jogos.",
+  "licenseFile": "LICENSE",
+  "icons": [
+    "assets/icons/runnerauto.ico",
+    "assets/icons/runnerauto.png"
+  ],
+  "binariesDir": "target/release",
+  "binaries": [
+    {
+      "path": "runnerauto.exe",
+      "main": true
+    }
+  ],
+  "outDir": "dist/installers",
+  "formats": [
+    "nsis",
+    "wix"
+  ],
+  "nsis": {
+    "installMode": "currentUser",
+    "languages": [
+      "PortugueseBR",
+      "English",
+      "Spanish"
+    ],
+    "displayLanguageSelector": false,
+    "installerIcon": "assets/icons/runnerauto.ico"
+  },
+  "resources": [
+    {
+      "src": "LICENSE",
+      "target": "LICENSE"
+    },
+    {
+      "src": "LICENSES",
+      "target": "LICENSES"
+    },
+    {
+      "src": "README.md",
+      "target": "README.md"
+    },
+    {
+      "src": "CHANGELOG.md",
+      "target": "CHANGELOG.md"
+    },
+    {
+      "src": "docs",
+      "target": "docs"
+    }
+  ]
+}

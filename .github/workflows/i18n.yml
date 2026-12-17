@@ -1,0 +1,20 @@
+name: Localization validation
+on: [push, pull_request]
+jobs:
+  catalogs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/i18n_validate.py --strict
+      - run: python scripts/audit_install_processing_i18n.py
+      - run: python scripts/localization/apply_preset_descriptions.py
+      - run: python scripts/audit_requested_localization.py --strict
+      - run: python scripts/audit_translation_quality.py
+      - run: python scripts/audit_ui_translation_coverage.py
+      - run: python scripts/audit_edge_docking_i18n.py
+      - run: python scripts/audit_performance_profiles_i18n.py
+
+      - run: python scripts/audit_smart_game_mode_i18n.py

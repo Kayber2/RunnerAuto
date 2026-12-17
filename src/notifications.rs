@@ -1,0 +1,147 @@
+//! Central de notificações do RunnerAuto.
+//!
+//! Registra operações e ações relevantes para o usuário. A Biblioteca Local também registra
+//! alterações de configuração, importação/exportação/compartilhamento, início e conclusão de
+//! ações, cancelamentos e erros. Navegação, hover e abertura de menus sem executar uma ação não
+//! entram no histórico para evitar ruído.
+//!
+//! O ledger evita duplicatas: a mesma mensagem do mesmo tipo não é registrada duas vezes dentro
+//! da janela de espera (`COOLDOWN`) e nunca aparece duas vezes na lista.
+
+use chrono::Local;
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+/// Quatro tipos, com cor própria: informação neutra, conclusão, aviso e erro.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum NotificationKind {
+    Info,
+    Success,
+    Warning,
+    Error,
+}
+
+#[derive(Debug, Clone)]
+pub struct AppNotification {
+    pub time: String,
+    pub message: String,
+    pub kind: NotificationKind,
+    pub created_at: Instant,
+}
+
+/// Máximo de eventos guardados; o mais antigo sai quando a lista lota.
+const MAX_ENTRIES: usize = 40;
+/// Mesmo evento repetido em menos de 20 s é ignorado (evita notificações em série).
+const COOLDOWN: Duration = Duration::from_secs(20);
+
+#[derive(Default)]
+pub struct NotificationLedger {
+    entries: Vec<AppNotification>,
+    unread: usize,
+    last_push: HashMap<(NotificationKind, String), Instant>,
+}
+
+impl NotificationLedger {
+    /// Registra um evento. Devolve `false` quando era redundante e nada mudou.
+    pub fn push(&mut self, kind: NotificationKind, message: impl AsRef<str>) -> bool {
+        let message = message.as_ref().trim().to_string();
+        if message.is_empty() {
+            return false;
+        }
+        let key = (kind, message.clone());
+        if self.last_push.get(&key).is_some_and(|at| at.elapsed() < COOLDOWN) {
+            return false;
+        }
+        self.last_push.insert(key, Instant::now());
+        // Mantém só a ocorrência mais recente da mesma mensagem.
+        if let Some(index) = self.entries.iter().position(|entry| entry.kind == kind && entry.message == message) {
+            self.entries.remove(index);
+        }
+        self.entries.insert(0, AppNotification {
+            time: Local::now().format("%H:%M:%S").to_string(),
+            message,
+            kind,
+            created_at: Instant::now(),
+        });
+        self.entries.truncate(MAX_ENTRIES);
+        self.unread = self.unread.saturating_add(1).min(99);
+        true
+    }
+
+    pub fn entries(&self) -> &[AppNotification] {
+        &self.entries
+    }
+
+    pub fn unread(&self) -> usize {
+        self.unread
+    }
+
+    /// Notificação mais recente, usada pela faixa flutuante temporária da interface.
+    pub fn latest(&self) -> Option<&AppNotification> {
+        self.entries.first()
+    }
+
+    /// Abrir a central lê a caixa: nada fica "não lido" depois de visto.
+    pub fn mark_read(&mut self) {
+        self.unread = 0;
+    }
+
+    pub fn clear(&mut self) {
+        self.entries.clear();
+        self.unread = 0;
+        self.last_push.clear();
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// Atualiza a notificação de versões disponíveis quando o usuário troca o idioma.
+    /// Identifica a mensagem comparando os catálogos completos, dos três idiomas ativos,
+    /// e preserva a quantidade de instalações sem depender do idioma de origem.
+    pub fn retranslate_update_notice(&mut self, locale: crate::i18n::UiLocale) {
+        use crate::i18n::UiLocale as L;
+        const LOCALES: [L; 3] = [L::PtBr, L::En, L::Es];
+        let pt = "{updates} instalação(ões) têm uma nova versão disponível.";
+        let en = "{updates} installation(s) have a new version available.";
+        let es = "{updates} instalación(es) tienen una nueva versión disponible.";
+        for entry in &mut self.entries {
+            if entry.kind != NotificationKind::Info { continue; }
+            let current_message = entry.message.clone();
+            // Procura o número em qualquer posição da frase.
+            // Procura sequências numéricas em qualquer posição e confirma pelo template inteiro.
+            let counts: Vec<String> = current_message
+                .split(|ch: char| !ch.is_ascii_digit())
+                .filter(|part| !part.is_empty())
+                .map(str::to_owned)
+                .collect();
+            let count = LOCALES.iter().find_map(|source_locale| {
+                let template = crate::i18n::tr(*source_locale, pt, en, es);
+                counts.iter().find(|count| template.replace("{updates}", count) == current_message).cloned()
+            });
+            let Some(count) = count else { continue; };
+            entry.message = crate::i18n::tr(locale, pt, en, es).replace("{updates}", &count);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{NotificationKind, NotificationLedger};
+    use crate::i18n::UiLocale;
+    #[test]
+    fn update_notice_retranslates_between_three_locales_and_keeps_count() {
+        let mut ledger = NotificationLedger::default();
+        ledger.push(NotificationKind::Info, "2 installation(s) have a new version available.");
+        ledger.retranslate_update_notice(UiLocale::PtBr);
+        assert_eq!(ledger.entries()[0].message, "2 instalação(ões) têm uma nova versão disponível.");
+        ledger.retranslate_update_notice(UiLocale::Es);
+        assert_eq!(ledger.entries()[0].message, "2 instalación(es) tienen una nueva versión disponible.");
+        ledger.retranslate_update_notice(UiLocale::En);
+        assert_eq!(ledger.entries()[0].message, "2 installation(s) have a new version available.");
+    }
+}

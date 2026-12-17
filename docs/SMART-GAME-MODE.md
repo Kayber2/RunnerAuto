@@ -1,0 +1,49 @@
+# Smart Game Mode — experimental
+
+## Implemented scope
+
+Optional launcher-only policy in `src/smart_game_mode.rs`, consumed by the main UI's shared native/external session lifecycle. Preference `smart_game_mode` defaults to true for fresh settings, factory reset and legacy settings without the field. Toggle under Preferences → Behavior → Performance. Explicit saved true/false preferences are not reset; save failure rolls back the toggle and emits a localized warning. The ordinary background policy remains unchanged when the feature is off.
+
+When enabled, an unfocused launcher in an active session disables card glow and completes gallery motion without animations. Hidden, tray or minimized windows retain the existing early return before layout. After at least 5 seconds continuously hidden during a running session, the new resource policy drops cached card handles, the procedural Aurora texture and the custom wallpaper handle if its file is available. The policy schedules its own deadline, and also evicts unused Home cards after five seconds away from Home during a game, even with the window visible. Hidden eviction includes cached header and About icons for both themes. Unsolicited connectivity probes are deferred while the launcher is unfocused during a running game; explicit operations and in-flight workers are unaffected. It evicts at most once per hidden interval, even when the game exits or the mode changes. The next visible frame loads cards and Aurora on demand; custom wallpaper is reloaded from its saved path. Missing/unreadable wallpaper produces a localized warning and retains the preference. The renderer/driver controls actual texture deletion and allocation reclamation; a hidden renderer may defer freeing GPU resources until another rendered frame. No claim of a fixed RAM reduction.
+
+Existing Windows background priority/EcoQoS calls are reused, only targeting RunnerAuto. With the option on, active foreground interaction, pending launch, stop reconciliation and active install work avoid background throttling. No new process polling, forced working-set trim or game-priority manipulation is added. Existing session monitoring, game exits, stop, launch scripts, pipeline/log processing and worker events remain active. Existing Smart Edge Docking continues independently.
+
+## Deliberately not changed
+
+Larp CMD/PowerShell wrappers and all engine adapters, SDK/runtime preparation, game files, logs, presets, saves, rollback, HTTP/download code and Cargo dependencies. Do not terminate wrappers just because they consume memory; they can be required for lifecycle and exit diagnostics. Direct Rust launch equivalence has not been established across upstream releases. This update therefore does not promise to eliminate the ~36 MiB of helpers in the reported screenshot. New ports using the existing common session lifecycle inherit the policy; custom integrations must report session state correctly. No GPU or disk telemetry has been added.
+
+## Windows validation
+
+1. Build with `cargo check --locked`, `cargo test --locked`, then `build_windows.bat`. The Windows regression CI already runs both Cargo commands.
+2. Verify preference on by default, manual opt-out, save/reopen, reset, and localized UI (pt-BR, en-US, es-ES).
+3. Launch each supported port with its native dependencies and check startup, actual game exit, STOP, failure diagnostics, logs and settings. Verify downloads and installs already in progress are not interrupted.
+4. Exercise foreground, tray, minimize, docking, rapid reveal (under 5 seconds), long hide and restoration of the same page and custom background. Test a deleted custom image while hidden, game exit while hidden, disabled mode and offline use.
+5. Compare identical engine release, hardware, game scene and settings with mode off/on, after warmup. Record RAM, CPU and helper count separately; use Task Manager/Performance Monitor or GPU profiling for actual GPU, disk and frame-time measurements. Repeat at least three runs, plus 10 consecutive launch/exit cycles. No artificial memory trimming.
+
+Run from PowerShell in the repository root, with the app in the indicated state:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\benchmark_windows.ps1 -Scenario game -Seconds 300
+```
+
+Use `-Mode on` or `-Mode off` to label separate runs (does not change the toggle); the new per-process CSV records name, PID, working set, private bytes and CPU deltas so helper costs can be separated. Use `-LauncherPid` if more than one launcher is running, `-ExcludePid` for explicit exclusions; scenarios `idle`, `tray`, `docked`, `game`, `after-game` are report labels (the script does not manipulate the UI). CSV includes launcher and known shell descendants only; a detached helper or console host may be omitted. CPU uses deltas normalized by logical processors and skips intervals with process-set changes. The script itself uses CIM sampling and adds overhead outside the measured process. Working-set sums may double-count shared pages. Measurements are not comparable to every Task Manager memory metric. No Windows measurements or PowerShell execution were possible in the editing environment.
+
+## Validation status
+
+Rust unit tests cover release delay, one-time eviction, short docking transitions, disabled mode, exit while hidden, foreground behavior and legacy/default preference roundtrip. Added localized semantic keys and catalog checks. Cargo/Windows runtime tests remain pending; no performance or universal engine compatibility certification.
+
+## Revision after user measurement
+
+The screenshot showed 29.3 MB for RunnerAuto, 29.1 MB for PowerShell and 1.0 MB for CMD (59.4 MB group). The previous screenshot showed 29.5 MB for RunnerAuto, so the launcher-level improvement was not demonstrated. These are point-in-time Task Manager readings, not a controlled A/B test. The largest remaining opportunity is the upstream launch wrapper. The package does not contain the exact installed upstream Larp launch scripts: `ops::launch_project` invokes the selected batch/command file and records its exit/log information. Replacing or terminating that chain without verifying its actual script and release is unsafe. No forced working-set trim, helper termination, game priority change or native launch substitution is included. The new deadlines and cache changes are source-level improvements, not measured RAM savings. Windows compilation and runtime testing are still required.
+
+## Hidden-window CPU regression follow-up
+
+User observed 10.4% RunnerAuto CPU and 27.5 MB memory after closing to the tray while Larp was running. This screenshot establishes the symptom, not its root cause. The existing early return skips layout but does not cap unsolicited native redraw callbacks. A bounded hidden-frame pacer now limits consecutive fully hidden callbacks to approximately 10 Hz in the tray/minimized state and 25 Hz while docked; it does not request frames itself, and normal scheduled idle waits do not incur an additional sleep. This safety net is independent of the Smart Game Mode toggle. The bounded sleep on the UI thread may add up to 100 ms (tray/minimized) or 40 ms (docked) to event handling only during a redraw burst. The pacer resets when visible; visible frames and docking transitions are not paced. The existing 80 ms edge probe and rescue path remain; hidden probe hit testing now ignores unrelated foreground changes and clicks, retaining edge and launcher focus detection. Native theme/icon work and automatic save inventory refresh are deferred while hidden. Repeated close requests no longer send duplicate hide commands. The tray thread backs off on native wait failure and exits if its stop channel disconnects. Worker events, monitoring, STOP, tray restore, notifications, SDKs and engines are preserved. No helper is terminated or game priority altered.
+
+Verification still required on Windows: compare identical sessions with Smart Game Mode on/off, visible/unfocused, tray, minimized and left/right dock hidden, both normal and maximized. Measure CPU over 120 seconds after a 15-second settling period; include restoration responsiveness, game exit, pending installation and explicit tray exit. Test moving the cursor and clicking in unrelated windows. The actual source of the observed CPU spike and achieved reduction are not confirmed without profiling the running Windows process. The pacing guard mitigates rapid application update callbacks, not every possible native driver or event-loop defect. No new user-facing text or locale keys were introduced.
+
+## Game-start minimize revision
+
+A user screenshot reports 9.6% CPU after automatic game-start minimization, with no game running. The update path previously relied only on `ViewportInfo.minimized`; if it is stale or absent, the visible render path can run even while the Win32 window is iconic. `launcher_window_minimized` now checks `IsIconic` through the existing PID-checked HWND helper, falling back to egui if unavailable. The automatic minimize command also marks its issuing frame as hidden, since viewport commands are applied after update. The decision remains independent of game/session state, and does not confuse clipped docking windows with minimized windows. Tray and docking behavior and the existing hidden-frame pacing are preserved. This is a source-level correction of a possible cause, not a measured diagnosis of the reported spike. No engine or SDK changes.
+
+Windows regression: with the game-start minimize option enabled, launch and close each supported port, leave the launcher minimized for at least 120 seconds after settling, then restore via the taskbar or tray. Repeat with Smart Game Mode off/on, ordinary minimize and both docking edges; compare CPU averages and confirm worker events and STOP remain functional. Rust compilation and real Windows performance tests remain pending.

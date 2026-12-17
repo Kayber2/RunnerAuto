@@ -1,0 +1,72 @@
+{
+  "locale_count": 3,
+  "locales": {
+    "en-US": {
+      "missing_keys": [],
+      "placeholder_mismatches": [],
+      "english_source_fallback_candidates": []
+    },
+    "es-ES": {
+      "missing_keys": [],
+      "placeholder_mismatches": [],
+      "english_source_fallback_candidates": [
+        "MULTI CARD GLOW HOVER",
+        "Roaming / RunnerAuto"
+      ]
+    },
+    "pt-BR": {
+      "missing_keys": [],
+      "placeholder_mismatches": [],
+      "english_source_fallback_candidates": [
+        "MULTI CARD GLOW HOVER",
+        "Roaming / RunnerAuto"
+      ]
+    }
+  },
+  "untranslated_runtime_strings": [
+    {
+      "line": 2628,
+      "sample": "self.notifications.push(NotificationKind::Error, format!(\"{code} · {detail}\"));"
+    },
+    {
+      "line": 4882,
+      "sample": "format!(\"{base}  {}\", self.notifications.unread())"
+    },
+    {
+      "line": 6611,
+      "sample": "self.notifications.push(NotificationKind::Success, i18n::ui_message(self.locale, \"Preset for {project} ({version}) exported to {path}.\", &[(\"project\", &name), ("
+    },
+    {
+      "line": 6759,
+      "sample": "self.notifications.push(NotificationKind::Success, i18n::ui_message(self.locale, \"{count} port(s) exported to {path}.\", &[(\"count\", &bundle.ports.len().to_strin"
+    },
+    {
+      "line": 6844,
+      "sample": "self.notifications.push(NotificationKind::Info, i18n::ui_message(self.locale, \"Package validated. Settings available to import: {count}.\", &[(\"count\", &applicab"
+    },
+    {
+      "line": 7625,
+      "sample": "self.notifications.push(NotificationKind::Error, i18n::ui_message(self.locale, \"Could not open the project folder: {error}\", &[(\"error\", &format!(\"{error:#}\"))]"
+    },
+    {
+      "line": 7923,
+      "sample": "self.notifications.push(NotificationKind::Error, i18n::ui_message(self.locale, \"Could not open the project folder: {error}\", &[(\"error\", &format!(\"{error:#}\"))]"
+    },
+    {
+      "line": 8460,
+      "sample": "self.notifications.push(NotificationKind::Error, i18n::ui_message(self.locale, \"Could not apply the background image: {error}\", &[(\"error\", &format!(\"{error:#}\""
+    },
+    {
+      "line": 8916,
+      "sample": "self.tr(\"Notificação sonora ativada.\", \"Sound notification enabled.\", \"Notificación sonora activada.\").to_string()"
+    },
+    {
+      "line": 8918,
+      "sample": "self.tr(\"Notificação sonora desativada.\", \"Sound notification disabled.\", \"Notificación sonora desactivada.\").to_string()"
+    },
+    {
+      "line": 11166,
+      "sample": "let events = format!(\"{} {}\", self.tr(\"EVENTOS\", \"EVENTS\", \"EVENTOS\"), self.notifications.len());"
+    }
+  ]
+}

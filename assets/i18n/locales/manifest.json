@@ -1,0 +1,51 @@
+{
+  "languages": [
+    {
+      "files": [
+        "app_update.json",
+        "common.json",
+        "edge_docking.json",
+        "home_panels.json",
+        "main.json",
+        "performance_profiles.json",
+        "quick_settings.json",
+        "settings_page.json",
+        "smart_game_mode.json",
+        "storage_page.json"
+      ],
+      "id": "pt-BR"
+    },
+    {
+      "files": [
+        "app_update.json",
+        "common.json",
+        "edge_docking.json",
+        "home_panels.json",
+        "main.json",
+        "performance_profiles.json",
+        "quick_settings.json",
+        "settings_page.json",
+        "smart_game_mode.json",
+        "storage_page.json"
+      ],
+      "id": "en-US"
+    },
+    {
+      "files": [
+        "app_update.json",
+        "common.json",
+        "edge_docking.json",
+        "home_panels.json",
+        "main.json",
+        "performance_profiles.json",
+        "quick_settings.json",
+        "settings_page.json",
+        "smart_game_mode.json",
+        "storage_page.json"
+      ],
+      "id": "es-ES"
+    }
+  ],
+  "schema_version": 1,
+  "source_locale": "pt-BR"
+}

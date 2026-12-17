@@ -1,0 +1,272 @@
+# RunnerAuto — Características y funcionalidades
+
+[Português (Brasil)](FEATURES.md) · [English (United States)](FEATURES_EN.md) · **Español (España)**
+
+**Versión 1.0.0 · Aplicación de escritorio de código abierto · Rust · MIT**
+
+RunnerAuto centraliza el descubrimiento, la instalación, la actualización, la configuración y la ejecución de ports de juegos. Su objetivo es simplificar tareas que normalmente requieren descargas manuales, edición de archivos de configuración y el uso de varios lanzadores independientes.
+
+> RunnerAuto gestiona proyectos de terceros. No incluye archivos originales de juegos, no aloja los ports ni sustituye la necesidad de disponer legalmente del contenido utilizado.
+
+## Visión general
+
+| Área | Qué ofrece RunnerAuto |
+| --- | --- |
+| Catálogo | Nueve proyectos integrados, selección de versiones y filtros de hardware |
+| Instalación | Descargas, extracción, validación de integridad y organización de archivos |
+| Biblioteca local | Gestión de instalaciones, ejecución, perfiles, partidas guardadas y caché |
+| Configuración gráfica | Perfiles rápidos y editores específicos de cada motor |
+| Actualizaciones | Actualización de ports y de la propia aplicación; reversión experimental de la familia Larp |
+| Almacenamiento | Inventario de espacio, carpetas, datos y herramientas de mantenimiento |
+| Personalización | Temas, imagen de fondo, superposición y opciones de movimiento |
+| Localización | Portugués brasileño, inglés estadounidense y español de España |
+| Diagnóstico | Notificaciones, registros, clasificación de errores y ayuda integrada |
+
+## 1. Primera ejecución y configuración
+
+- Asistente de bienvenida en dos pasos, con detección automática del idioma de visualización del sistema.
+- Búsqueda asistida de la carpeta del juego y selección manual cuando sea necesario.
+- Configuración centralizada de la carpeta raíz del juego para los ports que utilizan este flujo.
+- Directorio de instalación predeterminado `C:\Games\RunnerAuto`, personalizable en Preferencias.
+- Inicio diseñado para evitar la creación prematura de directorios gestionados antes de completar el asistente.
+- Conservación de las preferencias existentes y migración de configuraciones antiguas compatibles.
+
+## 2. Catálogo de ports
+
+- Galería horizontal de proyectos con identidad visual individual.
+- Consulta de versiones publicadas en las fuentes configuradas de cada proyecto, incluidos catálogos de API paginados y fuentes alternativas conocidas.
+- Selección de versiones, información del paquete e identificación de versiones principales o experimentales.
+- Comprobación de actualizaciones al iniciar y a petición del usuario, sin consultas periódicas innecesarias.
+- Detección de GPU y selección del sistema operativo para filtrar paquetes de instalación disponibles.
+- Filtros inteligentes de VRAM, RAM, perfiles de PC y documentación de los requisitos de hardware.
+- Indicación de instalaciones existentes y versiones disponibles.
+- Acceso a referencias, repositorios y páginas alternativas de versiones configuradas.
+
+### Proyectos integrados
+
+| Proyecto | Compatibilidad contemplada en el código | Integración |
+| --- | --- | --- |
+| LarpCity | AMD / NVIDIA; variantes por sistema según las versiones | Instalación, configuración y ejecución de la familia Larp |
+| LarpCity Neo | AMD / NVIDIA, según los paquetes publicados | Integración experimental e independiente |
+| Larp AMD | AMD Radeon | Instalación, configuración y ejecución de la familia Larp |
+| MiniXS | Windows x64 · AMD / NVIDIA | Motor directo `MiniXS.exe` |
+| VODKA | Windows x64 · NVIDIA; AMD RDNA2+ experimental; vía Intel Arc prevista en el código | Motor directo `vodka.exe`; requiere AVX2 |
+| Sherex AMD | Windows x64 · AMD Radeon | Perfil propio y script de ejecución sin lanzador |
+| JAXE | Windows · AMD Radeon, con referencia a RDNA2+ | Motor directo `jaxe.exe` |
+| Project-Kovak | Windows x64 · NVIDIA / AMD; Radeon experimental | Motor directo `kovak.exe` |
+| SHADDER | Windows x64 · AMD / NVIDIA | Motor directo `shadder-v10-engine.exe` en la integración v10.0 |
+
+> La disponibilidad de los paquetes y la compatibilidad real dependen de la versión, el hardware y los controladores. El catálogo de VODKA aplica filtros de instalación adicionales: AMD a partir de v0.7.0 e Intel Arc a partir de v0.7.6, en versiones estables. Esto describe el filtro implementado, no una certificación de compatibilidad con Intel Arc. Linux admite la compilación de la aplicación y la selección de plataforma, pero las integraciones externas de la tabla están orientadas a Windows. Consulta las notas de cada proyecto. Las versiones de motores externos no compatibles pueden consultarse, pero no instalarse mediante el adaptador incompatible. El historial remoto puede estar incompleto si las fuentes no están disponibles.
+
+## 3. Descarga, instalación e integridad
+
+- Descarga de paquetes desde las fuentes de versiones configuradas, con seguimiento del progreso.
+- Ventana modal de procesamiento con etapas de descarga, comprobación, extracción y finalización.
+- Validación automática SHA-256 activada de forma predeterminada cuando existe una suma de comprobación oficial utilizable.
+- Bloqueo de paquetes cuyo hash no coincide con el esperado; aviso y ausencia del distintivo de verificación cuando no existe un hash oficial.
+- Registro de integridad de la instalación cuando la comparación SHA-256 es correcta.
+- Protecciones en la extracción ZIP frente a rutas no válidas, enlaces simbólicos, sobrescritura y expansión excesiva.
+- Organización de instalaciones por fabricante de GPU y proyecto dentro de `ports/`.
+- Detección de instalaciones reconocibles y migración de estructuras antiguas, con protección contra la sobrescritura de destinos existentes.
+- Preparación de dependencias de los motores cuando el adaptador lo contempla, incluidas rutinas relacionadas con Direct3D 12.
+- Compatibilidad con distintos formatos y nombres de paquetes según el proyecto.
+
+El distintivo SHA-256 confirma la comparación con el hash publicado del paquete en el momento de la instalación; no constituye una auditoría de seguridad del contenido ni una supervisión continua de los archivos instalados.
+
+## 4. Biblioteca local y ejecución
+
+- Visualización de los ports instalados, versiones, rutas, GPU, plataforma y fecha de instalación.
+- Selección de la instalación activa y gestión independiente de los motores externos.
+- Botones de ejecución y parada, seguimiento del proceso y recuperación del estado de la interfaz al finalizar una sesión.
+- Configuración de la carpeta del juego y accesos directos a los directorios gestionados.
+- Ejecución directa de motores compatibles sin depender de sus interfaces gráficas externas.
+- Acceso a editores de configuración, perfiles y funcionalidades específicas de cada port.
+- Importación y exportación de partidas guardadas en proyectos con adaptador de gestión de datos.
+- Limpieza asistida de cachés reconocidas.
+- Desinstalación con comprobaciones de identidad y directorio; opción de conservar las partidas guardadas cuando corresponda.
+- Acceso local a instalaciones y configuraciones existentes sin conexión; las descargas nuevas y las consultas remotas requieren internet.
+
+## 5. Perfiles gráficos y editores de presets
+
+- **Smart Performance Profiles:** Predeterminado, Sport, Normal y Quality mediante el selector compartido de la cabecera y la columna PERFIL; Personalizado se detecta cuando los valores gestionados no coinciden con un perfil.
+- Los nueve ports usan el mismo mecanismo con ajustes admitidos por sus catálogos. Predeterminado elimina solo los ajustes gestionados, sin restaurar un INI antiguo completo. Se conservan la resolución, Frame Generation, el límite de FPS, el modo de ventana, el proveedor de reescalado y la selección Series S/X; la escala de reescalado solo cambia si ya hay un proveedor compatible seleccionado.
+- El perfil se identifica a partir del INI nativo, no de una preferencia global; no se aplica automáticamente al iniciar el juego. Copias únicas antes de modificar archivos existentes, escritura temporal sincronizada, comprobación de conflictos y bloqueo durante operaciones o edición avanzada.
+- MiniXS y VODKA requieren inicializar previamente el INI nativo para conservar el inicio anterior. Las instalaciones vinculadas y los ajustes en conflicto se bloquean; Sherex y KOVAK pueden compartir rutas nativas entre versiones. La cobertura de los nueve adaptadores es estructural, no certifica todas las versiones. Las pruebas de Rust y Windows siguen pendientes.
+- Selección del perfil de consola Series S/X en los proyectos que ofrecen esta opción.
+- Controles rápidos de modo ventana, reescalado, generación de fotogramas y límite de FPS, según las funciones del motor.
+- Editor detallado de ajustes de la familia Larp, con categorías de pantalla, controles, HUD, memoria, reescalado, fotogramas, calidad, sombras, texturas y otras opciones catalogadas.
+- Editores nativos y adaptadores de perfiles específicos para motores externos.
+- Búsqueda de opciones, restauración de valores predeterminados y guardado de cambios en los formatos admitidos.
+- Conservación de parámetros técnicos e identificación de opciones no disponibles.
+- Configuraciones independientes según el proyecto y el adaptador utilizado.
+
+RunnerAuto configura parámetros del motor; no implementa las tecnologías gráficas del juego. El funcionamiento de FSR, DLSS, Frame Generation, HDR y otras opciones depende del port, la versión y la GPU. Algunos ajustes permanecen exclusivamente en el menú nativo del juego, como los perfiles avanzados de SHADDER (F10).
+
+[Perfiles de rendimiento inteligentes — technical notes](docs/SMART-PERFORMANCE-PROFILES.md)
+
+## 6. Presets portátiles, partidas guardadas y copias de seguridad
+
+- Exportación e importación de perfiles individuales en JSON con adaptadores compatibles.
+- Selección de varios ports en la Biblioteca local para generar un paquete de perfiles.
+- Validación de la identidad del proyecto y la versión; los paquetes de varios proyectos también tienen en cuenta la GPU.
+- Vista previa y confirmación de la importación antes de modificar archivos.
+- Copia de seguridad de la configuración existente antes de las importaciones aplicables, con intento de recuperación si una operación falla.
+- Gestión de partidas guardadas reconocidas, incluidos perfiles que utilizan `data/7952987A/`, `saves` o `storage`, según el adaptador.
+- Protección de las partidas existentes antes de importar y posibilidad de exportar una copia independiente.
+
+Los JSON de perfiles no incluyen ejecutables, juegos, partidas guardadas, credenciales ni rutas locales. Project-Kovak y SHADDER no tienen intercambio de perfiles implementado en el registro actual; un paquete puede registrar su identidad sin inventar configuraciones de esos motores.
+
+## 7. Actualizaciones e historial de versiones
+
+### Actualización de ports
+
+- Consulta de nuevas versiones y selección de paquetes compatibles.
+- Actualizaciones completas e incrementales de la familia Larp con preparación separada de la instalación activa.
+- Conservación de versiones anteriores para restaurarlas cuando el flujo genera una instantánea válida.
+
+### Reversión de versiones / Rollback (experimental)
+
+El historial de versiones está disponible mediante un botón compacto en la columna **VERSIONES** de la pantalla del instalador. Abre una ventana modal con la versión actual y las instantáneas disponibles, que permite seleccionar y confirmar una restauración.
+
+- Disponible en la implementación actual para LarpCity, LarpCity Neo y Larp AMD.
+- Manifiesto de integridad con SHA-256 y comprobación de los archivos antes de restaurarlos.
+- Restauración desde copias locales, incluso sin conexión.
+- Conservación de los archivos de usuario reconocidos por el flujo Larp e intento de recuperación si falla la activación.
+- Bloqueo durante operaciones simultáneas o mientras el juego está en ejecución.
+
+**Limitaciones:** todavía no ofrece reversión para los seis motores externos; las copias antiguas sin manifiesto no aparecen. La recuperación duradera tras cortes de alimentación, la política de retención y la validación funcional completa siguen pendientes. No es una garantía contra la pérdida de datos: conserva copias independientes.
+
+### Actualización de la propia aplicación
+
+- Comprobación de versiones estables en el repositorio oficial desde la página Acerca de.
+- Selección de instaladores Windows x64 elegibles (EXE/MSI) con hash SHA-256.
+- Descarga HTTPS y validación de tamaño, formato e integridad antes de ejecutar.
+- Copia de seguridad de los datos locales reconocidos antes de iniciar el instalador oficial interactivo.
+- Actualización separada de la gestión de versiones de ports, sin desinstalación forzada por el actualizador.
+
+El instalador sigue siendo responsable de su propia ejecución; no se garantiza la reversión automática de la aplicación si falla el instalador.
+
+## 8. Hardware, pruebas de rendimiento y almacenamiento
+
+- Detección de hardware e información de GPU, con actualización de la lectura en Preferencias.
+- Filtros de VRAM/RAM y perfiles de hardware documentados, sin considerar la ausencia de datos una prueba de incompatibilidad.
+- HUD con referencias locales de rendimiento, fidelidad gráfica, memoria y jugabilidad cuando hay valores disponibles.
+- Catálogo de pruebas de rendimiento en `data/benchmarks.json`, incorporado durante la compilación y accesible sin conexión.
+- Indicadores de espacio necesario, espacio libre y uso de almacenamiento.
+- Página de almacenamiento con inventario por categorías, incluidos ports/SDK, descargas, datos, cachés, registros y copias de seguridad.
+- Detalles desplegables por carpeta, proyecto y GPU cuando están disponibles.
+- Accesos directos para abrir directorios, actualizar el inventario, gestionar partidas guardadas y mantener cachés y dependencias compatibles.
+- Lectura de almacenamiento en segundo plano, bajo demanda.
+
+**Importante:** los datos de rendimiento son referencias conservadas en el archivo de datos; no son telemetría en tiempo real ni garantizan FPS. Los totales de almacenamiento son tamaños lógicos y pueden diferir del espacio físico asignado.
+
+## 9. Interfaz, personalización e idiomas
+
+- Interfaz de escritorio en Rust con egui/eframe y renderizador Glow.
+- Navegación superior entre Inicio, Instalados y Preferencias, con acceso a ayuda y notificaciones.
+- Temas claro y oscuro, identidad visual esmeralda y galería de tarjetas.
+- Fondo Aurora predeterminado o imagen personalizada en formatos admitidos.
+- Superposición configurable mediante color hexadecimal, opacidad y activación.
+- Opción para activar o desactivar el efecto Glow Hover de las tarjetas.
+- Movimiento reducido y controles de animaciones.
+- Diseño adaptable al tamaño de la ventana y ventanas modales para operaciones específicas.
+
+### Idiomas activos
+
+| Idioma | Código |
+| --- | --- |
+| Portugués (Brasil) | `pt-BR` |
+| Inglés (Estados Unidos) | `en-US` |
+| Español (España) | `es-ES` |
+
+El modo Automático detecta el idioma de visualización del sistema. Los idiomas no admitidos utilizan inglés estadounidense. Los catálogos están incorporados al ejecutable y la traducción funciona sin conexión. La selección manual se conserva; las preferencias antiguas se migran a los idiomas activos.
+
+## 10. Preferencias y comportamiento
+
+- Directorios de instalación y del juego configurables.
+- Selección del idioma y personalización de la apariencia.
+- Avisos sonoros de finalización configurables.
+- **Ventanas CMD de los ports desactivadas de forma predeterminada**, con activación manual opcional; los registros siguen disponibles.
+- Minimización al iniciar el juego y opción de mantener la aplicación en la bandeja del sistema de Windows.
+- Configuración de la validación automática SHA-256.
+- Activación de filtros inteligentes y efectos visuales.
+- Restauración de la configuración predeterminada.
+- Persistencia local de preferencias, con mecanismos de copia de seguridad y gestión de fallos de escritura.
+
+### Modo de anclaje lateral inteligente (experimental)
+
+- Interruptor en **Preferencias → Comportamiento**, desactivado de forma predeterminada, con preferencias persistentes y restauración de valores predeterminados.
+- Anclaje a la izquierda o a la derecha, selección de monitor, área de activación, retrasos y duraciones de animación configurables; ocultación y apertura por proximidad del cursor con transiciones reversibles.
+- Panel compacto con configuración avanzada plegable. Indicador turquesa activado por defecto; bloqueo de apertura durante juegos y fijación manual desactivados por defecto. Área de 2 px, apertura de 0 ms, ocultación de 150 ms y animaciones de 80 ms.
+- La ventana no reserva espacio del escritorio; al ocultarla se conservan el estado de la interfaz y el procesamiento de los hilos de trabajo. La supervisión se detiene al desactivar la función.
+- Implementación Win32 con supervisión del cursor, protección de bordes compartidos entre monitores y recuperación de posición. El cambio de tamaño recalcula la geometría sin activar la fijación. Las ventanas maximizadas o Snap usan ocultación nativa sin animación de desplazamiento, conservando su diseño; cambiar de monitor puede requerir restaurar la ventana. Linux conserva el comportamiento normal de la ventana.
+- Función experimental: compilación y validación interactiva en Windows, incluidos DPI mixtos, bandeja, juegos, recuperación y consumo de recursos, aún pendientes.
+
+### Smart Game Mode (experimental)
+
+- Protección contra redibujados excesivos mientras la ventana está oculta en la bandeja, minimizada u oculta mediante el modo de anclaje lateral inteligente, incluso con Smart Game Mode desactivado. Las animaciones de apertura y cierre no se limitan.
+
+- También libera las texturas de tarjetas de Inicio tras cinco segundos fuera de esa página durante una partida, libera los iconos reconstruibles de cabecera/Acerca de cuando está oculto y aplaza las comprobaciones automáticas de conexión cuando la ventana pierde el foco durante el juego.
+
+- Interruptor en **Preferencias → Comportamiento → Rendimiento**, activado por defecto en nuevas configuraciones y al restaurar valores predeterminados; se conservan las preferencias guardadas.
+- La minimización al iniciar un juego también consulta el estado nativo de la ventana en Windows, manteniendo la política de ahorro tras cerrar el motor. La validación de CPU en Windows sigue pendiente.
+- La minimización a la bandeja usa la minimización nativa de Windows en lugar de ocultar la ventana de egui, con retirada controlada del botón de la barra de tareas y minimización normal como alternativa. Aborda el problema de CPU documentado en eframe 0.29; la validación en ejecución está pendiente. Véase el [diagnóstico de la bandeja](docs/TRAY-CPU-DIAGNOSIS.md).
+- Durante una sesión activa, reduce los efectos cuando la ventana pierde el foco; después de 5 segundos de ocultación continua, libera las texturas recuperables de las tarjetas y del fondo. Las recarga al volver, conservando los ajustes y el estado de la página.
+- Reutiliza la supervisión de sesiones y la política de energía existentes; no cierra CMD/PowerShell ni modifica SDK, partidas, preajustes o prioridades del juego.
+- El ahorro real depende del renderizador y del motor. Consulte [Smart Game Mode](docs/SMART-GAME-MODE.md) para las pruebas y mediciones.
+
+## 11. Notificaciones, ayuda y diagnóstico
+
+- Centro de notificaciones para eventos, finalizaciones, avisos y errores.
+- Mensajes discretos de estado y alertas de conectividad.
+- Ayuda integrada sobre configuración, instalación, actualización, caché y perfiles.
+- Clasificación de errores conocidos de inicio, ejecución y dispositivo gráfico.
+- Detalles técnicos con códigos de salida y fragmentos de registros cuando están disponibles.
+- Opción de reintentar tras fallos de ejecución reconocidos.
+- Registros de operaciones y posibilidad de exportar diagnósticos.
+- Página Acerca de con versión, créditos, licencias y aviso legal íntegro.
+- Acceso opcional al apoyo voluntario al proyecto mediante Ko-fi, sin funciones exclusivas de pago.
+
+El diagnóstico utiliza los datos observables por la aplicación y no promete identificar automáticamente la causa raíz de todos los fallos de controladores o juegos.
+
+## 12. Arquitectura y mantenimiento del código fuente
+
+- `port_manager.rs`: registro común de fuentes y adaptadores de los nueve ports, consulta de versiones, detección de instalaciones e hilo de instalación compartido; conserva los formatos de registro y la preparación de SDK y runtimes existentes. La unificación completa del ciclo de actualización y reversión sigue siendo incremental.
+- Código Rust con integraciones modulares, registro central de proyectos y adaptadores de motores.
+- Descargas, instalaciones y otras tareas pesadas en hilos de trabajo en los flujos implementados.
+- Catálogos JSON de localización cargados por idioma bajo demanda, con validación en `build.rs`.
+- Scripts de sincronización y auditoría de traducciones, instrucciones para agentes de IA (`AGENTS.md`) y comprobaciones en GitHub Actions.
+- Caché de imágenes limitada y carga bajo demanda de recursos de las tarjetas.
+- Frecuencia de actualización de la interfaz ajustada según el estado de la ventana y la ejecución del juego.
+- Compilación Release optimizada, con LTO y eliminación de símbolos.
+- Scripts de preparación de dependencias, compilación Windows/Linux y empaquetado de Windows.
+- Generación de ejecutable portátil e instaladores NSIS/MSI de Windows según las herramientas de compilación configuradas.
+- Pruebas Rust y documentación técnica de seguridad, integridad, persistencia e integraciones.
+
+No existe una garantía de consumo máximo de RAM o CPU. El rendimiento debe medirse en cada entorno y las optimizaciones no sustituyen las pruebas funcionales.
+
+## 13. Documentación y contribución
+
+| Documento | Contenido |
+| --- | --- |
+| [README.md](README.md) | Visión general e instrucciones de uso y compilación |
+| [Guía de uso](docs/GUIA-DE-USO.md) | Operaciones y preferencias |
+| [Ports y compatibilidad](docs/PORTS-E-COMPATIBILIDADE.md) | Requisitos e integraciones |
+| [Presets portátiles](docs/PRESETS-PORTAVEIS.md) | Formato e importación/exportación |
+| [Paquetes de ports](docs/PACOTES-PORTS-JSON.md) | Intercambio de perfiles de varios proyectos |
+| [Diagnósticos](docs/DIAGNOSTICOS.md) | Códigos de error e investigación |
+| [Rendimiento](docs/DESEMPENHO.md) | Comportamiento de recursos y límites |
+| [Localización](docs/I18N-THREE-LOCALES.md) | Mantenimiento de los tres idiomas |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Contribuciones al código |
+| [SECURITY.md](SECURITY.md) | Comunicación de problemas de seguridad |
+| [Aviso legal](AVISO-LEGAL.md) | Responsabilidades y contenido de terceros |
+| [Licencias y créditos](LICENSES/README.md) | Avisos de terceros |
+
+## Alcance y estado de la versión
+
+Este inventario documenta las funcionalidades encontradas en el código fuente de la versión 1.0.0. La disponibilidad de las acciones depende del proyecto, la versión, el hardware y el estado de la instalación. Las funciones experimentales y sus limitaciones se identifican por separado. La revisión que dio lugar a este documento fue estática; no constituye una certificación de compatibilidad, traducción íntegra, seguridad o funcionamiento en Windows.
+
+---
+
+**RunnerAuto — creado originalmente por Kayber.**  
+[Repositorio](https://github.com/Kayber2/RunnerAuto) · [Versiones](https://github.com/Kayber2/RunnerAuto/releases) · [Incidencias](https://github.com/Kayber2/RunnerAuto/issues) · [Licencia MIT](LICENSE)

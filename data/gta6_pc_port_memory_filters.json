@@ -1,0 +1,333 @@
+{
+  "schema_version": "1.0.0",
+  "document_title": "GTA VI PC Port — Base de memória para filtros de RAM e VRAM",
+  "generated_at": "2026-12-15",
+  "language": "pt-BR",
+  "scope": {
+    "description": "Inclui exclusivamente os nove projetos suportados no catálogo RunnerAuto.",
+    "project_count": 9,
+    "excludes_other_projects": true
+  },
+  "units_and_semantics": {
+    "ui_memory_unit": "GB",
+    "vram_capacity_gb": "Capacidade física da VRAM da GPU selecionada pelo usuário; não é consumo do projeto.",
+    "vram_used_gb": "Consumo de VRAM reportado em uma amostra; não é requisito mínimo oficial.",
+    "process_ram_gb": "RAM reportada para o processo do jogo; sem equivalência automática a RAM física instalada.",
+    "system_ram_installed_gb": "RAM física total do computador de teste; não confundir com memória usada pelo processo.",
+    "pagefile": "Memória virtual não é somada à RAM física para classificação.",
+    "bucket_policy": "Os filtros de 4/6/8/12/16 GB VRAM e 8/16/32 GB RAM são capacidades selecionadas pelo usuário. Consumo reportado acima da capacidade gera alerta de pressão potencial, nunca um rótulo de incompatibilidade. Dados ausentes permanecem visíveis como NÃO VERIFICADO."
+  },
+  "filter_buckets_gb": {
+    "system_ram": [
+      8,
+      16,
+      32
+    ],
+    "dedicated_vram": [
+      4,
+      6,
+      8,
+      12,
+      16
+    ]
+  },
+  "classification_vocabulary": {
+    "reported_unverified": "Valor informado em benchmark ou pelo usuário, sem validação independente nesta base.",
+    "insufficient_data": "Sem dado de consumo suficiente; permanece visível como NÃO VERIFICADO.",
+    "potential_memory_pressure": "O valor reportado supera a capacidade selecionada. É um alerta de pressão potencial, não prova de incompatibilidade."
+  },
+  "source_registry": [
+    {
+      "id": "user_supplied_metrics",
+      "name": "Métricas fornecidas pelo usuário nesta solicitação",
+      "type": "user_reported_benchmark",
+      "url": null,
+      "notes": "Project-Kovak e SHADDER. Os números são preservados como relatos, não como requisitos oficiais ou medições validadas independentemente."
+    },
+    {
+      "id": "runnerauto_benchmarks_json",
+      "name": "data/benchmarks.json do RunnerAuto",
+      "type": "community_benchmark_summary",
+      "url": null,
+      "notes": "Valores de LarpCity e VODKA preservados como reportados; a semântica exata de RAM/VRAM não é suficiente para requisito mínimo."
+    },
+    {
+      "id": "portwatch_xyz_home",
+      "name": "PortWatch VI",
+      "type": "community_tracker_and_methodology",
+      "url": "https://portwatch-vi.xyz/",
+      "notes": "Fonte comunitária. Relatórios não são automaticamente tratados como medição validada sem amostra identificada."
+    },
+    {
+      "id": "portwatch_xyz_lab",
+      "name": "PortWatch VI Lab",
+      "type": "community_benchmark_submission_form",
+      "url": "https://portwatch-vi.xyz/lab/",
+      "notes": "Solicita GPU, CPU, RAM instalada, FPS, VRAM usada e RAM usada pelo processo."
+    },
+    {
+      "id": "portwatch_xyz_fps_estimator",
+      "name": "PortWatch VI FPS Estimator",
+      "type": "estimator",
+      "url": "https://portwatch-vi.xyz/fps/",
+      "notes": "Estimativas não são armazenadas como medições diretas de RAM/VRAM."
+    },
+    {
+      "id": "portwatch_online_snapshot",
+      "name": "PortWatch snapshot comunitário",
+      "type": "community_aggregate_snapshot",
+      "url": "https://portwatch.online/",
+      "snapshot_date": "2026-12-13",
+      "notes": "Domínio separado de portwatch-vi.xyz; agregados permanecem identificados separadamente."
+    },
+    {
+      "id": "buildwatch_home",
+      "name": "BuildWatch",
+      "type": "build_validation_and_benchmark_comparison",
+      "url": "https://buildwatch.online/",
+      "notes": "Build verificada e estimada são categorias diferentes. FPS/frame-time não comprovam consumo de memória."
+    },
+    {
+      "id": "gtahub_private_snapshot",
+      "name": "GTA HUB community reports",
+      "type": "community_reports",
+      "url": "https://gtahub.st/?show=private&sort=pushed",
+      "notes": "Usar apenas relatórios individuais com amostra e evidência documentadas."
+    },
+    {
+      "id": "kovak_official_release",
+      "name": "Project-Kovak 0.8.0 official release and README",
+      "url": "https://git.gtahub.st/github/wagnur--Project-Kovak/releases/tag/v0.8.0",
+      "type": "upstream_compatibility_documentation",
+      "notes": "Windows x64; NVIDIA documented; Radeon experimental; upstream requires AVX2 and D3D12 Shader Model 6.6. Does not publish a measured VRAM/RAM usage requirement."
+    },
+    {
+      "id": "shadder_v10_official_release",
+      "name": "SHADDER v10.0 official release and README",
+      "url": "https://github.com/shadder6/SHADDER/releases/tag/v10.0",
+      "type": "upstream_hardware_profiles",
+      "notes": "Documents 6 GB Laptop, 8 GB Mid-Range and 12 GB+ High-End hardware presets. These are published GPU profile tiers, not a guarantee of measured consumption."
+    },
+    {
+      "id": "larpcity_official_vram_profiles",
+      "name": "LarpCity official README and setup guidance",
+      "type": "upstream_hardware_profiles",
+      "url": "https://github.com/larpcity/larp/blob/main/README.md",
+      "notes": "Recomenda Series S para GPUs com 8–12 GB de VRAM e Series X para 16 GB ou mais. Os valores são limites inferiores dos perfis recomendados, não requisitos mínimos ou consumo medido."
+    },
+    {
+      "id": "larp_amd_official_vram_profiles",
+      "name": "Larp AMD official setup and quickstart",
+      "type": "upstream_hardware_profiles",
+      "url": "https://github.com/iceboerg00/larp-amd/blob/main/docs/setup-and-quickstart.md",
+      "notes": "A documentação publica perfis de launcher para 6 GB (apertado), 8–10 GB, 12 GB e 16–32 GB. São faixas recomendadas de configuração, não garantia de consumo."
+    },
+    {
+      "id": "minixs_official_vram_profiles",
+      "name": "MiniXS official setup and quickstart",
+      "type": "upstream_hardware_profiles",
+      "url": "https://github.com/Androtim/MiniXS/blob/main/docs/setup-and-quickstart.md",
+      "notes": "A documentação publica perfis de launcher para 6 GB, 8–10 GB, 12 GB e 16–32 GB. São faixas recomendadas de configuração, não garantia de consumo."
+    },
+    {
+      "id": "larpcity_neo_official_vram_profiles",
+      "name": "LarpCity Neo official README",
+      "type": "upstream_hardware_profiles",
+      "url": "https://github.com/larpcity/larpcity-neo",
+      "notes": "O README descreve modo low para placas de 6–8 GB e lowest para 4 GB, mas ressalva que o modo fraco ainda não foi validado em jogo. Registrado como perfil publicado, não como compatibilidade testada."
+    },
+    {
+      "id": "jaxe_official_vram_profile",
+      "name": "JAXE official release notes",
+      "type": "upstream_hardware_profiles",
+      "url": "https://git.gtahub.st/MrEikka/jaxe/releases/tag/v2026.12.11.1",
+      "notes": "As notas oficiais descrevem ajustes para placas com menos de 10 GB para manter o uso de vídeo dentro de 8 GB. O perfil de 8 GB é uma referência de configuração, não requisito mínimo universal."
+    }
+  ],
+  "projects": [
+    {
+      "id": "larpcity",
+      "name": "LarpCity",
+      "repository_url": "https://github.com/larpcity/larp",
+      "gpu_compatibility": {
+        "amd": "documented",
+        "nvidia": "documented"
+      },
+      "vram_used_gb": 10.0,
+      "process_ram_gb": 12.0,
+      "evidence_status": "reported_unverified",
+      "evidence_source_id": "runnerauto_benchmarks_json",
+      "metric_note": "Valores reportados em uma entrada de benchmark existente; sem metodologia/amostra suficiente para requisito mínimo.",
+      "declared_vram_profiles_gb": [
+        8,
+        16
+      ],
+      "declared_ram_profiles_gb": [],
+      "profile_evidence_source_id": "larpcity_official_vram_profiles",
+      "profile_note": "Perfis upstream: Series S recomendado para 8–12 GB e Series X para 16 GB+. Os valores 8 e 16 GB representam os limites inferiores dessas faixas recomendadas; não são consumo medido nem requisito mínimo."
+    },
+    {
+      "id": "larpcity_neo",
+      "name": "Larp Neo",
+      "repository_url": "https://github.com/larpcity/larpcity-neo",
+      "gpu_compatibility": {
+        "amd": "documented",
+        "nvidia": "documented"
+      },
+      "vram_used_gb": null,
+      "process_ram_gb": null,
+      "evidence_status": "insufficient_data",
+      "evidence_source_id": null,
+      "metric_note": "Sem consumo verificado nesta base.",
+      "declared_vram_profiles_gb": [
+        4,
+        6,
+        8
+      ],
+      "declared_ram_profiles_gb": [],
+      "profile_evidence_source_id": "larpcity_neo_official_vram_profiles",
+      "profile_note": "Perfis upstream opcionais: lowest para 4 GB e low para 6–8 GB. O próprio README informa que o modo de baixa VRAM ainda não foi validado em jogo em placas fracas; publicação não equivale a compatibilidade testada."
+    },
+    {
+      "id": "larp_amd",
+      "name": "Larp AMD",
+      "repository_url": "https://github.com/iceboerg00/larp-amd",
+      "gpu_compatibility": {
+        "amd": "documented",
+        "nvidia": "unsupported"
+      },
+      "vram_used_gb": null,
+      "process_ram_gb": null,
+      "evidence_status": "insufficient_data",
+      "evidence_source_id": null,
+      "metric_note": "As faixas de benchmark legadas não identificam amostra individual ou semântica de memória suficiente.",
+      "declared_vram_profiles_gb": [
+        6,
+        8,
+        12,
+        16
+      ],
+      "declared_ram_profiles_gb": [],
+      "profile_evidence_source_id": "larp_amd_official_vram_profiles",
+      "profile_note": "Perfis upstream: 6 GB (apertado), 8–10 GB, 12 GB e 16–32 GB. Os valores são limites inferiores das faixas de launcher, não consumo medido."
+    },
+    {
+      "id": "minixs",
+      "name": "MiniXS",
+      "repository_url": "https://github.com/Androtim/MiniXS",
+      "gpu_compatibility": {
+        "amd": "documented",
+        "nvidia": "documented"
+      },
+      "vram_used_gb": null,
+      "process_ram_gb": null,
+      "evidence_status": "insufficient_data",
+      "evidence_source_id": null,
+      "metric_note": "Faixas antigas sem amostra de memória e metodologia suficientes.",
+      "declared_vram_profiles_gb": [
+        6,
+        8,
+        12,
+        16
+      ],
+      "declared_ram_profiles_gb": [],
+      "profile_evidence_source_id": "minixs_official_vram_profiles",
+      "profile_note": "Perfis upstream: 6 GB, 8–10 GB, 12 GB e 16–32 GB. Os valores são limites inferiores das faixas de launcher, não consumo medido."
+    },
+    {
+      "id": "vodka",
+      "name": "VODKA",
+      "repository_url": "https://github.com/skuza-oss/vodka",
+      "gpu_compatibility": {
+        "amd": "conditional_rdna2_plus_experimental",
+        "nvidia": "documented"
+      },
+      "vram_used_gb": 11.0,
+      "process_ram_gb": 21.0,
+      "evidence_status": "reported_unverified",
+      "evidence_source_id": "runnerauto_benchmarks_json",
+      "metric_note": "Valores agregados da base de benchmarks; não são requisitos oficiais mínimos.",
+      "declared_vram_profiles_gb": [],
+      "declared_ram_profiles_gb": [],
+      "profile_evidence_source_id": null
+    },
+    {
+      "id": "sherex_amd",
+      "name": "Sherex AMD",
+      "repository_url": "https://github.com/lyrio4148-code/Sherex-AMD",
+      "gpu_compatibility": {
+        "amd": "documented",
+        "nvidia": "unsupported"
+      },
+      "vram_used_gb": null,
+      "process_ram_gb": null,
+      "evidence_status": "insufficient_data",
+      "evidence_source_id": null,
+      "metric_note": "Faixas amplas, sem amostra individual verificável.",
+      "declared_vram_profiles_gb": [],
+      "declared_ram_profiles_gb": [],
+      "profile_evidence_source_id": null
+    },
+    {
+      "id": "jaxe",
+      "name": "JAXE",
+      "repository_url": "https://git.gtahub.st/MrEikka/jaxe",
+      "gpu_compatibility": {
+        "amd": "documented_rx6000_plus",
+        "nvidia": "unsupported"
+      },
+      "vram_used_gb": null,
+      "process_ram_gb": null,
+      "evidence_status": "insufficient_data",
+      "evidence_source_id": null,
+      "metric_note": "Faixas publicadas na base antiga não têm amostra individual suficiente para classificar a adequação de cada bucket.",
+      "declared_vram_profiles_gb": [
+        8
+      ],
+      "declared_ram_profiles_gb": [],
+      "profile_evidence_source_id": "jaxe_official_vram_profile",
+      "profile_note": "As notas upstream descrevem ajustes específicos para placas abaixo de 10 GB para manter o uso de vídeo dentro de 8 GB. Registrado como referência de configuração, não como requisito mínimo universal."
+    },
+    {
+      "id": "project_kovak",
+      "name": "Project-Kovak",
+      "repository_url": "https://git.gtahub.st/github/wagnur--Project-Kovak",
+      "gpu_compatibility": {
+        "amd": "experimental_rdna2_plus",
+        "nvidia": "documented"
+      },
+      "vram_used_gb": 10.9,
+      "process_ram_gb": 1.0,
+      "evidence_status": "reported_unverified",
+      "evidence_source_id": "user_supplied_metrics",
+      "metric_note": "Relato fornecido pelo usuário: FPS 50.1, gráficos 93%, história 95.6%, VRAM 10.9 GB e RAM 1 GB. Não é requisito mínimo nem medição auditada.",
+      "declared_vram_profiles_gb": [],
+      "declared_ram_profiles_gb": [],
+      "profile_evidence_source_id": null,
+      "profile_note": "Compatibilidade NVIDIA documentada e AMD experimental; o upstream não publica perfis por capacidade VRAM/RAM. Valores de consumo são apenas relato do usuário.",
+      "gpu_evidence_source_id": "kovak_official_release"
+    },
+    {
+      "id": "shadder",
+      "name": "SHADDER v10.0",
+      "repository_url": "https://github.com/shadder6/SHADDER",
+      "gpu_compatibility": {
+        "amd": "documented",
+        "nvidia": "documented"
+      },
+      "vram_used_gb": 6.0,
+      "process_ram_gb": 8.0,
+      "evidence_status": "reported_unverified",
+      "evidence_source_id": "user_supplied_metrics",
+      "metric_note": "Relato fornecido pelo usuário: FPS 29, estabilidade 94%, gráficos 90%, VRAM 6 GB e RAM 8 GB. Não é requisito mínimo nem medição auditada.",
+      "declared_vram_profiles_gb": [
+        6,
+        8,
+        12
+      ],
+      "declared_ram_profiles_gb": [],
+      "profile_evidence_source_id": "shadder_v10_official_release",
+      "profile_note": "Perfis upstream: 6 GB Laptop, 8 GB Mid-Range e 12 GB+ High-End. Essa lista representa opções documentadas do launcher, não consumo medido."
+    }
+  ]
+}

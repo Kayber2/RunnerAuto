@@ -1,0 +1,1333 @@
+﻿chave;secao;nome;padrao arquivo;arquivo;linha;definicao Rust integral
+language;picture;Language;default;crates/jaxe-game/src/settings.rs;251;"Setting {
+        key: ""language"",
+        page: Page::Picture,
+        label: ""Language"",
+        about: ""Display language for the menu, performance overlay and advisor. Takes effect immediately."",
+        target: Target::Language,
+        choices: &[
+            c(""en"", 0.0),
+            c(""de"", 1.0),
+            c(""fr"", 2.0),
+            c(""pl"", 3.0),
+            c(""tr"", 4.0),
+            c(""zh-CN"", 5.0),
+            c(""zh-TW"", 6.0),
+        ],
+        when: When::Now,
+        env: Some(""JAXE_LANGUAGE""),
+    },"
+resolution;picture;Resolution;default;crates/jaxe-game/src/settings.rs;269;"Setting {
+        key: ""resolution"",
+        page: Page::Picture,
+        label: ""Resolution"",
+        about: ""Output size the title renders at: its window, its back buffers and the targets sized from the output (the render size is a part of it)."",
+        // video.resolutionFullscreen: frame_settings_fill_device_cfg copies
+        // it into the device config and takes the mode of that size from
+        // the title's own fixed list (these five sizes; one not in it
+        // becomes a listed one there, while the frame resets take the
+        // setting as it is). rdev_init makes the window and the back
+        // buffers at the config's size, once; nothing makes the back
+        // buffers again for a changed size.
+        target: Target::OutputSize {
+            width_at: 0x654,
+            height_at: 0x658,
+        },
+        choices: &[
+            c(""3840x2160"", size(3840, 2160)),
+            c(""2560x1440"", size(2560, 1440)),
+            c(""1920x1080"", size(1920, 1080)),
+            c(""1664x936"", size(1664, 936)),
+            c(""1280x720"", size(1280, 720)),
+        ],
+        when: When::Start(
+            ""the title makes its window and back buffers at this size once, at start"",
+        ),
+        env: Some(""JAXE_RESOLUTION""),
+    },"
+ultrawide;picture;Ultrawide;default;crates/jaxe-game/src/settings.rs;297;"Setting {
+        key: ""ultrawide"",
+        page: Page::Picture,
+        label: ""Ultrawide"",
+        about: ""Ultrawide output (wider picture with its field of view and HUD, VI-Ultrawide's patches built into jaxe): the monitor's, a size, or off for 16:9."",
+        target: Target::Ultrawide,
+        choices: &[
+            c(""off"", 0.0),
+            c(""auto"", 1.0),
+            c(""2560x1080"", 2.0),
+            c(""3440x1440"", 3.0),
+            c(""3840x1600"", 4.0),
+            c(""5120x2160"", 5.0),
+            c(""3840x1080"", 6.0),
+            c(""5120x1440"", 7.0),
+        ],
+        when: When::Start(""the ultrawide output takes its size once, at start""),
+        env: None,
+    },"
+frame_rate;picture;Frame-rate cap;default;crates/jaxe-game/src/settings.rs;316;"Setting {
+        key: ""frame_rate"",
+        page: Page::Picture,
+        label: ""Frame-rate cap"",
+        about: ""Frames a second the title aims for: the frame interval it asks for and the least step of its game clock."",
+        // video.frameRateLimit: frame_settings_apply_display_q makes the
+        // target interval and the game timer's least step from it at
+        // every apply.
+        target: field(0x660, Kind::U32),
+        // 0: no cap (the title then paces by its sync interval, at the display's refresh with 1). The layer's own
+        // cap (`jaxe_gpu::frame::ask_cap`) follows the line, so the rates that are no whole fraction of the display
+        // (40, 45, 70, 75) hold too.
+        choices: &[
+            c(""0"", 0.0),
+            c(""30"", 30.0),
+            c(""40"", 40.0),
+            c(""45"", 45.0),
+            c(""60"", 60.0),
+            c(""70"", 70.0),
+            c(""75"", 75.0),
+            c(""90"", 90.0),
+            c(""120"", 120.0),
+            c(""240"", 240.0),
+        ],
+        when: When::Now,
+        env: Some(""JAXE_FRAME_RATE""),
+    },"
+upscaler;picture;Upscaler;default;crates/jaxe-game/src/settings.rs;343;"Setting {
+        key: ""upscaler"",
+        page: Page::Picture,
+        label: ""Upscaler"",
+        about: ""What upscales the picture: NVIDIA DLSS, or AMD FSR (FSR 4 on the AMD cards that have it, else FSR 3.1), in place of the title's own, which renders at two thirds of the output size (off)."",
+        target: Target::Upscaler,
+        choices: &[c(""off"", 0.0), c(""dlss"", 1.0), c(""fsr"", 2.0), c(""xess"", 3.0)],
+        when: When::Reset,
+        env: Some(""JAXE_UPSCALER""),
+    },"
+upscaler_mode;picture;Render resolution;default;crates/jaxe-game/src/settings.rs;353;"Setting {
+        key: ""upscaler_mode"",
+        page: Page::Picture,
+        label: ""Render resolution"",
+        about: ""Render size while the upscaler works, each side as a part of the output's: native 1.0 (anti-aliasing only), ultra quality 0.77, quality 0.667, balanced 0.58, performance 0.5, ultra performance 0.333, to the nearest multiple of 16 pixels."",
+        target: Target::UpscalerScale,
+        choices: &[
+            c(""native"", 1.0),
+            c(""ultra quality"", 0.77),
+            c(""quality"", 2.0 / 3.0),
+            c(""balanced"", 0.58),
+            c(""performance"", 0.5),
+            c(""ultra performance"", 1.0 / 3.0),
+        ],
+        when: When::Reset,
+        env: Some(""JAXE_UPSCALER_SCALE""),
+    },"
+fsr_version;picture;FSR technology;default;crates/jaxe-game/src/settings.rs;370;"Setting {
+        key: ""fsr_version"",
+        page: Page::Picture,
+        label: ""FSR technology"",
+        about: ""Which AMD FSR upscales: FSR 3.1 (analytical, any card) or FSR 4.1 (machine learning), or off (the game's own upscaler). Default: as the launcher started it, the newest FSR the driver offers."",
+        target: Target::FsrVersion,
+        // off: the title's own upscaler in place of FSR (`jaxe_gpu::dlss::ask_upscaler`), at the frame reset too.
+        choices: &[c(""off"", 0.0), c(""3.1"", 31.0), c(""4.1"", 41.0)],
+        when: When::Reset,
+        env: None,
+    },"
+upscaler_sharpening;picture;Upscaler sharpening;default;crates/jaxe-game/src/settings.rs;381;"Setting {
+        key: ""upscaler_sharpening"",
+        page: Page::Picture,
+        label: ""Upscaler sharpening"",
+        about: ""Sharpening of the upscaled picture: FSR's own under FSR, NVIDIA Image Scaling's under DLSS, none with the title's own upscaler. The title's own sharpening never runs with an upscaler."",
+        target: Target::Sharpening,
+        choices: &[
+            c(""off"", 0.0),
+            c(""0.1"", 0.1),
+            c(""0.2"", 0.2),
+            c(""0.3"", 0.3),
+            c(""0.4"", 0.4),
+            c(""0.5"", 0.5),
+            c(""0.6"", 0.6),
+            c(""0.7"", 0.7),
+            c(""0.8"", 0.8),
+            c(""0.9"", 0.9),
+            c(""1"", 1.0),
+        ],
+        when: When::Now,
+        env: Some(""JAXE_SHARPENING""),
+    },"
+exposure;picture;Exposure (EV);default;crates/jaxe-game/src/settings.rs;403;"Setting {
+        key: ""exposure"",
+        page: Page::Picture,
+        label: ""Exposure (EV)"",
+        about: ""Live brightness offset in EV for the finished picture (-2.0 to +2.0 EV). Works immediately without restarting."",
+        target: Target::Exposure,
+        choices: &[
+            c(""-2.0"", -2.0),
+            c(""-1.5"", -1.5),
+            c(""-1.0"", -1.0),
+            c(""-0.75"", -0.75),
+            c(""-0.5"", -0.5),
+            c(""-0.25"", -0.25),
+            c(""0.0"", 0.0),
+            c(""+0.25"", 0.25),
+            c(""+0.5"", 0.5),
+            c(""+0.75"", 0.75),
+            c(""+1.0"", 1.0),
+            c(""+1.5"", 1.5),
+            c(""+2.0"", 2.0),
+        ],
+        when: When::Now,
+        env: Some(""JAXE_EXPOSURE""),
+    },"
+borderless;picture;Borderless fullscreen;default;crates/jaxe-game/src/settings.rs;427;"Setting {
+        key: ""borderless"",
+        page: Page::Picture,
+        label: ""Borderless fullscreen"",
+        about: ""The window as a borderless one over its whole monitor (on), or a window with its frame (off). Alt+Enter switches too."",
+        target: Target::Borderless,
+        choices: &[c(""off"", 0.0), c(""on"", 1.0)],
+        when: When::Now,
+        env: Some(""JAXE_BORDERLESS""),
+    },"
+display_mode;picture;Display mode;default;crates/jaxe-game/src/settings.rs;437;"Setting {
+        key: ""display_mode"",
+        page: Page::Picture,
+        label: ""Display mode"",
+        about: ""A window with its frame, or the picture over the whole monitor (borderless; fullscreen is the same borderless picture, as in the launcher). Switches at once; Alt+Enter too."",
+        // The menu's line for the borderless option above (which the menu does not list): windowed 0, the others
+        // borderless (`jaxe_gpu::host::ask_borderless`). Shared with the launcher's display mode.
+        target: Target::Borderless,
+        choices: &[
+            c(""windowed"", 0.0),
+            c(""borderless"", 1.0),
+            c(""fullscreen"", 2.0),
+        ],
+        when: When::Now,
+        env: None,
+    },"
+anti_lag;picture;AMD Anti-Lag 2;default;crates/jaxe-game/src/settings.rs;453;"Setting {
+        key: ""anti_lag"",
+        page: Page::Picture,
+        label: ""AMD Anti-Lag 2"",
+        about: ""The driver starts each frame as late as the card can take it, so the pad's moves show sooner. AMD cards; it pauses while XeSS frame generation runs."",
+        target: Target::AntiLag,
+        choices: &[c(""off"", 0.0), c(""on"", 1.0)],
+        when: When::Now,
+        env: None,
+    },"
+frame_generation;picture;Frame generation;default;crates/jaxe-game/src/settings.rs;463;"Setting {
+        key: ""frame_generation"",
+        page: Page::Picture,
+        label: ""Frame generation"",
+        about: ""Pictures generated between the title's frames: one, two or three to each (2x to 4x; FSR makes one). Needs DLSS or FSR upscaling."",
+        target: Target::FrameGeneration,
+        choices: &[c(""off"", 0.0), c(""2x"", 1.0), c(""3x"", 2.0), c(""4x"", 3.0)],
+        when: When::Now,
+        env: Some(""JAXE_FRAME_GENERATION""),
+    },"
+frame_generator;picture;Frame generator;default;crates/jaxe-game/src/settings.rs;473;"Setting {
+        key: ""frame_generator"",
+        page: Page::Picture,
+        label: ""Frame generator"",
+        about: ""What generates the pictures between the title's frames: NVIDIA DLSS frame generation, or AMD FSR's. Either works with either upscaler."",
+        target: Target::FrameGenerator,
+        choices: &[c(""dlss"", 1.0), c(""fsr"", 2.0)],
+        when: When::Now,
+        env: Some(""JAXE_FRAME_GENERATOR""),
+    },"
+frame_gen;picture;Frame generation;default;crates/jaxe-game/src/settings.rs;483;"Setting {
+        key: ""frame_gen"",
+        page: Page::Picture,
+        label: ""Frame generation"",
+        about: ""One picture generated between each two of the title's: Intel XeSS 2x or AMD FSR 3.1 2x, or off. Smoother motion from about 40 real fps. XeSS switches live when the launcher started it; FSR always does."",
+        target: Target::FrameGen,
+        choices: &[c(""off"", 0.0), c(""xess 2x"", 1.0), c(""fsr 3.1 2x"", 2.0)],
+        when: When::Now,
+        env: None,
+    },"
+reflex;picture;NVIDIA Reflex;default;crates/jaxe-game/src/settings.rs;493;"Setting {
+        key: ""reflex"",
+        page: Page::Picture,
+        label: ""NVIDIA Reflex"",
+        about: ""The driver starts each frame's game tick as late as the card can take the frame, so what the pad does shows sooner. Boost also holds the card at its highest clock. NVIDIA cards."",
+        target: Target::Reflex,
+        choices: &[c(""off"", 0.0), c(""on"", 1.0), c(""boost"", 2.0)],
+        when: When::Now,
+        env: Some(""JAXE_REFLEX""),
+    },"
+texture_detail;picture;Texture detail;default;crates/jaxe-game/src/settings.rs;503;"Setting {
+        key: ""texture_detail"",
+        page: Page::Picture,
+        label: ""Texture detail"",
+        about: ""Streamed textures one or two levels coarser than the title asks for, at every distance: each level down takes about three quarters off the nearest textures' memory on the card. For a card whose memory fills (the VRAM row of the F3 panel)."",
+        target: Target::TextureDetail,
+        choices: &[
+            c(""full"", 0.0),
+            c(""1 level down"", 1.0),
+            c(""2 levels down"", 2.0),
+        ],
+        when: When::Now,
+        env: Some(""JAXE_TEXTURE_DETAIL""),
+    },"
+first_person;picture;First-person view;default;crates/jaxe-game/src/settings.rs;517;"Setting {
+        key: ""first_person"",
+        page: Page::Picture,
+        label: ""First-person view"",
+        about: ""The view from the character's eyes, on foot and driving (the title has it, no control of its reaches it). F7 switches it too. Game build 1.0.2.1 only."",
+        target: Target::FirstPerson,
+        choices: SWITCH,
+        when: When::Now,
+        env: Some(""JAXE_FIRST_PERSON""),
+    },"
+dualsense;picture;DualSense (PS5) effects;default;crates/jaxe-game/src/settings.rs;527;"Setting {
+        key: ""dualsense"",
+        page: Page::Picture,
+        label: ""DualSense (PS5) effects"",
+        about: ""Adaptive triggers, R2 notch and haptics on a DualSense. Off releases them at once; rumble stays. Shared with the launcher."",
+        target: Target::DualSense,
+        choices: &[c(""off"", 0.0), c(""on"", 1.0)],
+        when: When::Now,
+        env: None,
+    },"
+scaling_mode;picture;Render scale (title's);default;crates/jaxe-game/src/settings.rs;537;"Setting {
+        key: ""scaling_mode"",
+        page: Page::Picture,
+        label: ""Render scale (title's)"",
+        about: ""The title's own render size as a part of the output size; while DLSS or FSR upscales its size is used instead."",
+        // advancedGraphics.scalingMode: frame_render_ratio_by_mode_q.
+        target: field(0x594, Kind::I32),
+        choices: &[
+            c(""1/1"", 0.0),
+            c(""1/2"", 1.0),
+            c(""2/3"", 2.0),
+            c(""3/4"", 3.0),
+            c(""4/5"", 4.0),
+            c(""5/6"", 5.0),
+            c(""7/8"", 6.0),
+            c(""9/10"", 7.0),
+            c(""11/12"", 8.0),
+            c(""14/15"", 9.0),
+            c(""29/30"", 10.0),
+        ],
+        when: When::Reset,
+        env: None,
+    },"
+taa;picture;Temporal anti-aliasing;default;crates/jaxe-game/src/settings.rs;560;"Setting {
+        key: ""taa"",
+        page: Page::Picture,
+        label: ""Temporal anti-aliasing"",
+        about: ""The title's temporal anti-aliasing: 0 turns it off, above 0 on (1 is the title's default)."",
+        // graphics.taa: frame_settings_apply_sharpen_taa_fsr (> 0, == 1).
+        target: field(0x4CC, Kind::I32),
+        choices: &[c(""0"", 0.0), c(""1"", 1.0), c(""2"", 2.0)],
+        when: When::Reset,
+        env: None,
+    },"
+motion_blur;picture;Motion blur;default;crates/jaxe-game/src/settings.rs;571;"Setting {
+        key: ""motion_blur"",
+        page: Page::Picture,
+        label: ""Motion blur"",
+        about: ""The title's motion blur."",
+        // advancedGraphics.motionBlur: frame_settings_apply_motion_blur.
+        target: field(0x56C, Kind::Bool),
+        choices: SWITCH,
+        when: When::Reset,
+        env: None,
+    },"
+motion_blur_limit;picture;Motion blur limit;default;crates/jaxe-game/src/settings.rs;582;"Setting {
+        key: ""motion_blur_limit"",
+        page: Page::Picture,
+        label: ""Motion blur limit"",
+        about: ""Longest blur, the limit of the motion blur's length (the title's default is 16)."",
+        // advancedGraphics.motionBlurLimit: read every frame by
+        // frame_settings_apply_motion_blur.
+        target: field(0x570, Kind::F32),
+        choices: &[
+            c(""4"", 4.0),
+            c(""8"", 8.0),
+            c(""12"", 12.0),
+            c(""16"", 16.0),
+            c(""24"", 24.0),
+            c(""32"", 32.0),
+        ],
+        when: When::Now,
+        env: None,
+    },"
+motion_blur_scale;picture;Motion blur scale;default;crates/jaxe-game/src/settings.rs;601;"Setting {
+        key: ""motion_blur_scale"",
+        page: Page::Picture,
+        label: ""Motion blur scale"",
+        about: ""Strength of the motion blur, a factor on its length (the title's default is 1)."",
+        target: field(0x574, Kind::F32),
+        choices: &[
+            c(""0.25"", 0.25),
+            c(""0.5"", 0.5),
+            c(""0.75"", 0.75),
+            c(""1"", 1.0),
+            c(""1.5"", 1.5),
+            c(""2"", 2.0),
+        ],
+        when: When::Now,
+        env: None,
+    },"
+gamma;picture;Gamma;default;crates/jaxe-game/src/settings.rs;618;"Setting {
+        key: ""gamma"",
+        page: Page::Picture,
+        label: ""Gamma"",
+        about: ""The picture's gamma, 2.4 at the title's default of 15 (gamma x 0.0533 + 1.6)."",
+        // graphics.gamma: frame_render_settings_init_q at the renderer's
+        // start, and frame_settings_listener_gamma_q, a listener of the
+        // settings manager's, at every apply that changes it.
+        target: field(0x490, Kind::U32),
+        choices: &[
+            c(""0"", 0.0),
+            c(""1"", 1.0),
+            c(""2"", 2.0),
+            c(""3"", 3.0),
+            c(""4"", 4.0),
+            c(""5"", 5.0),
+            c(""6"", 6.0),
+            c(""7"", 7.0),
+            c(""8"", 8.0),
+            c(""9"", 9.0),
+            c(""10"", 10.0),
+            c(""11"", 11.0),
+            c(""12"", 12.0),
+            c(""13"", 13.0),
+            c(""14"", 14.0),
+            c(""15"", 15.0),
+            c(""16"", 16.0),
+            c(""17"", 17.0),
+            c(""18"", 18.0),
+            c(""19"", 19.0),
+            c(""20"", 20.0),
+            c(""21"", 21.0),
+            c(""22"", 22.0),
+            c(""23"", 23.0),
+            c(""24"", 24.0),
+            c(""25"", 25.0),
+            c(""26"", 26.0),
+            c(""27"", 27.0),
+            c(""28"", 28.0),
+            c(""29"", 29.0),
+            c(""30"", 30.0),
+        ],
+        when: When::Now,
+        env: None,
+    },"
+sync_interval;picture;Sync interval;default;crates/jaxe-game/src/settings.rs;663;"Setting {
+        key: ""sync_interval"",
+        page: Page::Picture,
+        label: ""Sync interval"",
+        about: ""Display refreshes a frame; it sets the frame rate only while the frame-rate cap is 0."",
+        // video.vSync: frame_settings_target_fps.
+        target: field(0x664, Kind::U32),
+        choices: &[c(""1"", 1.0), c(""2"", 2.0), c(""3"", 3.0), c(""4"", 4.0)],
+        when: When::Reset,
+        env: None,
+    },"
+desired_fps;untested;Desired frame rate;default;crates/jaxe-game/src/settings.rs;674;"untested(
+        ""desired_fps"",
+        ""Desired frame rate"",
+        ""A frame rate the title keeps beside the cap; no reader of it was found."",
+        0x49c,
+        Kind::U32,
+        &[c(""30"", 30.0), c(""40"", 40.0), c(""60"", 60.0)],
+        When::Now,
+    ),"
+directional_shadow_quality;untested;Sun shadow quality;default;crates/jaxe-game/src/settings.rs;683;"untested(
+        ""directional_shadow_quality"",
+        ""Sun shadow quality"",
+        ""Quality of the sun's shadows."",
+        0x4a0,
+        Kind::I32,
+        QUALITY,
+        When::Reset,
+    ),"
+global_illumination_quality;untested;Global illumination quality;default;crates/jaxe-game/src/settings.rs;692;"untested(
+        ""global_illumination_quality"",
+        ""Global illumination quality"",
+        ""Quality of the global illumination."",
+        0x4a8,
+        Kind::I32,
+        QUALITY,
+        When::Reset,
+    ),"
+graphics_quality_preset;untested;Graphics quality preset;default;crates/jaxe-game/src/settings.rs;701;"untested(
+        ""graphics_quality_preset"",
+        ""Graphics quality preset"",
+        ""The title's graphics preset number; no reader of it was found."",
+        0x4ac,
+        Kind::F32,
+        &[c(""0"", 0.0), c(""1"", 1.0), c(""2"", 2.0), c(""3"", 3.0)],
+        When::Now,
+    ),"
+lighting_quality;untested;Lighting quality;default;crates/jaxe-game/src/settings.rs;710;"untested(
+        ""lighting_quality"",
+        ""Lighting quality"",
+        ""Quality of the lighting."",
+        0x4b4,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+local_shadow_quality;untested;Local shadow quality;default;crates/jaxe-game/src/settings.rs;719;"untested(
+        ""local_shadow_quality"",
+        ""Local shadow quality"",
+        ""Quality of the shadows of local lights."",
+        0x4b8,
+        Kind::I32,
+        QUALITY,
+        When::Reset,
+    ),"
+mirror_quality;untested;Mirror quality;default;crates/jaxe-game/src/settings.rs;728;"untested(
+        ""mirror_quality"",
+        ""Mirror quality"",
+        ""Quality of mirror reflections."",
+        0x4bc,
+        Kind::I32,
+        QUALITY,
+        When::Reset,
+    ),"
+particle_quality;untested;Particle quality;default;crates/jaxe-game/src/settings.rs;737;"untested(
+        ""particle_quality"",
+        ""Particle quality"",
+        ""Quality of particles."",
+        0x4c0,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+reflection_quality;untested;Reflection quality;default;crates/jaxe-game/src/settings.rs;746;"untested(
+        ""reflection_quality"",
+        ""Reflection quality"",
+        ""Quality of reflections."",
+        0x4c4,
+        Kind::I32,
+        QUALITY,
+        When::Reset,
+    ),"
+subsurface_scatter_quality;untested;Subsurface scattering;default;crates/jaxe-game/src/settings.rs;755;"untested(
+        ""subsurface_scatter_quality"",
+        ""Subsurface scattering"",
+        ""Quality of subsurface scattering (skin and the like)."",
+        0x4c8,
+        Kind::I32,
+        QUALITY,
+        When::Reset,
+    ),"
+tessellation;untested;Tessellation;default;crates/jaxe-game/src/settings.rs;764;"untested(
+        ""tessellation"",
+        ""Tessellation"",
+        ""Tessellation level."",
+        0x4d0,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+texture_quality;untested;Texture quality;default;crates/jaxe-game/src/settings.rs;773;"untested(
+        ""texture_quality"",
+        ""Texture quality"",
+        ""Texture quality; no reader of it was found."",
+        0x4d4,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+volumetrics_quality;untested;Volumetrics quality;default;crates/jaxe-game/src/settings.rs;782;"untested(
+        ""volumetrics_quality"",
+        ""Volumetrics quality"",
+        ""Quality of volumetric effects (fog, light shafts)."",
+        0x4d8,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+water_quality;untested;Water quality;default;crates/jaxe-game/src/settings.rs;791;"untested(
+        ""water_quality"",
+        ""Water quality"",
+        ""Quality of water."",
+        0x4dc,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+async_compute_enabled;untested;Asynchronous compute;default;crates/jaxe-game/src/settings.rs;800;"untested(
+        ""async_compute_enabled"",
+        ""Asynchronous compute"",
+        ""Lets the title run work on its asynchronous compute queue."",
+        0x4f0,
+        Kind::Bool,
+        SWITCH,
+        When::Now,
+    ),"
+alpha_transmission;untested;Light through thin surfaces;default;crates/jaxe-game/src/settings.rs;809;"untested(
+        ""alpha_transmission"",
+        ""Light through thin surfaces"",
+        ""Quality of light through thin surfaces (leaves, cloth)."",
+        0x4f4,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+bvh_quality;untested;Ray-tracing structure quality;default;crates/jaxe-game/src/settings.rs;818;"untested(
+        ""bvh_quality"",
+        ""Ray-tracing structure quality"",
+        ""Quality of the ray-tracing structures."",
+        0x4f8,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+damage_models_enabled;untested;Damage models;default;crates/jaxe-game/src/settings.rs;827;"untested(
+        ""damage_models_enabled"",
+        ""Damage models"",
+        ""Damage models of vehicles and objects."",
+        0x4fc,
+        Kind::Bool,
+        SWITCH,
+        When::Now,
+    ),"
+decal_quality;untested;Decal quality;default;crates/jaxe-game/src/settings.rs;836;"untested(
+        ""decal_quality"",
+        ""Decal quality"",
+        ""Quality of decals."",
+        0x500,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+decoration_resolution_shift;untested;Decoration texture shift;default;crates/jaxe-game/src/settings.rs;845;"untested(
+        ""decoration_resolution_shift"",
+        ""Decoration texture shift"",
+        ""Resolution of decoration textures, as a power-of-two shift down."",
+        0x504,
+        Kind::I32,
+        &[c(""0"", 0.0), c(""1"", 1.0), c(""2"", 2.0), c(""3"", 3.0)],
+        When::Reset,
+    ),"
+deepsurface_quality;untested;Deep surface quality;default;crates/jaxe-game/src/settings.rs;854;"untested(
+        ""deepsurface_quality"",
+        ""Deep surface quality"",
+        ""Quality of deep surfaces (snow, mud, sand that deforms)."",
+        0x508,
+        Kind::I32,
+        QUALITY,
+        When::Reset,
+    ),"
+directional_screen_space_shadow_quality;untested;Sun screen-space shadows;default;crates/jaxe-game/src/settings.rs;863;"untested(
+        ""directional_screen_space_shadow_quality"",
+        ""Sun screen-space shadows"",
+        ""Quality of the sun's screen-space shadows."",
+        0x50c,
+        Kind::F32,
+        &[c(""0"", 0.0), c(""1"", 1.0), c(""2"", 2.0), c(""3"", 3.0)],
+        When::Now,
+    ),"
+fur_display_quality;untested;Fur display quality;default;crates/jaxe-game/src/settings.rs;872;"untested(
+        ""fur_display_quality"",
+        ""Fur display quality"",
+        ""Quality of fur."",
+        0x514,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+grass_lod;untested;Grass detail distance;default;crates/jaxe-game/src/settings.rs;881;"untested(
+        ""grass_lod"",
+        ""Grass detail distance"",
+        ""Distance scale of grass detail."",
+        0x518,
+        Kind::F32,
+        &[
+            c(""0.25"", 0.25),
+            c(""0.5"", 0.5),
+            c(""0.75"", 0.75),
+            c(""1"", 1.0),
+            c(""1.5"", 1.5),
+            c(""2"", 2.0),
+            c(""4"", 4.0),
+        ],
+        When::Now,
+    ),"
+hair_gpu_memory_budget;untested;Hair memory budget;default;crates/jaxe-game/src/settings.rs;898;"untested(
+        ""hair_gpu_memory_budget"",
+        ""Hair memory budget"",
+        ""Memory budget of hair on the card."",
+        0x51c,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+hair_simulation_quality;untested;Hair simulation quality;default;crates/jaxe-game/src/settings.rs;907;"untested(
+        ""hair_simulation_quality"",
+        ""Hair simulation quality"",
+        ""Quality of the hair simulation."",
+        0x520,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+lod_scale;untested;Object detail distance;default;crates/jaxe-game/src/settings.rs;916;"untested(
+        ""lod_scale"",
+        ""Object detail distance"",
+        ""Distance scale of object detail."",
+        0x524,
+        Kind::F32,
+        &[
+            c(""0.25"", 0.25),
+            c(""0.5"", 0.5),
+            c(""0.75"", 0.75),
+            c(""1"", 1.0),
+            c(""1.5"", 1.5),
+            c(""2"", 2.0),
+            c(""4"", 4.0),
+        ],
+        When::Now,
+    ),"
+tex_lod_scale_global;untested;Texture distance, all;default;crates/jaxe-game/src/settings.rs;933;"untested(
+        ""tex_lod_scale_global"",
+        ""Texture distance, all"",
+        ""Texture detail distance scale, all textures."",
+        0x528,
+        Kind::F32,
+        &[
+            c(""0.25"", 0.25),
+            c(""0.5"", 0.5),
+            c(""0.75"", 0.75),
+            c(""1"", 1.0),
+            c(""1.5"", 1.5),
+            c(""2"", 2.0),
+            c(""4"", 4.0),
+        ],
+        When::Now,
+    ),"
+tex_lod_scale_mat_high;untested;Texture distance, high mat.;default;crates/jaxe-game/src/settings.rs;950;"untested(
+        ""tex_lod_scale_mat_high"",
+        ""Texture distance, high mat."",
+        ""Texture detail distance scale, high-detail materials."",
+        0x52c,
+        Kind::F32,
+        &[
+            c(""0.0625"", 0.0625),
+            c(""0.125"", 0.125),
+            c(""0.1875"", 0.1875),
+            c(""0.25"", 0.25),
+            c(""0.375"", 0.375),
+            c(""0.5"", 0.5),
+            c(""1"", 1.0),
+        ],
+        When::Now,
+    ),"
+tex_lod_scale_mat_med;untested;Texture distance, medium mat.;default;crates/jaxe-game/src/settings.rs;967;"untested(
+        ""tex_lod_scale_mat_med"",
+        ""Texture distance, medium mat."",
+        ""Texture detail distance scale, medium-detail materials."",
+        0x530,
+        Kind::F32,
+        &[
+            c(""0.125"", 0.125),
+            c(""0.25"", 0.25),
+            c(""0.375"", 0.375),
+            c(""0.5"", 0.5),
+            c(""0.75"", 0.75),
+            c(""1"", 1.0),
+            c(""2"", 2.0),
+        ],
+        When::Now,
+    ),"
+tex_lod_scale_mat_low;untested;Texture distance, low mat.;default;crates/jaxe-game/src/settings.rs;984;"untested(
+        ""tex_lod_scale_mat_low"",
+        ""Texture distance, low mat."",
+        ""Texture detail distance scale, low-detail materials."",
+        0x534,
+        Kind::F32,
+        &[
+            c(""0.25"", 0.25),
+            c(""0.5"", 0.5),
+            c(""0.75"", 0.75),
+            c(""1"", 1.0),
+            c(""1.5"", 1.5),
+            c(""2"", 2.0),
+            c(""4"", 4.0),
+        ],
+        When::Now,
+    ),"
+tex_lod_scale_buildings;untested;Texture distance, buildings;default;crates/jaxe-game/src/settings.rs;1001;"untested(
+        ""tex_lod_scale_buildings"",
+        ""Texture distance, buildings"",
+        ""Texture detail distance scale, buildings."",
+        0x538,
+        Kind::F32,
+        &[
+            c(""0.25"", 0.25),
+            c(""0.5"", 0.5),
+            c(""0.75"", 0.75),
+            c(""1"", 1.0),
+            c(""1.5"", 1.5),
+            c(""2"", 2.0),
+            c(""4"", 4.0),
+        ],
+        When::Now,
+    ),"
+tex_lod_scale_objects;untested;Texture distance, objects;default;crates/jaxe-game/src/settings.rs;1018;"untested(
+        ""tex_lod_scale_objects"",
+        ""Texture distance, objects"",
+        ""Texture detail distance scale, objects."",
+        0x53c,
+        Kind::F32,
+        &[
+            c(""0.25"", 0.25),
+            c(""0.5"", 0.5),
+            c(""0.75"", 0.75),
+            c(""1"", 1.0),
+            c(""1.5"", 1.5),
+            c(""2"", 2.0),
+            c(""4"", 4.0),
+        ],
+        When::Now,
+    ),"
+tex_lod_scale_hd;untested;Texture distance, HD models;default;crates/jaxe-game/src/settings.rs;1035;"untested(
+        ""tex_lod_scale_hd"",
+        ""Texture distance, HD models"",
+        ""Texture detail distance scale, high-detail models."",
+        0x540,
+        Kind::F32,
+        &[
+            c(""0.25"", 0.25),
+            c(""0.5"", 0.5),
+            c(""0.75"", 0.75),
+            c(""1"", 1.0),
+            c(""1.5"", 1.5),
+            c(""2"", 2.0),
+            c(""4"", 4.0),
+        ],
+        When::Now,
+    ),"
+tex_lod_scale_orphan_hd;untested;Texture distance, lone HD;default;crates/jaxe-game/src/settings.rs;1052;"untested(
+        ""tex_lod_scale_orphan_hd"",
+        ""Texture distance, lone HD"",
+        ""Texture detail distance scale, high-detail models without a parent."",
+        0x544,
+        Kind::F32,
+        &[
+            c(""0.25"", 0.25),
+            c(""0.5"", 0.5),
+            c(""0.75"", 0.75),
+            c(""1"", 1.0),
+            c(""1.5"", 1.5),
+            c(""2"", 2.0),
+            c(""4"", 4.0),
+        ],
+        When::Now,
+    ),"
+tex_lod_scale_lod;untested;Texture distance, distant;default;crates/jaxe-game/src/settings.rs;1069;"untested(
+        ""tex_lod_scale_lod"",
+        ""Texture distance, distant"",
+        ""Texture detail distance scale, distant models."",
+        0x548,
+        Kind::F32,
+        &[
+            c(""0.5"", 0.5),
+            c(""1"", 1.0),
+            c(""1.5"", 1.5),
+            c(""2"", 2.0),
+            c(""3"", 3.0),
+            c(""4"", 4.0),
+            c(""8"", 8.0),
+        ],
+        When::Now,
+    ),"
+tex_lod_scale_slod1;untested;Texture distance, far 1;default;crates/jaxe-game/src/settings.rs;1086;"untested(
+        ""tex_lod_scale_slod1"",
+        ""Texture distance, far 1"",
+        ""Texture detail distance scale, far models, level 1."",
+        0x54c,
+        Kind::F32,
+        &[
+            c(""1"", 1.0),
+            c(""2"", 2.0),
+            c(""3"", 3.0),
+            c(""4"", 4.0),
+            c(""6"", 6.0),
+            c(""8"", 8.0),
+            c(""16"", 16.0),
+        ],
+        When::Now,
+    ),"
+tex_lod_scale_slod2;untested;Texture distance, far 2;default;crates/jaxe-game/src/settings.rs;1103;"untested(
+        ""tex_lod_scale_slod2"",
+        ""Texture distance, far 2"",
+        ""Texture detail distance scale, far models, level 2."",
+        0x550,
+        Kind::F32,
+        &[
+            c(""2"", 2.0),
+            c(""4"", 4.0),
+            c(""6"", 6.0),
+            c(""8"", 8.0),
+            c(""12"", 12.0),
+            c(""16"", 16.0),
+            c(""32"", 32.0),
+        ],
+        When::Now,
+    ),"
+tex_lod_scale_slod3;untested;Texture distance, far 3;default;crates/jaxe-game/src/settings.rs;1120;"untested(
+        ""tex_lod_scale_slod3"",
+        ""Texture distance, far 3"",
+        ""Texture detail distance scale, far models, level 3."",
+        0x554,
+        Kind::F32,
+        &[
+            c(""4"", 4.0),
+            c(""8"", 8.0),
+            c(""12"", 12.0),
+            c(""16"", 16.0),
+            c(""24"", 24.0),
+            c(""32"", 32.0),
+            c(""64"", 64.0),
+        ],
+        When::Now,
+    ),"
+tex_lod_scale_slod4;untested;Texture distance, far 4;default;crates/jaxe-game/src/settings.rs;1137;"untested(
+        ""tex_lod_scale_slod4"",
+        ""Texture distance, far 4"",
+        ""Texture detail distance scale, far models, level 4."",
+        0x558,
+        Kind::F32,
+        &[
+            c(""8"", 8.0),
+            c(""16"", 16.0),
+            c(""24"", 24.0),
+            c(""32"", 32.0),
+            c(""48"", 48.0),
+            c(""64"", 64.0),
+            c(""128"", 128.0),
+        ],
+        When::Now,
+    ),"
+small_cull_threshold;untested;Small object cull size;default;crates/jaxe-game/src/settings.rs;1154;"untested(
+        ""small_cull_threshold"",
+        ""Small object cull size"",
+        ""Size under which small objects are not drawn."",
+        0x55c,
+        Kind::F32,
+        &[
+            c(""0"", 0.0),
+            c(""0.5"", 0.5),
+            c(""1"", 1.0),
+            c(""2"", 2.0),
+            c(""4"", 4.0),
+        ],
+        When::Now,
+    ),"
+max_tex_upgrades_per_frame;untested;Texture upgrades a frame;default;crates/jaxe-game/src/settings.rs;1169;"untested(
+        ""max_tex_upgrades_per_frame"",
+        ""Texture upgrades a frame"",
+        ""Texture detail upgrades the streamer makes a frame at most."",
+        0x560,
+        Kind::I32,
+        &[
+            c(""1"", 1.0),
+            c(""2"", 2.0),
+            c(""5"", 5.0),
+            c(""10"", 10.0),
+            c(""20"", 20.0),
+            c(""40"", 40.0),
+        ],
+        When::Now,
+    ),"
+texture_streaming_quality;untested;Texture streaming quality;default;crates/jaxe-game/src/settings.rs;1185;"untested(
+        ""texture_streaming_quality"",
+        ""Texture streaming quality"",
+        ""Quality of texture streaming."",
+        0x564,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+lens_flares_screen_res_div_exponent;untested;Lens flare resolution shift;default;crates/jaxe-game/src/settings.rs;1194;"untested(
+        ""lens_flares_screen_res_div_exponent"",
+        ""Lens flare resolution shift"",
+        ""Resolution of lens flares, as a power-of-two division of the screen."",
+        0x568,
+        Kind::I32,
+        &[
+            c(""0"", 0.0),
+            c(""1"", 1.0),
+            c(""2"", 2.0),
+            c(""3"", 3.0),
+            c(""4"", 4.0),
+        ],
+        When::Now,
+    ),"
+ped_max_texture_quality;untested;People texture limit;default;crates/jaxe-game/src/settings.rs;1209;"untested(
+        ""ped_max_texture_quality"",
+        ""People texture limit"",
+        ""Highest texture quality of people."",
+        0x57c,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+ped_prop_max_texture_quality;untested;People props texture limit;default;crates/jaxe-game/src/settings.rs;1218;"untested(
+        ""ped_prop_max_texture_quality"",
+        ""People props texture limit"",
+        ""Highest texture quality of people's props."",
+        0x580,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+pom_quality;untested;Parallax occlusion quality;default;crates/jaxe-game/src/settings.rs;1227;"untested(
+        ""pom_quality"",
+        ""Parallax occlusion quality"",
+        ""Quality of parallax occlusion mapping."",
+        0x584,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+rt_directional_shadows;untested;Ray-traced sun shadows;default;crates/jaxe-game/src/settings.rs;1236;"untested(
+        ""rt_directional_shadows"",
+        ""Ray-traced sun shadows"",
+        ""Ray-traced shadows of the sun."",
+        0x588,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+rt_local_shadows;untested;Ray-traced local shadows;default;crates/jaxe-game/src/settings.rs;1245;"untested(
+        ""rt_local_shadows"",
+        ""Ray-traced local shadows"",
+        ""Ray-traced shadows of local lights."",
+        0x58c,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+rt_lod_light_shadows;untested;Ray-traced distant lights;default;crates/jaxe-game/src/settings.rs;1254;"untested(
+        ""rt_lod_light_shadows"",
+        ""Ray-traced distant lights"",
+        ""Ray-traced shadows of distant lights."",
+        0x590,
+        Kind::Bool,
+        SWITCH,
+        When::Now,
+    ),"
+rt_dynamic_shadows;untested;Ray-traced moving shadows;default;crates/jaxe-game/src/settings.rs;1263;"untested(
+        ""rt_dynamic_shadows"",
+        ""Ray-traced moving shadows"",
+        ""Ray-traced shadows of moving objects."",
+        0x591,
+        Kind::Bool,
+        SWITCH,
+        When::Now,
+    ),"
+shadow_alpha_shadow_quality;untested;See-through shadow quality;default;crates/jaxe-game/src/settings.rs;1272;"untested(
+        ""shadow_alpha_shadow_quality"",
+        ""See-through shadow quality"",
+        ""Quality of shadows of see-through surfaces."",
+        0x59c,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+shadow_alpha_tinted_shadows;untested;Tinted see-through shadows;default;crates/jaxe-game/src/settings.rs;1281;"untested(
+        ""shadow_alpha_tinted_shadows"",
+        ""Tinted see-through shadows"",
+        ""Tinted shadows of see-through surfaces."",
+        0x5a0,
+        Kind::Bool,
+        SWITCH,
+        When::Now,
+    ),"
+shadow_grass_shadows;untested;Grass shadows;default;crates/jaxe-game/src/settings.rs;1290;"untested(
+        ""shadow_grass_shadows"",
+        ""Grass shadows"",
+        ""Quality of grass shadows."",
+        0x5a4,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+shadow_long_shadows;untested;Long shadows;default;crates/jaxe-game/src/settings.rs;1299;"untested(
+        ""shadow_long_shadows"",
+        ""Long shadows"",
+        ""Long shadows."",
+        0x5a8,
+        Kind::Bool,
+        SWITCH,
+        When::Now,
+    ),"
+shadow_particle_shadows;untested;Particle shadows;default;crates/jaxe-game/src/settings.rs;1308;"untested(
+        ""shadow_particle_shadows"",
+        ""Particle shadows"",
+        ""Shadows of particles."",
+        0x5a9,
+        Kind::Bool,
+        SWITCH,
+        When::Now,
+    ),"
+shadow_soft_shadows;untested;Soft shadows;default;crates/jaxe-game/src/settings.rs;1317;"untested(
+        ""shadow_soft_shadows"",
+        ""Soft shadows"",
+        ""Soft shadows."",
+        0x5ac,
+        Kind::I32,
+        QUALITY,
+        When::Reset,
+    ),"
+sharpen_intensity;untested;Sharpening strength (adv.);default;crates/jaxe-game/src/settings.rs;1326;"untested(
+        ""sharpen_intensity"",
+        ""Sharpening strength (adv.)"",
+        ""A second sharpening strength, of the advanced part; no reader of it was found."",
+        0x5b4,
+        Kind::F32,
+        &[
+            c(""0"", 0.0),
+            c(""0.25"", 0.25),
+            c(""0.5"", 0.5),
+            c(""0.75"", 0.75),
+            c(""1"", 1.0),
+            c(""1.25"", 1.25),
+            c(""1.5"", 1.5),
+            c(""2"", 2.0),
+        ],
+        When::Now,
+    ),"
+ssro_sample_count;untested;Screen-space samples;default;crates/jaxe-game/src/settings.rs;1344;"untested(
+        ""ssro_sample_count"",
+        ""Screen-space samples"",
+        ""Samples of the screen-space reflection and occlusion."",
+        0x5b8,
+        Kind::I32,
+        &[c(""1"", 1.0), c(""2"", 2.0), c(""4"", 4.0), c(""8"", 8.0)],
+        When::Now,
+    ),"
+transfer_queues_enabled;untested;Transfer queues;default;crates/jaxe-game/src/settings.rs;1353;"untested(
+        ""transfer_queues_enabled"",
+        ""Transfer queues"",
+        ""Lets the title use its transfer queues."",
+        0x5c4,
+        Kind::Bool,
+        SWITCH,
+        When::Now,
+    ),"
+tree_quality;untested;Tree quality;default;crates/jaxe-game/src/settings.rs;1362;"untested(
+        ""tree_quality"",
+        ""Tree quality"",
+        ""Quality of trees."",
+        0x5c8,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+tree_tessellation_enabled;untested;Tree tessellation;default;crates/jaxe-game/src/settings.rs;1371;"untested(
+        ""tree_tessellation_enabled"",
+        ""Tree tessellation"",
+        ""Tessellation of trees."",
+        0x5cc,
+        Kind::Bool,
+        SWITCH,
+        When::Now,
+    ),"
+imposter_quality;untested;Imposter quality;default;crates/jaxe-game/src/settings.rs;1380;"untested(
+        ""imposter_quality"",
+        ""Imposter quality"",
+        ""Quality of imposters (flat stand-ins for distant objects)."",
+        0x5d0,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+vehicle_lod_bias;untested;Vehicle detail bias;default;crates/jaxe-game/src/settings.rs;1389;"untested(
+        ""vehicle_lod_bias"",
+        ""Vehicle detail bias"",
+        ""Detail bias of vehicles."",
+        0x5d4,
+        Kind::F32,
+        &[
+            c(""-1"", -1.0),
+            c(""-0.5"", -0.5),
+            c(""0"", 0.0),
+            c(""0.5"", 0.5),
+            c(""1"", 1.0),
+        ],
+        When::Now,
+    ),"
+vehicle_max_texture_quality;untested;Vehicle texture limit;default;crates/jaxe-game/src/settings.rs;1404;"untested(
+        ""vehicle_max_texture_quality"",
+        ""Vehicle texture limit"",
+        ""Highest texture quality of vehicles."",
+        0x5d8,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+vehicle_hd_count;untested;High-detail vehicles;default;crates/jaxe-game/src/settings.rs;1413;"untested(
+        ""vehicle_hd_count"",
+        ""High-detail vehicles"",
+        ""Vehicles in high detail at once."",
+        0x5dc,
+        Kind::I32,
+        &[
+            c(""0"", 0.0),
+            c(""1"", 1.0),
+            c(""2"", 2.0),
+            c(""3"", 3.0),
+            c(""4"", 4.0),
+            c(""6"", 6.0),
+            c(""8"", 8.0),
+        ],
+        When::Now,
+    ),"
+volumetrics_lighting_quality;untested;Volumetric lighting quality;default;crates/jaxe-game/src/settings.rs;1430;"untested(
+        ""volumetrics_lighting_quality"",
+        ""Volumetric lighting quality"",
+        ""Quality of the lighting of volumetric effects."",
+        0x5e0,
+        Kind::I32,
+        QUALITY,
+        When::Reset,
+    ),"
+volumetrics_raymarch_resolution_unclamped;untested;Volumetric full resolution;default;crates/jaxe-game/src/settings.rs;1439;"untested(
+        ""volumetrics_raymarch_resolution_unclamped"",
+        ""Volumetric full resolution"",
+        ""Ray marching of volumetric effects at an unclamped resolution."",
+        0x5e8,
+        Kind::Bool,
+        SWITCH,
+        When::Reset,
+    ),"
+water_lighting_quality;untested;Water lighting quality;default;crates/jaxe-game/src/settings.rs;1448;"untested(
+        ""water_lighting_quality"",
+        ""Water lighting quality"",
+        ""Quality of the lighting of water."",
+        0x5ec,
+        Kind::I32,
+        QUALITY,
+        When::Reset,
+    ),"
+water_reflection_res_x;untested;Water reflection width;default;crates/jaxe-game/src/settings.rs;1457;"untested(
+        ""water_reflection_res_x"",
+        ""Water reflection width"",
+        ""Width of the water reflection."",
+        0x5f0,
+        Kind::I32,
+        &[
+            c(""256"", 256.0),
+            c(""512"", 512.0),
+            c(""1024"", 1024.0),
+            c(""2048"", 2048.0),
+        ],
+        When::Now,
+    ),"
+water_reflection_res_y;untested;Water reflection height;default;crates/jaxe-game/src/settings.rs;1471;"untested(
+        ""water_reflection_res_y"",
+        ""Water reflection height"",
+        ""Height of the water reflection."",
+        0x5f4,
+        Kind::I32,
+        &[
+            c(""128"", 128.0),
+            c(""256"", 256.0),
+            c(""512"", 512.0),
+            c(""1024"", 1024.0),
+        ],
+        When::Now,
+    ),"
+water_reflection_ssr;untested;Water screen-space reflection;default;crates/jaxe-game/src/settings.rs;1485;"untested(
+        ""water_reflection_ssr"",
+        ""Water screen-space reflection"",
+        ""Screen-space reflections on water."",
+        0x5f8,
+        Kind::Bool,
+        SWITCH,
+        When::Now,
+    ),"
+water_simulation_quality;untested;Water simulation quality;default;crates/jaxe-game/src/settings.rs;1494;"untested(
+        ""water_simulation_quality"",
+        ""Water simulation quality"",
+        ""Quality of the water simulation."",
+        0x604,
+        Kind::I32,
+        QUALITY,
+        When::Reset,
+    ),"
+water_surface_wave_sim_quality;untested;Water wave simulation;default;crates/jaxe-game/src/settings.rs;1503;"untested(
+        ""water_surface_wave_sim_quality"",
+        ""Water wave simulation"",
+        ""Quality of the water surface wave simulation."",
+        0x608,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+water_tessellation_quality;untested;Water tessellation;default;crates/jaxe-game/src/settings.rs;1512;"untested(
+        ""water_tessellation_quality"",
+        ""Water tessellation"",
+        ""Tessellation of water."",
+        0x60c,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+weapon_max_texture_quality;untested;Weapon texture limit;default;crates/jaxe-game/src/settings.rs;1521;"untested(
+        ""weapon_max_texture_quality"",
+        ""Weapon texture limit"",
+        ""Highest texture quality of weapons."",
+        0x610,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+world_height_shadow_quality;untested;Height-map shadow quality;default;crates/jaxe-game/src/settings.rs;1530;"untested(
+        ""world_height_shadow_quality"",
+        ""Height-map shadow quality"",
+        ""Quality of the world height-map shadows."",
+        0x614,
+        Kind::F32,
+        &[c(""0"", 0.0), c(""1"", 1.0), c(""2"", 2.0), c(""3"", 3.0)],
+        When::Now,
+    ),"
+map_msaa;untested;Map multisampling;default;crates/jaxe-game/src/settings.rs;1539;"untested(
+        ""map_msaa"",
+        ""Map multisampling"",
+        ""Multisampling of the map."",
+        0x618,
+        Kind::Bool,
+        SWITCH,
+        When::Now,
+    ),"
+vrs_enabled;untested;Variable-rate shading;default;crates/jaxe-game/src/settings.rs;1548;"untested(
+        ""vrs_enabled"",
+        ""Variable-rate shading"",
+        ""Variable-rate shading."",
+        0x619,
+        Kind::Bool,
+        SWITCH,
+        When::Now,
+    ),"
+timecycle_quality;untested;Time-of-day quality;default;crates/jaxe-game/src/settings.rs;1557;"untested(
+        ""timecycle_quality"",
+        ""Time-of-day quality"",
+        ""Quality of the time-of-day effects."",
+        0x61c,
+        Kind::I32,
+        QUALITY,
+        When::Now,
+    ),"
+manual_mip_bias;untested;Texture level bias;default;crates/jaxe-game/src/settings.rs;1566;"untested(
+        ""manual_mip_bias"",
+        ""Texture level bias"",
+        ""Texture level bias added by hand (below 0 sharper, above 0 blurrier)."",
+        0x620,
+        Kind::F32,
+        &[
+            c(""-2"", -2.0),
+            c(""-1"", -1.0),
+            c(""-0.5"", -0.5),
+            c(""0"", 0.0),
+            c(""0.5"", 0.5),
+            c(""1"", 1.0),
+        ],
+        When::Now,
+    ),
+];"

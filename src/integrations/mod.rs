@@ -1,0 +1,341 @@
+//! Adaptadores isolados para integrar ports externos ao RunnerAuto.
+//!
+//! Cada projeto define como montar sua execução e, quando existe formato documentado,
+//! como aplicar seu preset. O módulo comum cuida de validação, logs e criação do processo.
+
+mod jaxe;
+pub(crate) mod runtimes;
+mod kovak;
+mod minixs;
+mod shadder;
+mod sherex;
+mod vodka;
+
+use crate::{
+    ini::IniFile, ops, EngineConsoleMode, EngineFrameGeneration, EnginePreset, EngineUpscalerMode, EngineWindowMode,
+    ExternalEngineInstallation, GpuVendor, HomeProjectCard,
+};
+use anyhow::{bail, Context, Result};
+use chrono::Local;
+use std::{
+    ffi::OsString,
+    fs::{self, File, OpenOptions},
+    io::Write,
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+};
+
+pub struct LaunchContext<'a> {
+    pub record: &'a ExternalEngineInstallation,
+    pub game_executable: &'a Path,
+    pub game_dir: &'a Path,
+    pub data_dir: &'a Path,
+    pub cache_dir: &'a Path,
+    pub logs_dir: &'a Path,
+    pub console: EngineConsoleMode,
+    pub fps_limit: u32,
+    pub upscaler: EngineUpscalerMode,
+    pub frame_generation: EngineFrameGeneration,
+    pub window_mode: EngineWindowMode,
+    pub gpu: GpuVendor,
+}
+
+pub struct LaunchPlan {
+    pub program: PathBuf,
+    pub args: Vec<OsString>,
+    pub working_dir: PathBuf,
+    pub environment: Vec<(OsString, OsString)>,
+    pub clear_environment: Vec<OsString>,
+    pub stdin_text: Option<String>,
+    pub log_name: &'static str,
+    pub display_name: &'static str,
+    pub create_new_console: bool,
+}
+
+pub trait PortAdapter: Sync {
+    fn project(&self) -> HomeProjectCard;
+    fn build_launch_plan(&self, context: &LaunchContext<'_>) -> Result<LaunchPlan>;
+    fn apply_settings(&self, _context: &LaunchContext<'_>) -> Result<()> { Ok(()) }
+}
+
+static MINIXS: minixs::MiniXsAdapter = minixs::MiniXsAdapter;
+static VODKA: vodka::VodkaAdapter = vodka::VodkaAdapter;
+static SHEREX: sherex::SherexAdapter = sherex::SherexAdapter;
+static JAXE: jaxe::JaxeAdapter = jaxe::JaxeAdapter;
+static KOVAK: kovak::KovakAdapter = kovak::KovakAdapter;
+static SHADDER: shadder::ShadderAdapter = shadder::ShadderAdapter;
+
+pub fn adapter_for(project: HomeProjectCard) -> Option<&'static dyn PortAdapter> {
+    Some(match project {
+        HomeProjectCard::MiniXs => &MINIXS,
+        HomeProjectCard::Vodka => &VODKA,
+        HomeProjectCard::SherexAmd => &SHEREX,
+        HomeProjectCard::Jaxe => &JAXE,
+        HomeProjectCard::ProjectKovak => &KOVAK,
+        HomeProjectCard::Shadder => &SHADDER,
+        _ => return None,
+    })
+}
+
+pub fn launch(
+    record: &ExternalEngineInstallation,
+    game_executable: &Path,
+    root: &Path,
+    preset: EnginePreset,
+    gpu: GpuVendor,
+    show_console: bool,
+) -> Result<(Child, PathBuf, String)> {
+    if !record.path.is_dir() { bail!("A pasta da instalação não existe: {}", record.path.display()); }
+    if !record.executable.is_file() { bail!("O executável do port não existe: {}", record.executable.display()); }
+    if !record.executable.starts_with(&record.path) { bail!("O executável do port está fora da instalação gerenciada."); }
+    if !game_executable.is_file() { bail!("O executável do jogo não existe: {}", game_executable.display()); }
+    let game_dir = game_executable.parent().context("O executável do jogo não possui pasta-pai.")?;
+
+    let data_dir = crate::storage_layout::engine_data(root, record, gpu);
+    let cache_dir = crate::storage_layout::engine_dir(root, "cache", record, gpu);
+    let logs_dir = crate::storage_layout::engine_dir(root, "logs", record, gpu);
+    fs::create_dir_all(&data_dir)?;
+    fs::create_dir_all(&cache_dir)?;
+    fs::create_dir_all(&logs_dir)?;
+
+    let context = LaunchContext {
+        record,
+        game_executable,
+        game_dir,
+        data_dir: &data_dir,
+        cache_dir: &cache_dir,
+        logs_dir: &logs_dir,
+        console: preset.console,
+        fps_limit: preset.fps_limit.clamp(30, 240),
+        upscaler: preset.upscaler,
+        frame_generation: preset.frame_generation,
+        window_mode: preset.window_mode,
+        gpu,
+    };
+    let adapter = adapter_for(record.project).context("Não existe adaptador de execução para este projeto.")?;
+    adapter.apply_settings(&context)?;
+    runtimes::prepare(record.project, &record.executable, gpu, &logs_dir, root, None)?;
+    let plan = adapter.build_launch_plan(&context)?;
+    if !plan.program.is_file() && !plan.program.to_string_lossy().eq_ignore_ascii_case("cmd.exe") {
+        bail!("O executável configurado pelo adaptador não foi encontrado: {}", plan.program.display());
+    }
+    if !plan.working_dir.is_dir() { bail!("A pasta de trabalho não existe: {}", plan.working_dir.display()); }
+
+    let log_path = logs_dir.join(plan.log_name);
+    let mut log = OpenOptions::new().create(true).append(true).open(&log_path)
+        .with_context(|| format!("Não foi possível abrir o log {}.", log_path.display()))?;
+    writeln!(log, "\n=== RUNNERAUTO SESSION START === {} ===", Local::now().format("%Y-%m-%d %H:%M:%S"))?;
+    writeln!(log, "[RunnerAuto] Project: {:?}", record.project)?;
+    writeln!(log, "[RunnerAuto] Program: {}", plan.program.display())?;
+    writeln!(log, "[RunnerAuto] Args: {:?}", plan.args)?;
+    writeln!(log, "[RunnerAuto] Working directory: {}", plan.working_dir.display())?;
+    writeln!(log, "[RunnerAuto] Game: {}", game_executable.display())?;
+
+    let stdin = if let Some(contents) = plan.stdin_text.as_ref() {
+        let input_path = logs_dir.join("runnerauto-launch-stdin.txt");
+        fs::write(&input_path, contents).with_context(|| format!("Não foi possível preparar {}.", input_path.display()))?;
+        Stdio::from(File::open(&input_path)?)
+    } else {
+        Stdio::null()
+    };
+    let stdout = log.try_clone()?;
+    let stderr = log.try_clone()?;
+    let mut command = Command::new(&plan.program);
+    configure_launch_args(&mut command, &plan);
+    command.current_dir(&plan.working_dir)
+        .envs(plan.environment.iter().map(|(key, value)| (key, value)))
+        .stdin(stdin);
+    for key in &plan.clear_environment { command.env_remove(key); }
+    command
+        .stdout(Stdio::from(stdout))
+        .stderr(Stdio::from(stderr));
+    #[cfg(target_os = "windows")]
+    if plan.create_new_console {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x00000010);
+    }
+    let child = command.spawn().with_context(|| format!("Não foi possível iniciar {} diretamente pelo RunnerAuto.", plan.display_name))?;
+    if plan.create_new_console { ops::apply_child_console_visibility(&child, show_console); }
+    writeln!(log, "[RunnerAuto] PID iniciado: {}", child.id())?;
+    Ok((child, log_path, plan.display_name.to_string()))
+}
+
+// cmd.exe has its own quoting rules; Rust's normal argv escaping produces
+// literal backslash-quote sequences in a /C command. Only the fixed Sherex
+// command text uses raw arguments. Game paths travel via the child environment.
+fn configure_launch_args(command: &mut Command, plan: &LaunchPlan) {
+    #[cfg(windows)]
+    if plan.program == Path::new("cmd.exe") && plan.display_name == "Sherex JOGAR-sem-launcher" {
+        use std::os::windows::process::CommandExt;
+        for arg in &plan.args { command.raw_arg(arg); }
+        return;
+    }
+    command.args(&plan.args);
+}
+
+fn cli_program(record: &ExternalEngineInstallation, expected: &str) -> Result<PathBuf> {
+    if !record.executable.file_name().is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case(expected)) {
+        bail!("O executável registrado para {:?} não é {}.", record.project, expected);
+    }
+    Ok(record.executable.clone())
+}
+
+fn env_pair(key: &str, value: &Path) -> (OsString, OsString) {
+    (OsString::from(key), value.as_os_str().to_os_string())
+}
+
+fn console_name(console: EngineConsoleMode) -> &'static str {
+    match console { EngineConsoleMode::SeriesS => "series-s", EngineConsoleMode::SeriesX => "series-x" }
+}
+
+pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
+    let parent = path.parent().context("Arquivo sem diretório-pai.")?;
+    fs::create_dir_all(parent)?;
+    let temp = path.with_extension("runnerauto.tmp");
+    let backup = path.with_extension("runnerauto.bak");
+    fs::write(&temp, bytes).with_context(|| format!("Não foi possível gravar {}.", temp.display()))?;
+    if path.exists() {
+        if backup.exists() { fs::remove_file(&backup)?; }
+        fs::rename(path, &backup).with_context(|| format!("Não foi possível preservar {} antes da atualização.", path.display()))?;
+    }
+    match fs::rename(&temp, path) {
+        Ok(()) => {
+            if backup.exists() { let _ = fs::remove_file(backup); }
+            Ok(())
+        }
+        Err(error) => {
+            if backup.exists() { let _ = fs::rename(&backup, path); }
+            let _ = fs::remove_file(&temp);
+            Err(error).with_context(|| format!("Não foi possível publicar o arquivo {}.", path.display()))
+        }
+    }
+}
+
+fn configure_vodka_ini(
+    ini: &mut IniFile,
+    fps_limit: u32,
+    gpu: GpuVendor,
+    upscaler: EngineUpscalerMode,
+    frame_generation: EngineFrameGeneration,
+) -> Result<()> {
+    // O upstream oferece DLSS para NVIDIA e FSR também para Radeon. Em AMD, o suporte
+    // geral do VODKA é experimental (RDNA 2+); a verificação de geração da GPU acontece
+    // antes da instalação/execução no fluxo principal do RunnerAuto.
+    let provider = match gpu {
+        GpuVendor::Nvidia => "dlss",
+        GpuVendor::Amd => "fsr",
+        GpuVendor::Intel => "xess",
+        _ => bail!("VODKA requer GPU NVIDIA ou AMD Radeon RDNA 2+ experimental. Nenhuma configuração foi alterada."),
+    };
+    // Valida a combinação antes de modificar o INI. Se um preset incompatível for
+    // carregado de um perfil antigo, não deixa nem mesmo o FPS parcialmente alterado.
+    if gpu != GpuVendor::Nvidia && upscaler == EngineUpscalerMode::Auto
+        && ini.get_in_section("upscaler", "picture").is_some_and(|value| value.eq_ignore_ascii_case("dlss"))
+    {
+        // Evita carregar um DLSS antigo para o runtime Radeon ao escolher "Automático".
+        ini.set("upscaler", provider, "picture");
+    }
+    let (upscaler_name, mode_name) = match upscaler {
+        EngineUpscalerMode::Auto => (None, None),
+        EngineUpscalerMode::Native if gpu == GpuVendor::Nvidia => (Some(provider), Some("native")),
+        EngineUpscalerMode::Native => bail!("DLSS Native requer NVIDIA. Selecione Automático ou um preset FSR."),
+        EngineUpscalerMode::Quality => (Some(provider), Some("quality")),
+        EngineUpscalerMode::Balanced => (Some(provider), Some("balanced")),
+        EngineUpscalerMode::Performance => (Some(provider), Some("performance")),
+    };
+    ini.set("frame_rate", &fps_limit.clamp(30, 240).to_string(), "picture");
+    if let (Some(provider), Some(mode)) = (upscaler_name, mode_name) {
+        ini.set("upscaler", provider, "picture");
+        ini.set("upscaler_mode", mode, "picture");
+    }
+
+    {
+        match frame_generation {
+            EngineFrameGeneration::Off => ini.set("frame_generation", "off", "picture"),
+            EngineFrameGeneration::TwoX => {
+                if upscaler == EngineUpscalerMode::Auto {
+                    // O FG NVIDIA exige um upscaler. Preserva o existente e usa Quality se ausente.
+                    ini.set("upscaler", provider, "picture");
+                    if ini.get_in_section("upscaler_mode", "picture").is_none() {
+                        ini.set("upscaler_mode", "quality", "picture");
+                    }
+                }
+                ini.set("frame_generator", provider, "picture");
+                ini.set("frame_generation", "2x", "picture");
+            }
+        }
+    }
+    Ok(())
+}
+
+fn apply_vodka_ini(context: &LaunchContext<'_>) -> Result<()> {
+    let settings_path = context.data_dir.join("7952987A").join("settings.ini");
+    let backup_path = settings_path.with_extension("runnerauto.bak");
+    if !settings_path.exists() && backup_path.exists() {
+        fs::rename(&backup_path, &settings_path)
+            .with_context(|| "Foi encontrado um backup de settings.ini interrompido; não foi possível restaurá-lo.".to_string())?;
+    }
+    let current = match fs::read_to_string(&settings_path) {
+        Ok(contents) => contents,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => {
+            return Err(error).with_context(|| {
+                format!("Não foi possível ler o settings.ini existente em {}. O arquivo não será substituído.", settings_path.display())
+            });
+        }
+    };
+    if settings_path.is_file() || settings_path.with_file_name("runnerauto-native-settings").is_file() { return Ok(()); }
+    let mut ini = IniFile::parse(&current);
+    configure_vodka_ini(
+        &mut ini,
+        context.fps_limit,
+        context.gpu,
+        context.upscaler,
+        context.frame_generation,
+    )?;
+    atomic_write(&settings_path, ini.to_text().as_bytes())
+        .with_context(|| "Não foi possível atualizar settings.ini do VODKA preservando as demais opções.".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vodka_applies_vendor_specific_upscalers_and_frame_generation() {
+        let mut nvidia = IniFile::parse("[picture]\nresolution = 3840x2160\n");
+        configure_vodka_ini(&mut nvidia, 60, GpuVendor::Nvidia, EngineUpscalerMode::Quality, EngineFrameGeneration::TwoX).unwrap();
+        assert_eq!(nvidia.get_in_section("upscaler", "picture").as_deref(), Some("dlss"));
+        assert_eq!(nvidia.get_in_section("upscaler_mode", "picture").as_deref(), Some("quality"));
+        assert_eq!(nvidia.get_in_section("frame_generator", "picture").as_deref(), Some("dlss"));
+        assert_eq!(nvidia.get_in_section("frame_generation", "picture").as_deref(), Some("2x"));
+        assert_eq!(nvidia.get_in_section("frame_rate", "picture").as_deref(), Some("60"));
+
+        let mut amd = IniFile::parse("[picture]\nresolution = 2560x1440\n");
+        configure_vodka_ini(&mut amd, 75, GpuVendor::Amd, EngineUpscalerMode::Balanced, EngineFrameGeneration::Off).unwrap();
+        assert_eq!(amd.get_in_section("upscaler", "picture").as_deref(), Some("fsr"));
+        assert_eq!(amd.get_in_section("upscaler_mode", "picture").as_deref(), Some("balanced"));
+        assert_eq!(amd.get_in_section("frame_generation", "picture").as_deref(), Some("off"));
+        assert_eq!(amd.get_in_section("frame_rate", "picture").as_deref(), Some("75"));
+
+        let mut amd_fg = IniFile::parse("[picture]\nresolution = 2560x1440\nupscaler = dlss\nframe_generator = fsr\nframe_generation = 2x\n");
+        configure_vodka_ini(&mut amd_fg, 60, GpuVendor::Amd, EngineUpscalerMode::Auto, EngineFrameGeneration::TwoX).unwrap();
+        assert_eq!(amd_fg.get_in_section("upscaler", "picture").as_deref(), Some("fsr"));
+        assert_eq!(amd_fg.get_in_section("frame_generator", "picture").as_deref(), Some("fsr"));
+        assert_eq!(amd_fg.get_in_section("frame_generation", "picture").as_deref(), Some("2x"));
+    }
+
+    #[test]
+    fn vodka_accepts_intel_and_rejects_amd_dlss_native() {
+        let mut intel = IniFile::parse("[picture]\nresolution = 3840x2160\n");
+        configure_vodka_ini(&mut intel, 60, GpuVendor::Intel, EngineUpscalerMode::Quality, EngineFrameGeneration::Off).unwrap();
+        assert_eq!(intel.get_in_section("upscaler", "picture").as_deref(), Some("xess"));
+
+        let mut amd_native = IniFile::parse("[picture]\nresolution = 2560x1440\n");
+        let before_amd = amd_native.to_text();
+        assert!(configure_vodka_ini(&mut amd_native, 60, GpuVendor::Amd, EngineUpscalerMode::Native, EngineFrameGeneration::Off).is_err());
+        assert_eq!(amd_native.to_text(), before_amd);
+    }
+
+}
+

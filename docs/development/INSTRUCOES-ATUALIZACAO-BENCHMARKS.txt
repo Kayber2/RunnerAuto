@@ -1,0 +1,15 @@
+
+Este é o código-fonte completo atualizado do RunnerAuto. Ele inclui assets/cards, fontes, licenças e a base manual data/benchmarks.json.
+
+COMPILAÇÃO:
+1. Extraia o ZIP em uma pasta de trabalho.
+2. Abra a pasta extraída e execute build_windows.bat em um ambiente Windows com Rust/MSVC instalado.
+3. O arquivo data/benchmarks.json é embutido no executável durante a compilação; não precisa ser copiado ao lado do .exe.
+
+ATUALIZAR BENCHMARKS NO FUTURO:
+1. Edite data/benchmarks.json.
+2. Mantenha os campos name, avgFps, stability, graphics, story, memory.vram e memory.ram.
+3. Valores podem ser números ou textos, como N/A, intervalos e observações.
+4. Valide o JSON e recompile o RunnerAuto.
+
+A estrutura do parser em src/benchmarks.rs foi preparada para aceitar o mesmo esquema de uma API no futuro. Atualmente os dados são manuais e não há consulta remota de benchmark.

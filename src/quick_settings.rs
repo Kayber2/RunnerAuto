@@ -1,0 +1,225 @@
+//! Opções rápidas da coluna PERFIL / HUD: modo de janela, upscaling, frame generation e limite de FPS.
+//!
+//! Gravam as mesmas chaves do editor completo (`game_settings.rs`) em `settings.ini`, mexendo só no
+//! que mudou, preservando comentários/ordem do arquivo e mantendo `settings.ini.bak`.
+
+use crate::gpu_caps::GpuCaps;
+use crate::i18n::{self, UiLocale};
+use crate::ini::IniFile;
+use crate::{ops, Installation};
+use anyhow::{Context, Result};
+use std::fs;
+
+const SECTION: &str = "picture";
+
+/// Combinações exibidas no seletor de upscaling: (rótulo, valor de `upscaler`, valor de `upscaler_mode`).
+pub const UPSCALE_OPTIONS: &[(&str, &str, &str)] = &[
+    ("Desligado", "off", ""),
+    ("DLSS (Qualidade)", "dlss", "quality"),
+    ("DLSS (Balanceado)", "dlss", "balanced"),
+    ("DLSS (Desempenho)", "dlss", "performance"),
+    ("FSR (Qualidade)", "fsr", "quality"),
+    ("FSR (Balanceado)", "fsr", "balanced"),
+    ("FSR (Desempenho)", "fsr", "performance"),
+];
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct QuickSettings {
+    pub borderless: bool,
+    pub upscaler: String,
+    pub upscaler_mode: String,
+    /// Multiplicador gravado (2 = "2x"); 0 = desligado.
+    pub frame_generation: u8,
+    /// Valor de `frame_generator` (dlss, fsr…), vazio quando ausente.
+    pub frame_generator: String,
+    /// 0 = sem valor gravado (o jogo usa o padrão dele).
+    pub frame_rate: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum QuickChange {
+    Fullscreen(bool),
+    /// Índice em `UPSCALE_OPTIONS`.
+    Upscaling(usize),
+    /// Multiplicador; 0 desliga.
+    FrameGeneration(u8),
+    FrameRate(u32),
+}
+
+/// Toda opção da lista é oferecida: o app não limita por GPU, o port decide o que executa.
+pub fn upscale_option_available(index: usize, _caps: GpuCaps) -> bool {
+    index < UPSCALE_OPTIONS.len()
+}
+
+fn parse_multiplier(value: &str) -> u8 {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "" | "off" | "default" | "0" => 0,
+        other => other.trim_end_matches('x').parse().unwrap_or(2),
+    }
+}
+
+/// Rótulo do Frame Generation atual.
+pub fn frame_generation_label(q: &QuickSettings, _caps: GpuCaps) -> String {
+    let multiplier = q.frame_generation;
+    if multiplier == 0 {
+        return "Desligado".to_string();
+    }
+    let generator = q.frame_generator.trim().to_ascii_uppercase();
+    if generator.is_empty() { format!("{multiplier}x") } else { format!("{multiplier}x ({generator})") }
+}
+
+/// Rótulo do estado atual; combinações fora da lista aparecem como "DLSS" / "FSR" / valor cru.
+pub fn upscale_label(q: &QuickSettings) -> String {
+    let upscaler = q.upscaler.trim().to_ascii_lowercase();
+    let mode = q.upscaler_mode.trim().to_ascii_lowercase();
+    if upscaler.is_empty() || upscaler == "off" || upscaler == "default" {
+        return UPSCALE_OPTIONS[0].0.to_string();
+    }
+    if let Some((label, _, _)) = UPSCALE_OPTIONS.iter().find(|(_, u, m)| *u == upscaler && *m == mode) {
+        return label.to_string();
+    }
+    let name = match upscaler.as_str() {
+        "dlss" => "DLSS".to_string(),
+        "fsr" => "FSR".to_string(),
+        other => other.to_uppercase(),
+    };
+    if mode.is_empty() || mode == "default" { name } else { format!("{name} ({mode})") }
+}
+
+fn load_ini(record: &Installation) -> IniFile {
+    fs::read_to_string(ops::settings_ini_path(record))
+        .map(|text| IniFile::parse(&text))
+        .unwrap_or_else(|_| IniFile::parse(""))
+}
+
+fn is_on(value: Option<String>) -> bool {
+    matches!(value.as_deref().map(|v| v.trim().to_ascii_lowercase()).as_deref(), Some("on" | "true" | "1"))
+}
+
+pub fn read(record: &Installation) -> QuickSettings {
+    let ini = load_ini(record);
+    let get = |key: &str| ini.get_in_section(key, SECTION);
+    QuickSettings {
+        borderless: is_on(get("borderless")),
+        upscaler: get("upscaler").unwrap_or_default(),
+        upscaler_mode: get("upscaler_mode").unwrap_or_default(),
+        frame_generation: parse_multiplier(&get("frame_generation").unwrap_or_default()),
+        frame_generator: get("frame_generator").unwrap_or_default(),
+        frame_rate: get("frame_rate").and_then(|v| v.trim().parse().ok()).unwrap_or(0),
+    }
+}
+
+/// Grava uma alteração. Devolve um aviso curto quando precisou ajustar uma opção dependente.
+pub fn apply(record: &Installation, caps: GpuCaps, change: QuickChange, locale: UiLocale) -> Result<Option<String>> {
+    let path = ops::settings_ini_path(record);
+    let _ = crate::backup::snapshot(record);
+    let mut ini = load_ini(record);
+    let mut note: Option<String> = None;
+
+    match change {
+        QuickChange::Fullscreen(on) => {
+            ini.set("borderless", if on { "on" } else { "off" }, SECTION);
+        }
+        QuickChange::Upscaling(index) => {
+            let (_, upscaler, mode) = *UPSCALE_OPTIONS.get(index).context("Opção de upscaling desconhecida.")?;
+            if !upscale_option_available(index, caps) {
+                anyhow::bail!("DLSS exige uma GPU NVIDIA RTX.");
+            }
+            ini.set("upscaler", upscaler, SECTION);
+            if mode.is_empty() {
+                // Sem upscaler o frame generation não funciona; desliga para não ficar inconsistente.
+                if is_frame_generation_on(&ini) {
+                    ini.set("frame_generation", "off", SECTION);
+                    note = Some(i18n::tr(
+                        locale,
+                        "Upscaling desligado: Frame Generation também foi desligado (ele exige DLSS ou FSR).",
+                        "Upscaling disabled: Frame Generation was also disabled (it requires DLSS or FSR).",
+                        "Se desactivó el escalado: también se desactivó la generación de fotogramas (requiere DLSS o FSR).",
+                    ).to_string());
+                }
+            } else {
+                ini.set("upscaler_mode", mode, SECTION);
+            }
+        }
+        QuickChange::FrameGeneration(0) => {
+            ini.set("frame_generation", "off", SECTION);
+        }
+        QuickChange::FrameGeneration(multiplier) => {
+            let current = ini.get_in_section("frame_generator", SECTION).unwrap_or_default();
+            ini.set("frame_generation", &format!("{multiplier}x"), SECTION);
+            ini.set("frame_generator", &caps.frame_generator(multiplier, &current), SECTION);
+            let upscaler = ini.get_in_section("upscaler", SECTION).unwrap_or_default().trim().to_ascii_lowercase();
+            if upscaler.is_empty() || upscaler == "off" || upscaler == "default" {
+                let preferred = caps.preferred_upscaler();
+                ini.set("upscaler", preferred, SECTION);
+                ini.set("upscaler_mode", "quality", SECTION);
+                note = Some(i18n::tr(
+                    locale,
+                    "Frame Generation ligado: {upscaler} (Qualidade) foi ativado, pois ele exige upscaling.",
+                    "Frame Generation enabled: {upscaler} (Quality) was enabled because it requires upscaling.",
+                    "Se activó la generación de fotogramas: se habilitó {upscaler} (Calidad) porque requiere escalado.",
+                ).replace("{upscaler}", &preferred.to_uppercase()));
+            }
+        }
+        QuickChange::FrameRate(value) => {
+            if value == 0 {
+                ini.remove_in_section("frame_rate", SECTION);
+            } else {
+                ini.set("frame_rate", &value.to_string(), SECTION);
+            }
+        }
+    }
+
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    if path.is_file() {
+        let _ = fs::copy(&path, path.with_extension("ini.bak"));
+    }
+    fs::write(&path, ini.to_text()).with_context(|| format!("Não foi possível gravar {}", path.display()))?;
+    Ok(note)
+}
+
+fn is_frame_generation_on(ini: &IniFile) -> bool {
+    ini.get_in_section("frame_generation", SECTION)
+        .map(|v| {
+            let v = v.trim().to_ascii_lowercase();
+            !(v.is_empty() || v == "off" || v == "default" || v == "0")
+        })
+        .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::GpuVendor;
+
+    #[test]
+    fn labels_cover_known_combinations_and_fallbacks() {
+        let q = |u: &str, m: &str| QuickSettings { upscaler: u.into(), upscaler_mode: m.into(), ..Default::default() };
+        assert_eq!(upscale_label(&q("fsr", "quality")), "FSR (Qualidade)");
+        assert_eq!(upscale_label(&q("", "")), "Desligado");
+        assert_eq!(upscale_label(&q("dlss", "ultra performance")), "DLSS (ultra performance)");
+        assert_eq!(upscale_label(&q("fsr", "")), "FSR");
+    }
+
+    #[test]
+    fn every_upscale_option_is_offered_on_any_gpu() {
+        let caps = |vendor, name: &str| GpuCaps::detect(vendor, &[name.to_string()]);
+        for index in 0..UPSCALE_OPTIONS.len() {
+            assert!(upscale_option_available(index, caps(GpuVendor::Amd, "Radeon RX 7800 XT")));
+            assert!(upscale_option_available(index, caps(GpuVendor::Nvidia, "GeForce GTX 1660")));
+        }
+        assert!(!upscale_option_available(UPSCALE_OPTIONS.len(), caps(GpuVendor::Amd, "Radeon")));
+    }
+
+    #[test]
+    fn frame_generation_label_shows_multiplier_and_generator() {
+        let q = QuickSettings { frame_generation: 4, frame_generator: "dlss".into(), ..Default::default() };
+        let caps = |name: &str| GpuCaps::detect(GpuVendor::Nvidia, &[name.to_string()]);
+        assert_eq!(frame_generation_label(&q, caps("GeForce RTX 5080")), "4x (DLSS)");
+        assert_eq!(frame_generation_label(&q, caps("GeForce RTX 4080")), "4x (DLSS)");
+        assert_eq!(parse_multiplier("6x"), 6);
+        assert_eq!(parse_multiplier("off"), 0);
+    }
+}

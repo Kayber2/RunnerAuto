@@ -1,0 +1,21 @@
+name: Rust regression tests
+on: [push, pull_request]
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo +stable check --locked
+      - run: cargo +stable test --locked
+  linux:
+    runs-on: ubuntu-24.04
+    env:
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal
+      - run: bash build_linux.sh --install-deps
+      - run: bash build_linux.sh --check
+      - run: bash build_linux.sh --test
+      - run: bash build_linux.sh

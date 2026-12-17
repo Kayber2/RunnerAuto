@@ -1,0 +1,112 @@
+
+[
+  {
+    "name": "LarpCity",
+    "avgFps": 25,
+    "stability": 85,
+    "graphics": 86,
+    "story": "N/A",
+    "playability": 86.1,
+    "memory": {
+      "vram": "11.7 GB",
+      "ram": "11 GB"
+    }
+  },
+  {
+    "name": "LarpCity Neo",
+    "avgFps": 28,
+    "stability": "N/A",
+    "graphics": "N/A",
+    "story": "N/A",
+    "playability": "N/A",
+    "memory": {
+      "vram": "8.77 GB",
+      "ram": "10.3 GB"
+    }
+  },
+  {
+    "name": "Larp AMD",
+    "avgFps": 25,
+    "stability": "N/A",
+    "graphics": 86,
+    "story": "N/A",
+    "playability": 88.2,
+    "memory": {
+      "vram": "11.9 GB",
+      "ram": "12 GB"
+    }
+  },
+  {
+    "name": "MiniXS",
+    "avgFps": 24,
+    "stability": "N/A",
+    "graphics": 93,
+    "story": "N/A",
+    "playability": 87.5,
+    "memory": {
+      "vram": "11.8 GB",
+      "ram": "18 GB"
+    }
+  },
+  {
+    "name": "VODKA",
+    "avgFps": 27,
+    "stability": 94,
+    "graphics": 93,
+    "story": 97,
+    "playability": 90.6,
+    "memory": {
+      "vram": "11 GB",
+      "ram": "12 GB"
+    }
+  },
+  {
+    "name": "Sherex AMD",
+    "avgFps": 39,
+    "stability": "N/A",
+    "graphics": "N/A",
+    "story": "N/A",
+    "playability": "N/A",
+    "memory": {
+      "vram": "6GB",
+      "ram": "11GB"
+    }
+  },
+  {
+    "name": "Jaxe",
+    "avgFps": 51,
+    "stability": 93,
+    "graphics": 90,
+    "story": "N/A",
+    "playability": 93,
+    "memory": {
+      "vram": "10.2 GB",
+      "ram": "12 GB"
+    }
+  },
+  {
+    "name": "Project-Kovak",
+    "avgFps": 50,
+    "stability": "N/A",
+    "graphics": 93,
+    "story": 95,
+    "playability": "N/A",
+    "memory": {
+      "vram": "10.9 GB",
+      "ram": "1 GB"
+    }
+  },
+  {
+    "name": "SHADDER",
+    "version": "v10.0",
+    "avgFps": 29,
+    "stability": 94,
+    "graphics": 90,
+    "story": "N/A",
+    "playability": 93,
+    "memory": {
+      "vram": "9.6 GB",
+      "ram": "12 GB"
+    }
+  }
+]

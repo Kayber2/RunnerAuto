@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+
+<html lang="pt-BR"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><meta content="RunnerAuto — Player and Developer guide" name="description"/><meta content="Kayber" name="author"/><meta content="https://github.com/Kayber2/RunnerAuto" name="runnerauto-repository"/><title>RunnerAuto — Player &amp; Developer</title><style>
+    :root { color-scheme: light; --fg:#24292f; --muted:#57606a; --line:#d0d7de; --blue:#0969da; --soft:#f6f8fa; --green:#1a7f37; --yellow:#9a6700; --red:#cf222e; }
+    * { box-sizing:border-box; }
+    html { scroll-behavior:smooth; }
+    body { margin:0; background:#fff; color:var(--fg); font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; }
+    .page { width:min(100% - 32px, 1000px); margin:0 auto; padding:32px 0 64px; }
+    .language-nav { display:flex; justify-content:flex-end; gap:10px; margin-bottom:24px; }
+    .language-nav a,.doc-nav a { display:inline-block; border:1px solid var(--line); border-radius:7px; padding:6px 12px; color:var(--blue); text-decoration:none; font-size:14px; font-weight:600; }
+    .language-nav a:hover,.doc-nav a:hover { background:var(--soft); text-decoration:none; }
+    
+    /* Cabeçalho e Logo RunnerAuto */
+    .header { display:flex; align-items:center; gap:22px; border-bottom:1px solid var(--line); padding:0 0 20px; margin-bottom:24px; }
+    .header img { width:120px; height:120px; object-fit:contain; }
+    
+    h1 { margin:0; font-size:clamp(2.5rem,7vw,4.3rem); font-weight:800; letter-spacing:-2px; line-height:1.05; }
+    .subtitle { color:var(--muted); margin:8px 0 0; }
+    .badges { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 24px; }
+    .badges img { height:20px; }
+    h2 { margin:38px 0 15px; padding-bottom:7px; border-bottom:1px solid var(--line); font-size:1.55rem; line-height:1.3; }
+    h3 { margin:25px 0 9px; font-size:1.18rem; }
+    p { margin:0 0 15px; }
+    a { color:var(--blue); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    ul,ol { padding-left:24px; margin:8px 0 18px; }
+    li { margin:5px 0; }
+    code,pre { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
+    code { background:rgba(175,184,193,.2); padding:2px 5px; border-radius:5px; font-size:.9em; }
+    pre { background:var(--soft); border-radius:8px; padding:16px; overflow:auto; font-size:.9rem; }
+    pre code { background:transparent; padding:0; }
+    .callout { padding:14px 16px; margin:16px 0; border-left:4px solid var(--blue); border-radius:7px; background:#ddf4ff; }
+    .callout.warning { border-left-color:#d4a72c; background:#fff8c5; }
+    .callout.success { border-left-color:var(--green); background:#dafbe1; }
+    .callout strong.title { display:block; margin-bottom:5px; }
+    .author-line { color:var(--muted); font-size:.95rem; margin-top:7px; }
+    .doc-nav { display:flex; flex-wrap:wrap; gap:8px; margin:22px 0; }
+    table { width:100%; border-collapse:collapse; margin:14px 0 20px; font-size:.94rem; }
+    th,td { text-align:left; vertical-align:top; border:1px solid var(--line); padding:9px 11px; }
+    th { background:var(--soft); }
+    .support { text-align:center; padding:18px; margin:24px 0; border:1px solid var(--line); border-radius:10px; }
+    .support img { height:26px; width:auto; }
+    .legal { color:var(--muted); font-size:.87rem; }
+    .footer { margin-top:40px; padding-top:18px; border-top:1px solid var(--line); color:var(--muted); font-size:.9rem; }
+    .english { border-top:3px solid var(--line); margin-top:64px; padding-top:24px; }
+    
+    /* Estilo aprimorado para a imagem da licença MIT */
+    .mit-license-img { 
+      display: block; 
+      height: 24px;
+      width: auto;
+      margin: 10px 0; 
+    }
+
+    @media (max-width:640px) { .page { width:min(100% - 22px,1000px); padding-top:16px; } .header { gap:12px; } .header img { width:72px; height:72px; } h1 { letter-spacing:-1px; } table { display:block; overflow-x:auto; white-space:normal; } .language-nav { justify-content:center; } }
+  </style>
+<style>
+.engineering-figure {margin:20px 0 28px;} .engineering-figure img {display:block;width:100%;height:auto;border-radius:8px;} .engineering-figure figcaption {margin-top:8px;color:var(--muted);font-size:.9rem;}
+</style><style>
+:root{--accent:#007d66} .page{width:min(100% - 32px,1050px)} .header{border-bottom:2px solid var(--line)} .area-heading{font-size:1.75rem;border-bottom:2px solid var(--accent);padding:16px 0 10px;color:var(--accent);scroll-margin-top:12px} .doc-nav a.primary{background:#13f9c0;color:#09291f;border-color:#13f9c0} .diagram{display:block;max-width:100%;height:auto;border-radius:8px;margin:16px auto} img{max-width:100%} .language-section+.language-section{margin-top:64px;padding-top:28px;border-top:3px solid var(--line)} .language-nav{justify-content:center;flex-wrap:wrap} .language-nav a{min-width:90px;text-align:center} .language-section td code{overflow-wrap:anywhere} .repository-note{font-size:.9rem;color:var(--muted);padding:12px;border:1px solid var(--line);border-radius:7px} @media(prefers-color-scheme:dark){:root{color-scheme:dark;--fg:#e5e7eb;--muted:#a3aab4;--line:#363b42;--blue:#6cb6ff;--soft:#20252b;--accent:#13f9c0}body{background:#141618}.doc-nav a:hover,.language-nav a:hover{background:#242a30}} 
+</style><style>
+/* Consistent license and support sections across all languages. */
+.closing-heading{margin:38px 0 15px;padding-bottom:7px;border-bottom:1px solid var(--line);font-size:1.55rem;line-height:1.3}
+.mit-license-img{display:block;height:24px;max-width:100%;width:auto;margin:10px 0;object-fit:contain}
+.attribution{background:#ddf4ff;border-left:4px solid var(--blue);color:var(--fg)}
+.support{padding:18px;margin:24px 0;border:1px solid var(--line);border-radius:10px;text-align:center}
+.support img{height:26px;max-width:100%;width:auto;object-fit:contain}
+.support .legal{margin:8px 0 0}
+@media(prefers-color-scheme:dark){.attribution{background:#182b3b;color:var(--fg)}}
+</style><style>
+.demo-section{margin:28px 0 32px}.demo-note{color:var(--muted);font-size:.9rem}.demo-section h4{margin:15px 0 10px;font-size:1rem}.demo-figure{margin:12px 0 18px}.demo-figure img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#141414}.demo-figure figcaption{color:var(--muted);font-size:.9rem;margin-top:8px}.demo-details{border:1px solid var(--line);border-radius:8px;margin:12px 0;padding:12px 16px;background:var(--soft)}.demo-details summary{cursor:pointer;font-weight:600}.demo-details .demo-figure{margin-bottom:4px}
+</style></head><body><main class="page"><nav aria-label="Language" class="language-nav"><a href="#pt-BR">Português</a><a href="#en-US">English</a><a href="#es-ES">Español</a></nav><section class="language-section" id="pt-BR" lang="pt-BR">
+<header class="header"><img alt="RunnerAuto logo" src="assets/icons/runnerauto.png"/><div><h1>RunnerAuto</h1><p class="subtitle">Gerenciador open-source de ports e motores de compatibilidade</p></div></header>
+<div class="badges"><img alt="versão: 1.0.0" src="https://img.shields.io/github/v/release/Kayber2/RunnerAuto?color=13A984"/><img alt="linguagem: Rust" src="https://img.shields.io/badge/linguagem-Rust-orange"/><img alt="interface: egui" src="https://img.shields.io/badge/interface-egui-purple"/><img alt="licença: MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-green"/><img alt="Linux x86_64 experimental" src="https://img.shields.io/badge/Linux-x86__64%20experimental-orange"/></div><p><strong>RunnerAuto</strong> é um aplicativo desktop desenvolvido em <strong>Rust</strong>, com interface <strong>egui/eframe</strong>. Reúne catálogo de versões, downloads, instalação, atualizações, configuração, gerenciamento de saves, cache e diagnóstico de ports independentes.</p><div class="callout attribution"><strong class="title">Crédito original</strong>RunnerAuto foi criado originalmente por <strong>Kayber</strong>. Consulte a seção de licença e créditos para informações sobre forks.</div><h2>Sobre o projeto</h2><p>O RunnerAuto automatiza tarefas repetitivas de gerenciamento de ports. Consulta as fontes configuradas de cada projeto e baixa pacotes sob demanda. <strong>Não inclui nem fornece arquivos originais do jogo.</strong> Utilize apenas conteúdo obtido legitimamente e cujo uso seja autorizado pelas licenças e pela legislação aplicável.</p><ul><li>Catálogo de projetos e versões com filtros de sistema operacional e GPU.</li><li>Instalação e atualização de pacotes a partir das fontes configuradas.</li><li>Gerenciamento de diretórios, presets e configurações disponíveis por motor.</li><li>Saves, backups, cache e ferramentas de diagnóstico.</li><li>Interface em português, inglês e espanhol, temas claro/escuro e notificações.</li></ul><nav class="doc-nav"><a class="primary" data-repo-path="releases" href="https://github.com/Kayber2/RunnerAuto/releases">↓ Baixar RunnerAuto</a><a href="#pt-BR-player">Usuário / Player</a><a href="#pt-BR-developer">Desenvolvedor / Dev</a></nav>
+<h2 class="area-heading" id="pt-BR-player">Usuário / Player</h2>
+<h3>1. Baixar o RunnerAuto</h3>
+<p><strong>Não é necessário instalar Rust, Cargo ou compilar o código para jogar.</strong> Na página <a data-repo-path="releases" href="https://github.com/Kayber2/RunnerAuto/releases">Releases do RunnerAuto</a>, abra a seção <strong>Assets</strong> da versão estável mais recente.</p>
+<table>
+<thead>
+<tr>
+<th>Arquivo / plataforma</th>
+<th>Tipo</th>
+<th>Qual escolher?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>RunnerAuto-setup-x64.exe</code></td>
+<td>Instalador</td>
+<td><strong>Recomendado</strong> para a maioria dos jogadores.</td>
+</tr>
+
+<tr>
+<td><code>RunnerAuto-portable.exe</code></td>
+<td>Executável portátil</td>
+<td>Para usar sem instalação tradicional.</td>
+</tr>
+<tr><td><code>RunnerAuto-linux-x86_64</code></td><td>Executável Linux nativo</td><td>Linux x86_64 (experimental); glibc 2.39 ou superior.</td></tr>
+</tbody>
+</table>
+<p>Baixe apenas <strong>uma</strong> opção. O nome e a versão dos arquivos podem mudar entre releases; confira os assets publicados. Se o portátil vier dentro de um ZIP, extraia-o antes de executar. Não baixe o arquivo automático <strong>Source code</strong> se você só deseja jogar.</p>
+<h4>Linux x86_64 — como executar</h4>
+<p>Baixe o asset Linux em Releases quando disponível. Abra o terminal na pasta do download e execute:</p>
+<pre><code>getconf GNU_LIBC_VERSION
+chmod +x RunnerAuto-linux-x86_64
+./RunnerAuto-linux-x86_64</code></pre>
+<p>Compatibilidade prevista (não testada): Ubuntu 24.04/26.04, Mint 22.x, Debian 13, Fedora recente, Bazzite, Arch e CachyOS atualizados. Requer sessão gráfica X11/Wayland e bibliotecas/drivers compatíveis. Ubuntu 22.04 e Debian 12 não atendem à glibc mínima deste build. SteamOS depende da versão. Consulte o <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/BUILD-LINUX.md">guia Linux</a>.</p>
+<h3>2. Instalar e concluir o assistente (Wizard)</h3>
+<ol>
+<li>No Windows, execute o instalador ou portátil. No Linux, siga os comandos acima.</li>
+<li>Abra o RunnerAuto. Na primeira execução, o wizard de boas-vindas em duas etapas ajuda a configurar o aplicativo e identifica o idioma do sistema.</li>
+<li>Selecione a <strong>pasta raiz do jogo original</strong>. Use a busca assistida ou selecione manualmente a pasta que contém <code>game_scarlett_master.exe</code>, quando exigido pela integração. Não selecione apenas o executável.</li>
+<li>Confirme as opções do assistente e conclua. O diretório padrão de gerenciamento é <code>C:\Games\RunnerAuto</code> (Windows) ou <code>~/Games/RunnerAuto</code> (Linux), alterável em <strong>Preferências → Instalação</strong>. Ele é diferente da pasta do jogo original.</li>
+</ol>
+<h3>3. Escolher um projeto e jogar</h3>
+<ol>
+<li>Na tela <strong>Início</strong>, confira a GPU e o sistema operacional detectados/selecionados.</li>
+<li>Escolha um dos projetos compatíveis e uma versão disponível no catálogo. Leia os requisitos e as notas de release.</li>
+<li>Clique em <strong>Instalar</strong>. O RunnerAuto baixa o pacote da fonte configurada, verifica o SHA-256 quando disponível e prepara a instalação. Aguarde a conclusão.</li>
+<li>Selecione a instalação em <strong>Instalados</strong> ou no catálogo. Caso necessário, revise <strong>Pasta do Game</strong> e o preset gráfico.</li>
+<li>Clique em <strong>JOGAR</strong>. Para encerrar uma sessão gerenciada, use <strong>STOP</strong> quando disponível ou feche o jogo normalmente.</li>
+</ol>
+<p><strong>Pronto!</strong> Não é necessário baixar os nove projetos: instale apenas o que for compatível com seu PC.</p>
+<div class="demo-section"><h3>Demonstrações do RunnerAuto</h3><p class="demo-note">Gravações reais da interface em português, editadas para demonstração.</p><h4>Apresentação do aplicativo</h4><figure class="demo-figure"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demo-poster.webp"/><img alt="Apresentação do aplicativo" decoding="async" height="768" loading="lazy" src="assets/demo.gif" width="1100"/></picture><figcaption>Explore o catálogo, a biblioteca local e as preferências. · <a href="assets/demo.gif">Abrir GIF em tamanho original</a></figcaption></figure><details class="demo-details"><summary>Importar save</summary><figure class="demo-figure"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/import-save-poster.webp"/><img alt="Importar save" decoding="async" height="768" loading="lazy" src="assets/import-save.gif" width="1100"/></picture><figcaption>Abra Instalados, escolha Salvar → Importar save, selecione a pasta e confirme. Faça um backup antes de importar. · <a href="assets/import-save.gif">Abrir GIF em tamanho original</a></figcaption></figure></details><details class="demo-details"><summary>Presets inteligentes</summary><figure class="demo-figure"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/smart-presets-poster.webp"/><img alt="Presets inteligentes" decoding="async" height="768" loading="lazy" src="assets/smart-presets.gif" width="1100"/></picture><figcaption>Explore os perfis de desempenho e os ajustes gráficos disponíveis para o motor selecionado. · <a href="assets/smart-presets.gif">Abrir GIF em tamanho original</a></figcaption></figure></details></div>
+<h3>Requisitos e compatibilidade</h3>
+<ul>
+<li><strong>Windows 10/11 x64</strong>: plataforma principal. O instalador mostrado é para Windows.</li>
+<li><strong>Linux</strong>: suporte parcial; LarpCity tem caminho específico, sujeito à versão e às dependências. Não há garantia de funcionamento de todos os ports, recursos de bandeja ou instaladores no Linux.</li>
+<li>Internet para consultar catálogos, baixar pacotes e verificar atualizações; instalações e configurações locais permanecem acessíveis offline, conforme a integração.</li>
+<li>Cópia legítima do jogo, espaço em disco e GPU/CPU compatíveis com o port escolhido.</li>
+</ul>
+<h3>Recursos e novidades da versão 1.0.0</h3>
+<table>
+<thead>
+<tr>
+<th>Recurso</th>
+<th>O que oferece ao jogador</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Catálogo com 9 projetos</td>
+<td>Seleção por GPU/SO, releases principais e experimentais.</td>
+</tr>
+<tr>
+<td>Smart Filters</td>
+<td>Filtros de VRAM, RAM, perfil do PC e requisitos de hardware.</td>
+</tr>
+<tr>
+<td>Smart Performance Profiles</td>
+<td>Padrão, Sport, Normal e Quality; Personalizado é identificado pelos ajustes gerenciados. Preserva resolução, provedor de upscaling, Frame Generation, limite de FPS e modo de janela.</td>
+</tr>
+<tr>
+<td>Smart Game Mode</td>
+<td>Ativado por padrão; projetado para reduzir o trabalho do launcher durante o jogo, sem prometer ganho de FPS ou economia fixa de RAM.</td>
+</tr>
+<tr>
+<td>Modo Lateral Inteligente</td>
+<td>Encaixe lateral experimental no Windows (Smart Edge Docking), desativado por padrão. A janela pode ser revelada pela borda da tela.</td>
+</tr>
+<tr>
+<td>Comportamento da janela</td>
+<td>Minimização ao iniciar ou fechar; a bandeja usa minimização nativa do Windows, com restauração pela bandeja e fallback para a barra de tarefas. O usuário confirmou CPU de 0% no cenário testado; não é garantia universal.</td>
+</tr>
+<tr>
+<td>Biblioteca local</td>
+<td>Gerenciar instalações, atualizações, presets, saves, backups, cache e armazenamento.</td>
+</tr>
+<tr>
+<td>Integridade SHA-256</td>
+<td>Validação automática de pacotes quando a fonte disponibiliza hash verificável.</td>
+</tr>
+<tr>
+<td>Modo offline</td>
+<td>Acesso a instalações e configurações locais sem bloquear a interface por falta de internet.</td>
+</tr>
+<tr>
+<td>Interface</td>
+<td>Português, inglês e espanhol; temas claro/escuro, notificações e diagnóstico.</td>
+</tr>
+<tr><td>Rollback (experimental)</td><td>Restauração de snapshots locais válidos para LarpCity, LarpCity Neo e Larp AMD; não disponível para os outros seis ports.</td></tr><tr><td>Presets portáveis</td><td>Importação e exportação JSON individual ou em conjunto para adaptadores compatíveis.</td></tr><tr><td>Atualização do RunnerAuto</td><td>Consulta de versões do próprio aplicativo e preparação de instaladores Windows elegíveis com verificação de integridade.</td></tr><tr><td>Benchmarks de referência</td><td>FPS, fidelidade, memória e jogabilidade conforme dados disponíveis no catálogo local; não são telemetria em tempo real.</td></tr></tbody>
+</table>
+<p>Os modos inteligentes dependem do motor e da plataforma. Os ajustes recentes são descritos conforme a documentação e o histórico de implementação; não representam certificação de desempenho nem testes completos de todos os ambientes.</p>
+<h3>Projetos disponíveis</h3>
+<table>
+<thead>
+<tr>
+<th>Projeto</th>
+<th>Compatibilidade indicativa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LarpCity</td>
+<td>AMD / NVIDIA; plataformas conforme as releases.</td>
+</tr>
+<tr>
+<td>LarpCity Neo</td>
+<td>AMD / NVIDIA conforme pacote; experimental.</td>
+</tr>
+<tr>
+<td>Larp AMD</td>
+<td>AMD Radeon.</td>
+</tr>
+<tr>
+<td>MiniXS</td>
+<td>Windows x64 · AMD / NVIDIA.</td>
+</tr>
+<tr>
+<td>VODKA</td>
+<td>Windows x64 · NVIDIA RTX e CPU AVX2; outros caminhos são experimentais/não confirmados.</td>
+</tr>
+<tr>
+<td>Sherex AMD</td>
+<td>Windows x64 · AMD Radeon.</td>
+</tr>
+<tr>
+<td>JAXE</td>
+<td>Windows · AMD Radeon, RDNA2+ conforme requisitos.</td>
+</tr>
+<tr>
+<td>Project-Kovak</td>
+<td>Windows x64 · NVIDIA / AMD; Radeon experimental.</td>
+</tr>
+<tr>
+<td>SHADDER</td>
+<td>Windows x64 · AMD / NVIDIA, conforme release.</td>
+</tr>
+</tbody>
+</table>
+<p>A disponibilidade de cada pacote, tecnologia de upscaling e função gráfica depende da versão do motor, GPU e drivers. Consulte <a data-blob-path="docs/PORTS-E-COMPATIBILIDADE.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/PORTS-E-COMPATIBILIDADE.md">Ports e compatibilidade</a>.</p>
+<h3>Ajuda rápida</h3>
+<ul>
+<li><strong>Catálogo indisponível:</strong> verifique a internet ou a fonte upstream; use a biblioteca local offline.</li>
+<li><strong>Jogo não encontrado:</strong> revise <strong>Pasta do Game</strong> e selecione a pasta raiz correta.</li>
+<li><strong>GPU incompatível:</strong> escolha outro projeto ou release compatível; não force a instalação.</li>
+<li><strong>SHA-256 divergente:</strong> não ignore o erro; interrompa a instalação e confira a fonte e o hash publicado antes de tentar novamente. Sem hash publicado, o app avisa e não atribui selo de verificação.</li>
+<li><strong>Problemas ao iniciar:</strong> consulte Ajuda/Diagnóstico e os logs, ou abra uma <a data-repo-path="issues" href="https://github.com/Kayber2/RunnerAuto/issues">Issue</a> com os detalhes, sem dados pessoais.</li>
+</ul>
+<p><a data-blob-path="docs/GUIA-DE-USO.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/GUIA-DE-USO.md">Guia de uso</a> · <a data-blob-path="docs/INSTALACAO-E-PRIMEIROS-PASSOS.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/INSTALACAO-E-PRIMEIROS-PASSOS.md">Instalação e primeiros passos</a> · <a data-blob-path="docs/SOLUCAO-DE-PROBLEMAS.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/SOLUCAO-DE-PROBLEMAS.md">Solução de problemas</a></p>
+<hr/>
+<h2 class="area-heading" id="pt-BR-developer">Desenvolvedor / Dev</h2>
+<h3>Arquitetura e engenharia</h3>
+<p>O núcleo compartilhado coordena registro de projetos, descoberta de releases, detecção de instalações, validação inicial de destino e distribuição de tarefas de instalação. Downloads, integridade e extração utilizam serviços comuns. Os adaptadores preservam SDKs, runtimes, configuração e execução específicos; a unificação de atualização, Rollback e interface ainda é incremental.</p>
+<p><img alt="Arquitetura do sistema RunnerAuto" class="diagram" loading="lazy" src="assets/SystemArchitectureEngineering-v1.0.webp"/></p>
+<p><img alt="Fluxo operacional dos ports" class="diagram" loading="lazy" src="assets/workflow-v1.0.webp"/></p>
+<p>As duas figuras são representações conceituais da arquitetura 1.0.0; rollback da família Larp e encaixe lateral Windows são experimentais.</p>
+<h3>Compilar a partir do código-fonte</h3>
+<p>Instale Rust estável, Cargo e Visual Studio Build Tools com C++/MSVC no Windows. Clone ou baixe o código-fonte e execute na raiz do projeto:</p>
+<pre><code class="language-bash">cargo check --locked
+cargo test --locked
+cargo build --release --locked --bin runnerauto
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Script</th>
+<th>Finalidade</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>build_windows.bat</code></td>
+<td>Preparar executável Release.</td>
+</tr>
+<tr>
+<td><code>build_installers_windows.bat</code></td>
+<td>Gerar instaladores conforme <code>packager.json</code>.</td>
+</tr>
+<tr>
+<td><code>cargo check-SHA-256.bat</code></td>
+<td>Executar verificações de compilação, integridade e persistência da preferência SHA-256.</td>
+</tr>
+</tbody>
+</table>
+<p>Para Linux x86_64, execute <code>bash build_linux.sh --install-deps</code> (Ubuntu/Debian) e <code>bash build_linux.sh</code>. No Windows 10/11 com WSL2, use <code>build_linux.bat --install-deps</code> e <code>build_linux.bat</code> com WSL2 e Rust instalado dentro do Linux. O binário fica em <code>dist/linux/runnerauto</code>. Veja o <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/BUILD-LINUX.md">guia de compilação Linux</a>. O suporte continua experimental, sem garantia de paridade com Windows.</p>
+<h3>Organização e integridade</h3>
+<ul>
+<li>Instalações Windows: <code>C:\Games\RunnerAuto\ports\AMD</code> e <code>C:\Games\RunnerAuto\ports\NVIDIA</code> quando aplicável; presets, saves, cache e logs são mantidos conforme a integração.</li>
+<li>Verificação SHA-256 ativada por padrão em <strong>Preferências → Comportamento</strong>: compara o digest publicado antes da extração, quando disponível. Divergência bloqueia a instalação; ausência de hash gera aviso e instalação sem selo.</li>
+<li>A comparação bem-sucedida gera <code>runnerauto-integrity.json</code>. O recibo comprova a comparação no momento da instalação, não monitora alterações posteriores. Desativar a preferência ignora essa comparação.</li>
+<li>Núcleo compartilhado e adaptadores de motores: SDKs, dependências e execução específica permanecem sujeitos aos requisitos upstream. Presets e recursos não são necessariamente equivalentes entre motores.</li>
+<li>O Smart Game Mode reduz trabalho em segundo plano e libera recursos gráficos recriáveis após cinco segundos de ocultação contínua durante uma sessão. A correção da bandeja evita o caminho de janela invisível do eframe 0.29.1 usando minimização nativa. Um teste do autor confirmou CPU de 0% na bandeja; não há benchmark controlado nem garantia de RAM/CPU para todos os sistemas.</li>
+</ul>
+<h3>Documentação, testes e contribuição</h3>
+<p><a data-blob-path="FEATURES.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/FEATURES.md">FEATURES — Português</a> · <a data-blob-path="FEATURES_EN.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/FEATURES_EN.md">English</a> · <a data-blob-path="FEATURES_ES.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/FEATURES_ES.md">Español</a> · <a data-blob-path="CONTRIBUTING.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/CONTRIBUTING.md">Contribuir</a> · <a data-blob-path="docs/INTEGRIDADE-SHA256-E-APOIO.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/INTEGRIDADE-SHA256-E-APOIO.md">SHA-256</a> · <a data-blob-path="LICENSES/PORTS-AUTORES.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/LICENSES/PORTS-AUTORES.md">Créditos dos ports</a></p><h4>Documentação complementar</h4><p><strong>Recursos e desempenho — </strong><a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/SMART-PERFORMANCE-PROFILES.md">Perfis inteligentes</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/SMART-GAME-MODE.md">Smart Game Mode</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/edge-docking-refinement.md">Modo lateral inteligente</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/rollback-implementation-status.md">Rollback experimental</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/PRESETS-PORTAVEIS.md">Presets portáveis</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/BENCHMARKS.md">Benchmarks</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/DESEMPENHO.md">Desempenho</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/TRAY-CPU-DIAGNOSIS.md">Diagnóstico da bandeja</a></p><p><strong>Desenvolvimento e publicação — </strong><a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/README.md">Índice de documentação</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/port-manager-edge-docking-status.md">Arquitetura e integração</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/I18N-THREE-LOCALES.md">Idiomas</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/AGENTS.md">Instruções para agentes</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/SECURITY.md">Segurança</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/CHANGELOG.md">Histórico de versões</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/LICENSES/README.md">Licenças de terceiros</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/AVISO-LEGAL.md">Aviso legal completo</a> · <a href="https://github.com/Kayber2/RunnerAuto/releases">Releases</a> · <a href="https://github.com/Kayber2/RunnerAuto/issues">Issues</a></p>
+<p>Para contribuir, faça um fork, crie uma branch, execute os testes, descreva as mudanças e abra um pull request. Ao alterar strings, atualize os três idiomas e a documentação correspondente. Preserve a compatibilidade das instalações existentes e teste a seleção por GPU, modo offline, downloads, integridade, presets, saves e ciclo de abertura/minimização/encerramento. Não inclua arquivos originais do jogo, segredos ou binários de terceiros sem autorização.</p>
+<h3 class="closing-heading">Open source, autor e créditos</h3>
+<p>O código próprio do RunnerAuto é distribuído sob a licença <strong>MIT</strong>. O autor original é <strong>Kayber</strong>.</p>
+<a data-blob-path="LICENSE" href="https://github.com/Kayber2/RunnerAuto/blob/main/LICENSE"><img alt="Licença MIT" class="mit-license-img" src="https://img.shields.io/badge/License-MIT-13A984"/></a>
+<div class="callout attribution"><strong class="title">Atribuição para forks e modificações</strong>Solicita-se, como reconhecimento voluntário, que versões modificadas preservem a frase <strong>“RunnerAuto — criado originalmente por Kayber”</strong>, identifiquem novos contribuidores e descrevam suas alterações. Esse pedido não acrescenta condições à licença MIT. A licença exige a preservação do aviso de copyright e do texto de permissão em cópias ou partes substanciais do software. Consulte o arquivo <code>LICENSE</code>.</div>
+<p>A licença MIT do RunnerAuto aplica-se ao código próprio disponibilizado sob essa licença. Componentes, dependências, ports, jogos, marcas e outros materiais de terceiros estão sujeitos aos respectivos direitos, licenças e termos. A presença no catálogo não representa autorização de redistribuição, aprovação ou parceria. Preserve os avisos de terceiros aplicáveis.</p>
+<h3 class="closing-heading">☕ Apoie o projeto</h3>
+<p>O RunnerAuto é um projeto independente e de código aberto. Contribuições voluntárias ajudam a manter o código e a infraestrutura.</p>
+<div class="support"><a href="https://ko-fi.com/runnerauto" rel="noopener noreferrer" target="_blank"><img alt="Apoiar via Ko-fi" src="https://img.shields.io/badge/Ko--fi-Apoiar%20via%20Ko--fi-FF5E5B?style=for-the-badge&amp;logo=ko-fi&amp;logoColor=white"/></a><p class="legal">O apoio não constitui compra de jogos, ports, acesso exclusivo ou garantia de suporte, atualizações ou serviços.</p></div>
+<p class="legal"><strong>Aviso legal e limites de responsabilidade:</strong> RunnerAuto é um projeto independente, sem afiliação, patrocínio ou endosso da Rockstar Games ou Take-Two Interactive. Nomes e marcas de terceiros pertencem aos respectivos titulares. O software é disponibilizado no estado em que se encontra, nos termos da licença aplicável, sem garantias adicionais e respeitados os direitos obrigatórios previstos em lei. A compatibilidade, disponibilidade e desempenho variam conforme os projetos e o ambiente. Verifique as licenças e os termos aplicáveis antes de baixar ou executar conteúdo de terceiros. A verificação SHA-256 não comprova ausência de malware, autenticidade independente ou autorização jurídica do pacote. Relatos fundamentados sobre direitos de terceiros podem ser encaminhados pelo canal de contato do repositório, sem publicar informações pessoais ou material protegido.</p>
+</section><section class="language-section" id="en-US" lang="en-US">
+<header class="header"><img alt="RunnerAuto logo" src="assets/icons/runnerauto.png"/><div><h1>RunnerAuto</h1><p class="subtitle">Open-source manager for game ports and compatibility runtimes</p></div></header>
+<div class="badges"><img alt="version: 1.0.0" src="https://img.shields.io/github/v/release/Kayber2/RunnerAuto?color=13A984"/><img alt="language: Rust" src="https://img.shields.io/badge/language-Rust-orange"/><img alt="UI: egui" src="https://img.shields.io/badge/UI-egui-purple"/><img alt="license: MIT" src="https://img.shields.io/badge/license-MIT-green"/><img alt="Linux x86_64 experimental" src="https://img.shields.io/badge/Linux-x86__64%20experimental-orange"/></div><p><strong>RunnerAuto</strong> is a desktop application built with <strong>Rust</strong> and <strong>egui/eframe</strong>. It brings together release catalogs, downloads, installation, updates, configuration, save management, cache tools and diagnostics for independent game compatibility ports.</p><div class="callout attribution"><strong class="title">Original attribution</strong>RunnerAuto was originally created by <strong>Kayber</strong>. See the license and credits section for information about forks.</div><h2>About the project</h2><p>RunnerAuto automates repetitive port management tasks. It queries each project’s configured sources and downloads packages on demand. <strong>It does not include or supply original game files.</strong> Use only legitimately obtained content whose use is permitted by applicable licenses and law.</p><ul><li>Project and release catalog with operating system and GPU filters.</li><li>Installation and updates from configured package sources.</li><li>Directory, preset and engine-specific settings management.</li><li>Save management, backups, cache and diagnostic tools.</li><li>Portuguese, English and Spanish UI, light/dark themes and notifications.</li></ul><nav class="doc-nav"><a class="primary" data-repo-path="releases" href="https://github.com/Kayber2/RunnerAuto/releases">↓ Download RunnerAuto</a><a href="#en-US-player">Player / End user</a><a href="#en-US-developer">Developer / Dev</a></nav>
+<h2 class="area-heading" id="en-US-player">Player / End user</h2>
+<h3>1. Download RunnerAuto</h3>
+<p><strong>No Rust, Cargo or compilation is required to play.</strong> Open <a data-repo-path="releases" href="https://github.com/Kayber2/RunnerAuto/releases">RunnerAuto Releases</a>, then the <strong>Assets</strong> section for the latest stable release.</p>
+<table>
+<thead>
+<tr>
+<th>File / platform</th>
+<th>Type</th>
+<th>Which one?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>RunnerAuto-setup-x64.exe</code></td>
+<td>Installer</td>
+<td><strong>Recommended</strong> for most players.</td>
+</tr>
+
+<tr>
+<td><code>RunnerAuto-portable.exe</code></td>
+<td>Portable executable</td>
+<td>No traditional installation required.</td>
+</tr>
+<tr><td><code>RunnerAuto-linux-x86_64</code></td><td>Native Linux executable</td><td>Linux x86_64 (experimental); glibc 2.39 or newer.</td></tr>
+</tbody>
+</table>
+<p>Download just <strong>one</strong> option. Asset names may change between releases. If the portable executable is distributed in a ZIP, extract it first. Do not download the automatic <strong>Source code</strong> archive if you only want to play.</p>
+<h4>Linux x86_64 — how to run</h4>
+<p>Download the Linux asset from Releases when available. Open a terminal in the download directory and run:</p>
+<pre><code>getconf GNU_LIBC_VERSION
+chmod +x RunnerAuto-linux-x86_64
+./RunnerAuto-linux-x86_64</code></pre>
+<p>Expected compatibility (not runtime-tested): Ubuntu 24.04/26.04, Mint 22.x, Debian 13, recent Fedora, updated Bazzite, Arch and CachyOS. Requires a graphical X11/Wayland session and compatible libraries/drivers. Ubuntu 22.04 and Debian 12 do not meet this build’s glibc minimum. SteamOS depends on its version. See the <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/BUILD-LINUX.md">Linux guide</a>.</p>
+<h3>2. Install and complete the Wizard</h3>
+<ol>
+<li>On Windows, run the installer or portable executable. On Linux, follow the commands above.</li>
+<li>Open RunnerAuto. On first launch, the two-step welcome wizard helps set up the application and detects the system language.</li>
+<li>Select the <strong>original game's root folder</strong>. Use assisted discovery or manually select the folder containing <code>game_scarlett_master.exe</code> when required by the integration. Do not select only the executable.</li>
+<li>Confirm the wizard options and finish. The default managed directory is <code>C:\Games\RunnerAuto</code> (Windows) or <code>~/Games/RunnerAuto</code> (Linux), configurable under <strong>Preferences → Installation</strong>. It is separate from the original game folder.</li>
+</ol>
+<h3>3. Choose a project and play</h3>
+<ol>
+<li>On <strong>Home</strong>, check the detected/selected GPU and OS.</li>
+<li>Choose a compatible project and release. Read its requirements and release notes.</li>
+<li>Click <strong>Install</strong>. RunnerAuto downloads the configured package, checks SHA-256 when available and prepares the installation. Wait for completion.</li>
+<li>Select the installation under <strong>Installed</strong> or in the catalog. Review <strong>Game Directory</strong> and graphics presets if needed.</li>
+<li>Click <strong>PLAY</strong>. To end a managed session, use <strong>STOP</strong> when available or close the game normally.</li>
+</ol>
+<p>You're ready! You do not need to install all nine projects. RunnerAuto does not supply original game files.</p>
+<div class="demo-section"><h3>RunnerAuto demos</h3><p class="demo-note">Real recordings of the Portuguese interface, edited for demonstration.</p><h4>Application overview</h4><figure class="demo-figure"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demo-poster.webp"/><img alt="Application overview" decoding="async" height="768" loading="lazy" src="assets/demo.gif" width="1100"/></picture><figcaption>Explore the catalog, local library and preferences. · <a href="assets/demo.gif">Open full-size GIF</a></figcaption></figure><details class="demo-details"><summary>Import a save</summary><figure class="demo-figure"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/import-save-poster.webp"/><img alt="Import a save" decoding="async" height="768" loading="lazy" src="assets/import-save.gif" width="1100"/></picture><figcaption>Open Installed, choose Save → Import save, select the folder and confirm. Back up your saves first. · <a href="assets/import-save.gif">Open full-size GIF</a></figcaption></figure></details><details class="demo-details"><summary>Smart presets</summary><figure class="demo-figure"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/smart-presets-poster.webp"/><img alt="Smart presets" decoding="async" height="768" loading="lazy" src="assets/smart-presets.gif" width="1100"/></picture><figcaption>Explore performance profiles and graphics settings available for the selected engine. · <a href="assets/smart-presets.gif">Open full-size GIF</a></figcaption></figure></details></div>
+<h3>Requirements and compatibility</h3>
+<ul>
+<li><strong>Windows 10/11 x64</strong> is the primary platform; the listed installers are for Windows.</li>
+<li><strong>Linux</strong> support is partial. LarpCity has a dedicated path, subject to release and dependencies. Full port, tray and installer parity is not guaranteed.</li>
+<li>Internet is required for remote catalogs, downloads and update checks. Installed projects and local settings remain accessible offline where supported.</li>
+<li>A legitimate copy of the game, disk space and a GPU/CPU compatible with the selected port.</li>
+</ul>
+<h3>Features and recent 1.0.0 improvements</h3>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>What it offers players</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nine-project catalog</td>
+<td>GPU/OS filtering, main and experimental releases.</td>
+</tr>
+<tr>
+<td>Smart Filters</td>
+<td>VRAM, RAM, PC profile and hardware requirement filters.</td>
+</tr>
+<tr>
+<td>Smart Performance Profiles</td>
+<td>Default, Sport, Normal and Quality; Custom is inferred from managed settings. Preserves resolution, upscaler provider, Frame Generation, frame cap and window mode.</td>
+</tr>
+<tr>
+<td>Smart Game Mode</td>
+<td>Enabled by default; designed to reduce launcher workload during games, without a guaranteed FPS gain or fixed RAM saving.</td>
+</tr>
+<tr>
+<td>Smart Edge Docking</td>
+<td>Experimental Windows edge docking, off by default; reveals the window from the screen edge.</td>
+</tr>
+<tr>
+<td>Window behavior</td>
+<td>Minimize on launch or close; tray uses native Windows minimization, tray restoration and a taskbar fallback. The user reported 0% CPU in the tested scenario; not a universal guarantee.</td>
+</tr>
+<tr>
+<td>Local library</td>
+<td>Installations, updates, presets, saves, backups, cache and storage.</td>
+</tr>
+<tr>
+<td>SHA-256 integrity</td>
+<td>Automatic package verification when a usable upstream hash exists.</td>
+</tr>
+<tr>
+<td>Offline mode</td>
+<td>Access local installations and settings without blocking the interface when offline.</td>
+</tr>
+<tr>
+<td>UI</td>
+<td>Portuguese, English and Spanish, light/dark themes, notifications and diagnostics.</td>
+</tr>
+<tr><td>Rollback (experimental)</td><td>Restore valid local snapshots for LarpCity, LarpCity Neo and Larp AMD; unavailable for the other six ports.</td></tr><tr><td>Portable presets</td><td>Individual or bundled JSON import and export for compatible adapters.</td></tr><tr><td>RunnerAuto updates</td><td>Check launcher releases and prepare eligible Windows installers with integrity verification.</td></tr><tr><td>Reference benchmarks</td><td>FPS, fidelity, memory and playability from available local catalog data; not real-time telemetry.</td></tr></tbody>
+</table>
+<p>Smart modes depend on the engine and platform. Recent changes reflect documentation and implementation history, not certified performance or exhaustive testing.</p>
+<h3>Available projects</h3>
+<table>
+<thead>
+<tr>
+<th>Project</th>
+<th>Indicative compatibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LarpCity</td>
+<td>AMD / NVIDIA; platforms depend on releases.</td>
+</tr>
+<tr>
+<td>LarpCity Neo</td>
+<td>AMD / NVIDIA depending on package; experimental.</td>
+</tr>
+<tr>
+<td>Larp AMD</td>
+<td>AMD Radeon.</td>
+</tr>
+<tr>
+<td>MiniXS</td>
+<td>Windows x64 · AMD / NVIDIA.</td>
+</tr>
+<tr>
+<td>VODKA</td>
+<td>Windows x64 · NVIDIA RTX and AVX2 CPU; other paths experimental/unconfirmed.</td>
+</tr>
+<tr>
+<td>Sherex AMD</td>
+<td>Windows x64 · AMD Radeon.</td>
+</tr>
+<tr>
+<td>JAXE</td>
+<td>Windows · AMD Radeon, RDNA2+ per requirements.</td>
+</tr>
+<tr>
+<td>Project-Kovak</td>
+<td>Windows x64 · NVIDIA / AMD; experimental Radeon.</td>
+</tr>
+<tr>
+<td>SHADDER</td>
+<td>Windows x64 · AMD / NVIDIA, depending on release.</td>
+</tr>
+</tbody>
+</table>
+<p>Package availability, upscaling and graphics features depend on the engine release, GPU and drivers. See <a data-blob-path="docs/PORTS-E-COMPATIBILIDADE.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/PORTS-E-COMPATIBILIDADE.md">Ports and compatibility</a>.</p>
+<h3>Quick help</h3>
+<ul>
+<li><strong>Catalog unavailable:</strong> check the network or upstream; use your local library offline.</li>
+<li><strong>Game not found:</strong> review <strong>Game Directory</strong> and select the correct root folder.</li>
+<li><strong>Unsupported GPU:</strong> choose a compatible project or release; do not force installation.</li>
+<li><strong>SHA-256 mismatch:</strong> do not bypass the error; stop installation and check the source and published hash before trying again. Missing upstream hashes produce a warning and no verification badge.</li>
+<li><strong>Launch issues:</strong> use Help/Diagnostics and logs, or open an <a data-repo-path="issues" href="https://github.com/Kayber2/RunnerAuto/issues">Issue</a> without personal data.</li>
+</ul>
+<p><a data-blob-path="docs/GUIA-DE-USO.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/GUIA-DE-USO.md">Usage guide</a> · <a data-blob-path="docs/INSTALACAO-E-PRIMEIROS-PASSOS.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/INSTALACAO-E-PRIMEIROS-PASSOS.md">Installation</a> · <a data-blob-path="docs/SOLUCAO-DE-PROBLEMAS.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/SOLUCAO-DE-PROBLEMAS.md">Troubleshooting</a></p>
+<hr/>
+<h2 class="area-heading" id="en-US-developer">Developer / Dev</h2>
+<h3>System architecture and engineering</h3>
+<p>The shared core coordinates project registration, release discovery, installation detection, destination preflight and installation worker dispatch. Downloads, integrity and extraction use common services. Adapters retain engine-specific SDKs, runtimes, configuration and launch; update, rollback and UI unification remains incremental.</p>
+<p><img alt="RunnerAuto system architecture" class="diagram" loading="lazy" src="assets/SystemArchitectureEngineering-v1.0.webp"/></p>
+<p><img alt="Port operational flow" class="diagram" loading="lazy" src="assets/workflow-v1.0.webp"/></p>
+<p>These figures are conceptual views of the 1.0.0 architecture; Larp-family rollback and Windows edge docking are experimental.</p>
+<h3>Build from source</h3>
+<p>Install stable Rust, Cargo and Visual Studio C++ Build Tools/MSVC on Windows. Clone or download the source and run from its root:</p>
+<pre><code class="language-bash">cargo check --locked
+cargo test --locked
+cargo build --release --locked --bin runnerauto
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Script</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>build_windows.bat</code></td>
+<td>Prepare a Release executable.</td>
+</tr>
+<tr>
+<td><code>build_installers_windows.bat</code></td>
+<td>Build installers using <code>packager.json</code>.</td>
+</tr>
+<tr>
+<td><code>cargo check-SHA-256.bat</code></td>
+<td>Run compilation, integrity and SHA-256 preference persistence checks.</td>
+</tr>
+</tbody>
+</table>
+<p>For Linux x86_64, run <code>bash build_linux.sh --install-deps</code> (Ubuntu/Debian) and <code>bash build_linux.sh</code>. On Windows 10/11 with WSL2, use <code>build_linux.bat --install-deps</code> and <code>build_linux.bat</code> with WSL2 and Rust installed inside Linux. The binary is written to <code>dist/linux/runnerauto</code>. See the <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/BUILD-LINUX.md">Linux build guide</a>. Linux support remains experimental, without guaranteed Windows parity.</p>
+<h3>Organization and integrity</h3>
+<ul>
+<li>Windows installations: <code>C:\Games\RunnerAuto\ports\AMD</code> and <code>C:\Games\RunnerAuto\ports\NVIDIA</code> where applicable; presets, saves, cache and logs follow engine-specific integrations.</li>
+<li>SHA-256 validation is enabled by default under <strong>Preferences → Behavior</strong>. It compares the published digest before extraction when available. A mismatch blocks installation; a missing hash produces a warning and no badge.</li>
+<li>A successful comparison creates <code>runnerauto-integrity.json</code>. It records validation at installation time, not subsequent file changes. Turning off the preference skips the comparison.</li>
+<li>Shared core and engine adapters retain upstream SDKs, dependencies and launch requirements. Presets and capabilities are not necessarily equivalent across engines.</li>
+<li>Smart Game Mode reduces background work and releases rebuildable graphics resources after five seconds of continuous hiding during a session. The tray fix avoids the eframe 0.29.1 invisible-window path through native minimization. A test by the author reported 0% CPU in the tray; no controlled benchmark or universal RAM/CPU guarantee is available.</li>
+</ul>
+<h3>Documentation, testing and contribution</h3>
+<p><a data-blob-path="FEATURES_EN.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/FEATURES_EN.md">FEATURES — English</a> · <a data-blob-path="FEATURES.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/FEATURES.md">Português</a> · <a data-blob-path="FEATURES_ES.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/FEATURES_ES.md">Español</a> · <a data-blob-path="CONTRIBUTING.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/CONTRIBUTING.md">Contributing</a> · <a data-blob-path="docs/INTEGRIDADE-SHA256-E-APOIO.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/INTEGRIDADE-SHA256-E-APOIO.md">SHA-256</a> · <a data-blob-path="LICENSES/PORTS-AUTORES.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/LICENSES/PORTS-AUTORES.md">Port credits</a></p><h4>Additional documentation</h4><p><strong>Features and performance — </strong><a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/SMART-PERFORMANCE-PROFILES.md">Smart Performance Profiles</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/SMART-GAME-MODE.md">Smart Game Mode</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/edge-docking-refinement.md">Smart Edge Docking</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/rollback-implementation-status.md">Experimental rollback</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/PRESETS-PORTAVEIS.md">Portable presets</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/BENCHMARKS.md">Benchmarks</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/DESEMPENHO.md">Performance</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/TRAY-CPU-DIAGNOSIS.md">Tray diagnosis</a></p><p><strong>Development and publishing — </strong><a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/README.md">Documentation index</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/port-manager-edge-docking-status.md">Architecture and integration</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/I18N-THREE-LOCALES.md">Localization</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/AGENTS.md">Agent instructions</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/SECURITY.md">Security</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/LICENSES/README.md">Third-party licenses</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/LEGAL.md">Full legal notice</a> · <a href="https://github.com/Kayber2/RunnerAuto/releases">Releases</a> · <a href="https://github.com/Kayber2/RunnerAuto/issues">Issues</a></p>
+<p>Fork the repository, create a branch, run tests, describe changes and open a pull request. Update all three locales and relevant documentation when changing strings. Preserve existing installations and test GPU filtering, offline mode, downloads, integrity, presets, saves and window lifecycle. Do not include original game files, secrets or unauthorized third-party binaries.</p>
+<h3 class="closing-heading">Open source, author and credits</h3>
+<p>Original RunnerAuto code is distributed under the <strong>MIT License</strong>. The original author is <strong>Kayber</strong>.</p>
+<a data-blob-path="LICENSE" href="https://github.com/Kayber2/RunnerAuto/blob/main/LICENSE"><img alt="MIT License" class="mit-license-img" src="https://img.shields.io/badge/License-MIT-13A984"/></a>
+<div class="callout attribution"><strong class="title">Attribution for forks and modifications</strong>As a voluntary acknowledgment, modified versions are encouraged to retain the statement <strong>“RunnerAuto — originally created by Kayber”</strong>, identify new contributors and describe their changes. This request adds no conditions to the MIT License. The license requires retaining the copyright and permission notices in copies or substantial portions of the software. See <code>LICENSE</code>.</div>
+<p>The RunnerAuto MIT License applies to its own code released under that license. Third-party components, dependencies, ports, games, trademarks and other materials remain subject to their respective rights, licenses and terms. Catalog inclusion does not imply redistribution permission, approval or partnership. Retain applicable third-party notices.</p>
+<h3 class="closing-heading">☕ Support the project</h3>
+<p>RunnerAuto is an independent open-source project. Voluntary contributions help maintain its code and infrastructure.</p>
+<div class="support"><a href="https://ko-fi.com/runnerauto" rel="noopener noreferrer" target="_blank"><img alt="Support via Ko-fi" src="https://img.shields.io/badge/Ko--fi-Support%20via%20Ko--fi-FF5E5B?style=for-the-badge&amp;logo=ko-fi&amp;logoColor=white"/></a><p class="legal">Support does not purchase games, ports, exclusive access or guarantees of support, updates or services.</p></div>
+<p class="legal"><strong>Legal notice and limitations:</strong> RunnerAuto is an independent project, not affiliated with, sponsored or endorsed by Rockstar Games or Take-Two Interactive. Third-party names and trademarks belong to their respective owners. The software is provided as is under the applicable license, without additional warranties and subject to mandatory statutory rights. Compatibility, availability and performance vary with projects and environments. Check applicable licenses and terms before downloading or running third-party content. SHA-256 comparison does not establish absence of malware, independent authenticity or legal authorization of a package. Substantiated third-party rights concerns may be sent through the repository contact channel without publicly sharing personal information or protected material.</p>
+</section><section class="language-section" id="es-ES" lang="es-ES">
+<header class="header"><img alt="RunnerAuto logo" src="assets/icons/runnerauto.png"/><div><h1>RunnerAuto</h1><p class="subtitle">Gestor de código abierto de ports y motores de compatibilidad</p></div></header>
+<div class="badges"><img alt="versión: 1.0.0" src="https://img.shields.io/github/v/release/Kayber2/RunnerAuto?color=13A984"/><img alt="lenguaje: Rust" src="https://img.shields.io/badge/lenguaje-Rust-orange"/><img alt="interfaz: egui" src="https://img.shields.io/badge/interfaz-egui-purple"/><img alt="licencia: MIT" src="https://img.shields.io/badge/licencia-MIT-green"/><img alt="Linux x86_64 experimental" src="https://img.shields.io/badge/Linux-x86__64%20experimental-orange"/></div><p><strong>RunnerAuto</strong> es una aplicación de escritorio desarrollada en <strong>Rust</strong>, con interfaz <strong>egui/eframe</strong>. Reúne catálogos de versiones, descargas, instalación, actualizaciones, configuración, gestión de partidas, caché y diagnóstico de ports independientes.</p><div class="callout attribution"><strong class="title">Crédito original</strong>RunnerAuto fue creado originalmente por <strong>Kayber</strong>. Consulta la sección de licencia y créditos para obtener información sobre forks.</div><h2>Sobre el proyecto</h2><p>RunnerAuto automatiza tareas repetitivas de gestión de ports. Consulta las fuentes configuradas de cada proyecto y descarga paquetes bajo demanda. <strong>No incluye ni proporciona archivos originales de juegos.</strong> Utiliza únicamente contenido obtenido legítimamente cuyo uso esté permitido por las licencias y la legislación aplicables.</p><ul><li>Catálogo de proyectos y versiones con filtros de sistema operativo y GPU.</li><li>Instalación y actualización de paquetes desde las fuentes configuradas.</li><li>Gestión de directorios, perfiles y ajustes específicos de cada motor.</li><li>Gestión de partidas, copias de seguridad, caché y herramientas de diagnóstico.</li><li>Interfaz en portugués, inglés y español, temas claro/oscuro y notificaciones.</li></ul><nav class="doc-nav"><a class="primary" data-repo-path="releases" href="https://github.com/Kayber2/RunnerAuto/releases">↓ Descargar RunnerAuto</a><a href="#es-ES-player">Usuario / Player</a><a href="#es-ES-developer">Desarrollador / Dev</a></nav>
+<h2 class="area-heading" id="es-ES-player">Usuario / Player</h2>
+<h3>1. Descargar RunnerAuto</h3>
+<p><strong>No necesitas Rust, Cargo ni compilar el código para jugar.</strong> Abre <a data-repo-path="releases" href="https://github.com/Kayber2/RunnerAuto/releases">Releases de RunnerAuto</a> y consulta <strong>Assets</strong> de la versión 1.0.0 o de la última versión estable.</p>
+<table>
+<thead>
+<tr>
+<th>Archivo / plataforma</th>
+<th>Tipo</th>
+<th>¿Cuál elegir?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>RunnerAuto-setup-x64.exe</code></td>
+<td>Instalador</td>
+<td><strong>Recomendado</strong> para la mayoría de jugadores.</td>
+</tr>
+
+<tr>
+<td><code>RunnerAuto-portable.exe</code></td>
+<td>Ejecutable portátil</td>
+<td>Sin instalación tradicional.</td>
+</tr>
+<tr><td><code>RunnerAuto-linux-x86_64</code></td><td>Ejecutable Linux nativo</td><td>Linux x86_64 (experimental); glibc 2.39 o posterior.</td></tr>
+</tbody>
+</table>
+<p>Descarga solo <strong>una</strong> opción. Los nombres pueden cambiar según la release. Si el portátil se distribuye en ZIP, extráelo antes de ejecutarlo. No descargues <strong>Source code</strong> si solo quieres jugar.</p>
+<h4>Linux x86_64 — cómo ejecutar</h4>
+<p>Descarga el archivo Linux de Releases cuando esté disponible. Abre una terminal en la carpeta de descarga y ejecuta:</p>
+<pre><code>getconf GNU_LIBC_VERSION
+chmod +x RunnerAuto-linux-x86_64
+./RunnerAuto-linux-x86_64</code></pre>
+<p>Compatibilidad prevista (sin pruebas de ejecución): Ubuntu 24.04/26.04, Mint 22.x, Debian 13, Fedora reciente, Bazzite, Arch y CachyOS actualizados. Requiere sesión gráfica X11/Wayland y bibliotecas/controladores compatibles. Ubuntu 22.04 y Debian 12 no cumplen la glibc mínima. SteamOS depende de la versión. Consulta la <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/BUILD-LINUX.md">guía Linux</a>.</p>
+<h3>2. Instalar y completar el asistente (Wizard)</h3>
+<ol>
+<li>En Windows, ejecuta el instalador o el portátil. En Linux, sigue los comandos anteriores.</li>
+<li>Abre RunnerAuto. El asistente inicial de dos pasos ayuda a configurar la aplicación y detecta el idioma del sistema.</li>
+<li>Selecciona la <strong>carpeta raíz del juego original</strong>. Utiliza la búsqueda asistida o selecciona manualmente la carpeta que contiene <code>game_scarlett_master.exe</code> cuando la integración lo requiera. No selecciones solo el ejecutable.</li>
+<li>Confirma las opciones y finaliza. El directorio de gestión predeterminado es <code>C:\Games\RunnerAuto</code> (Windows) o <code>~/Games/RunnerAuto</code> (Linux), modificable en <strong>Preferencias → Instalación</strong>, distinto de la carpeta del juego original.</li>
+</ol>
+<h3>3. Elegir un proyecto y jugar</h3>
+<ol>
+<li>En <strong>Inicio</strong>, comprueba la GPU y el sistema detectados/seleccionados.</li>
+<li>Elige un proyecto compatible y una release. Lee sus requisitos y notas.</li>
+<li>Pulsa <strong>Instalar</strong>. RunnerAuto descarga el paquete, comprueba SHA-256 si está disponible y prepara la instalación. Espera a que termine.</li>
+<li>Selecciona la instalación en <strong>Instalados</strong> o en el catálogo. Revisa la carpeta del juego y los perfiles gráficos si es necesario.</li>
+<li>Pulsa <strong>JUGAR</strong>. Para finalizar una sesión gestionada, usa <strong>STOP</strong> cuando esté disponible o cierra el juego normalmente.</li>
+</ol>
+<p>¡Listo! No necesitas instalar los nueve proyectos.</p>
+<div class="demo-section"><h3>Demostraciones de RunnerAuto</h3><p class="demo-note">Grabaciones reales de la interfaz en portugués, editadas para la demostración.</p><h4>Presentación de la aplicación</h4><figure class="demo-figure"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demo-poster.webp"/><img alt="Presentación de la aplicación" decoding="async" height="768" loading="lazy" src="assets/demo.gif" width="1100"/></picture><figcaption>Explora el catálogo, la biblioteca local y las preferencias. · <a href="assets/demo.gif">Abrir GIF a tamaño completo</a></figcaption></figure><details class="demo-details"><summary>Importar una partida guardada</summary><figure class="demo-figure"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/import-save-poster.webp"/><img alt="Importar una partida guardada" decoding="async" height="768" loading="lazy" src="assets/import-save.gif" width="1100"/></picture><figcaption>Abre Instalados, elige Guardar → Importar partida, selecciona la carpeta y confirma. Haz una copia de seguridad antes de importar. · <a href="assets/import-save.gif">Abrir GIF a tamaño completo</a></figcaption></figure></details><details class="demo-details"><summary>Perfiles inteligentes</summary><figure class="demo-figure"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/smart-presets-poster.webp"/><img alt="Perfiles inteligentes" decoding="async" height="768" loading="lazy" src="assets/smart-presets.gif" width="1100"/></picture><figcaption>Explora los perfiles de rendimiento y los ajustes gráficos disponibles para el motor seleccionado. · <a href="assets/smart-presets.gif">Abrir GIF a tamaño completo</a></figcaption></figure></details></div>
+<h3>Requisitos y compatibilidad</h3>
+<ul>
+<li><strong>Windows 10/11 x64</strong> es la plataforma principal; los instaladores indicados son para Windows.</li>
+<li><strong>Linux</strong>: soporte parcial. LarpCity tiene una ruta específica según la release y dependencias. No se garantiza paridad de ports, bandeja o instaladores.</li>
+<li>Internet para catálogos remotos, descargas y actualizaciones. Las instalaciones y opciones locales son accesibles sin conexión según la integración.</li>
+<li>Copia legítima del juego, espacio en disco y GPU/CPU compatibles.</li>
+</ul>
+<h3>Funciones y novedades de la versión 1.0.0</h3>
+<table>
+<thead>
+<tr>
+<th>Función</th>
+<th>Qué ofrece al jugador</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Catálogo de nueve proyectos</td>
+<td>Filtros por GPU/SO y releases principales o experimentales.</td>
+</tr>
+<tr>
+<td>Smart Filters</td>
+<td>Filtros de VRAM, RAM, perfil del PC y requisitos.</td>
+</tr>
+<tr>
+<td>Smart Performance Profiles</td>
+<td>Predeterminado, Sport, Normal y Quality; Personalizado se deduce de los ajustes gestionados. Conserva resolución, proveedor de escalado, generación de fotogramas, límite de FPS y modo de ventana.</td>
+</tr>
+<tr>
+<td>Smart Game Mode</td>
+<td>Activado por defecto; diseñado para reducir la carga del lanzador durante el juego, sin garantizar mejoras de FPS ni ahorro fijo de RAM.</td>
+</tr>
+<tr>
+<td>Smart Edge Docking</td>
+<td>Acoplamiento lateral experimental en Windows, desactivado por defecto; muestra la ventana desde el borde.</td>
+</tr>
+<tr>
+<td>Comportamiento de ventana</td>
+<td>Minimización al iniciar o cerrar; la bandeja utiliza minimización nativa de Windows, restauración desde la bandeja y alternativa en la barra de tareas. El usuario observó un 0% de CPU en la prueba; no es una garantía universal.</td>
+</tr>
+<tr>
+<td>Biblioteca local</td>
+<td>Instalaciones, actualizaciones, perfiles, partidas, copias, caché y almacenamiento.</td>
+</tr>
+<tr>
+<td>SHA-256</td>
+<td>Verificación automática si existe un hash válido publicado.</td>
+</tr>
+<tr>
+<td>Modo sin conexión</td>
+<td>Acceso a instalaciones y opciones locales sin bloquear la interfaz.</td>
+</tr>
+<tr>
+<td>Interfaz</td>
+<td>Portugués, inglés y español; temas claro/oscuro, notificaciones y diagnóstico.</td>
+</tr>
+<tr><td>Rollback (experimental)</td><td>Restauración de copias locales válidas para LarpCity, LarpCity Neo y Larp AMD; no disponible para los otros seis ports.</td></tr><tr><td>Preajustes portátiles</td><td>Importación y exportación JSON individual o en conjunto para adaptadores compatibles.</td></tr><tr><td>Actualización de RunnerAuto</td><td>Consulta de versiones del lanzador y preparación de instaladores Windows compatibles con comprobación de integridad.</td></tr><tr><td>Benchmarks de referencia</td><td>FPS, fidelidad, memoria y jugabilidad según los datos disponibles del catálogo local; no son telemetría en tiempo real.</td></tr></tbody>
+</table>
+<p>Los modos inteligentes dependen del motor y la plataforma. Los cambios recientes reflejan la documentación y el historial de implementación, no una certificación de rendimiento ni pruebas exhaustivas.</p>
+<h3>Proyectos disponibles</h3>
+<table>
+<thead>
+<tr>
+<th>Proyecto</th>
+<th>Compatibilidad orientativa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LarpCity</td>
+<td>AMD / NVIDIA; plataformas según releases.</td>
+</tr>
+<tr>
+<td>LarpCity Neo</td>
+<td>AMD / NVIDIA según paquete; experimental.</td>
+</tr>
+<tr>
+<td>Larp AMD</td>
+<td>AMD Radeon.</td>
+</tr>
+<tr>
+<td>MiniXS</td>
+<td>Windows x64 · AMD / NVIDIA.</td>
+</tr>
+<tr>
+<td>VODKA</td>
+<td>Windows x64 · NVIDIA RTX y CPU AVX2; otras rutas experimentales/no confirmadas.</td>
+</tr>
+<tr>
+<td>Sherex AMD</td>
+<td>Windows x64 · AMD Radeon.</td>
+</tr>
+<tr>
+<td>JAXE</td>
+<td>Windows · AMD Radeon, RDNA2+ según requisitos.</td>
+</tr>
+<tr>
+<td>Project-Kovak</td>
+<td>Windows x64 · NVIDIA / AMD; Radeon experimental.</td>
+</tr>
+<tr>
+<td>SHADDER</td>
+<td>Windows x64 · AMD / NVIDIA según release.</td>
+</tr>
+</tbody>
+</table>
+<p>La disponibilidad, el escalado y las funciones gráficas dependen del motor, GPU y controladores. Consulta <a data-blob-path="docs/PORTS-E-COMPATIBILIDADE.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/PORTS-E-COMPATIBILIDADE.md">Ports y compatibilidad</a>.</p>
+<h3>Ayuda rápida</h3>
+<ul>
+<li><strong>Catálogo no disponible:</strong> comprueba la conexión o la fuente; utiliza la biblioteca local sin conexión.</li>
+<li><strong>Juego no encontrado:</strong> revisa la carpeta raíz del juego.</li>
+<li><strong>GPU incompatible:</strong> elige un proyecto o release compatible; no fuerces la instalación.</li>
+<li><strong>SHA-256 distinto:</strong> detén la instalación y comprueba la fuente y el hash publicado antes de volver a intentarlo. Si falta un hash, se muestra un aviso y no se concede sello.</li>
+<li><strong>Problemas al iniciar:</strong> consulta Ayuda/Diagnóstico y registros o abre una <a data-repo-path="issues" href="https://github.com/Kayber2/RunnerAuto/issues">Issue</a> sin datos personales.</li>
+</ul>
+<p><a data-blob-path="docs/GUIA-DE-USO.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/GUIA-DE-USO.md">Guía de uso</a> · <a data-blob-path="docs/INSTALACAO-E-PRIMEIROS-PASSOS.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/INSTALACAO-E-PRIMEIROS-PASSOS.md">Instalación</a> · <a data-blob-path="docs/SOLUCAO-DE-PROBLEMAS.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/SOLUCAO-DE-PROBLEMAS.md">Solución de problemas</a></p>
+<hr/>
+<h2 class="area-heading" id="es-ES-developer">Desarrollador / Dev</h2>
+<h3>Arquitectura e ingeniería</h3>
+<p>El núcleo compartido coordina el registro de proyectos, descubrimiento de versiones, detección de instalaciones, comprobación previa del destino y distribución de tareas de instalación. Las descargas, integridad y extracción utilizan servicios comunes. Los adaptadores mantienen los SDK, runtimes, configuración y ejecución específicos; la unificación de actualización, rollback e interfaz sigue siendo incremental.</p>
+<p><img alt="Arquitectura de RunnerAuto" class="diagram" loading="lazy" src="assets/SystemArchitectureEngineering-v1.0.webp"/></p>
+<p><img alt="Flujo operativo de los ports" class="diagram" loading="lazy" src="assets/workflow-v1.0.webp"/></p>
+<p>Las imágenes son representaciones conceptuales de la arquitectura 1.0.0; la reversión de la familia Larp y el acoplamiento lateral en Windows son experimentales.</p>
+<h3>Compilar desde el código fuente</h3>
+<p>Instala Rust estable, Cargo y Visual Studio Build Tools con C++/MSVC en Windows. Clona o descarga el código y ejecuta en la raíz:</p>
+<pre><code class="language-bash">cargo check --locked
+cargo test --locked
+cargo build --release --locked --bin runnerauto
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Script</th>
+<th>Finalidad</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>build_windows.bat</code></td>
+<td>Preparar el ejecutable Release.</td>
+</tr>
+<tr>
+<td><code>build_installers_windows.bat</code></td>
+<td>Generar instaladores según <code>packager.json</code>.</td>
+</tr>
+<tr>
+<td><code>cargo check-SHA-256.bat</code></td>
+<td>Comprobar compilación, integridad y persistencia de la preferencia SHA-256.</td>
+</tr>
+</tbody>
+</table>
+<p>Para Linux x86_64, ejecuta <code>bash build_linux.sh --install-deps</code> (Ubuntu/Debian) y <code>bash build_linux.sh</code>. En Windows 10/11 con WSL2, usa <code>build_linux.bat --install-deps</code> y <code>build_linux.bat</code> con WSL2 y Rust instalado dentro de Linux. El binario se guarda en <code>dist/linux/runnerauto</code>. Consulta la <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/BUILD-LINUX.md">guía de compilación Linux</a>. El soporte sigue siendo experimental, sin garantizar paridad con Windows.</p>
+<h3>Organización e integridad</h3>
+<ul>
+<li>Instalaciones Windows en <code>C:\Games\RunnerAuto\ports\AMD</code> y <code>C:\Games\RunnerAuto\ports\NVIDIA</code> cuando corresponda; los perfiles, partidas, caché y registros dependen del motor.</li>
+<li>SHA-256 activado por defecto en <strong>Preferencias → Comportamiento</strong>: compara el hash publicado antes de extraer. Una discrepancia bloquea la instalación; si falta el hash, se avisa y no se concede sello.</li>
+<li>La comprobación correcta crea <code>runnerauto-integrity.json</code>, que acredita la validación inicial, no cambios posteriores. Desactivar la opción omite la comparación.</li>
+<li>Los adaptadores conservan SDK, dependencias y requisitos de ejecución upstream. Los perfiles y capacidades no son necesariamente equivalentes entre motores.</li>
+<li>Smart Game Mode reduce el trabajo en segundo plano y libera recursos gráficos reconstruibles tras cinco segundos de ocultación continua durante una sesión. La corrección de la bandeja evita la ruta de ventana invisible de eframe 0.29.1 mediante minimización nativa. Una prueba del autor mostró un 0% de CPU en la bandeja; no hay benchmark controlado ni garantía universal de RAM o CPU.</li>
+</ul>
+<h3>Documentación, pruebas y contribución</h3>
+<p><a data-blob-path="FEATURES_ES.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/FEATURES_ES.md">FEATURES — Español</a> · <a data-blob-path="FEATURES.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/FEATURES.md">Português</a> · <a data-blob-path="FEATURES_EN.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/FEATURES_EN.md">English</a> · <a data-blob-path="CONTRIBUTING.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/CONTRIBUTING.md">Contribuir</a> · <a data-blob-path="docs/INTEGRIDADE-SHA256-E-APOIO.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/INTEGRIDADE-SHA256-E-APOIO.md">SHA-256</a> · <a data-blob-path="LICENSES/PORTS-AUTORES.md" href="https://github.com/Kayber2/RunnerAuto/blob/main/LICENSES/PORTS-AUTORES.md">Créditos</a></p><h4>Documentación adicional</h4><p><strong>Funciones y rendimiento — </strong><a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/SMART-PERFORMANCE-PROFILES.md">Perfiles inteligentes</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/SMART-GAME-MODE.md">Smart Game Mode</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/edge-docking-refinement.md">Anclaje lateral inteligente</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/rollback-implementation-status.md">Rollback experimental</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/PRESETS-PORTAVEIS.md">Preajustes portátiles</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/BENCHMARKS.md">Benchmarks</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/DESEMPENHO.md">Rendimiento</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/TRAY-CPU-DIAGNOSIS.md">Diagnóstico de bandeja</a></p><p><strong>Desarrollo y publicación — </strong><a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/README.md">Índice de documentación</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/port-manager-edge-docking-status.md">Arquitectura e integración</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/I18N-THREE-LOCALES.md">Idiomas</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/AGENTS.md">Instrucciones para agentes</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/SECURITY.md">Seguridad</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/CHANGELOG.md">Historial de versiones</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/LICENSES/README.md">Licencias de terceros</a> · <a href="https://github.com/Kayber2/RunnerAuto/blob/main/LEGAL.md">Aviso legal (inglés)</a> · <a href="https://github.com/Kayber2/RunnerAuto/releases">Releases</a> · <a href="https://github.com/Kayber2/RunnerAuto/issues">Issues</a></p>
+<p>Crea un fork y una rama, ejecuta las pruebas, describe los cambios y abre un pull request. Actualiza los tres idiomas y la documentación al cambiar cadenas. Conserva instalaciones existentes y prueba filtros GPU, modo sin conexión, descargas, integridad, perfiles, partidas y ciclo de ventanas. No incluyas archivos originales de juegos, secretos ni binarios de terceros sin autorización.</p>
+<h3 class="closing-heading">Código abierto, autor y créditos</h3>
+<p>El código propio de RunnerAuto se distribuye bajo la licencia <strong>MIT</strong>. El autor original es <strong>Kayber</strong>.</p>
+<a data-blob-path="LICENSE" href="https://github.com/Kayber2/RunnerAuto/blob/main/LICENSE"><img alt="Licencia MIT" class="mit-license-img" src="https://img.shields.io/badge/License-MIT-13A984"/></a>
+<div class="callout attribution"><strong class="title">Atribución para forks y modificaciones</strong>Como reconocimiento voluntario, se recomienda que las versiones modificadas conserven la frase <strong>“RunnerAuto — creado originalmente por Kayber”</strong>, identifiquen a nuevos colaboradores y describan sus cambios. Esta petición no añade condiciones a la licencia MIT. La licencia exige conservar el aviso de copyright y el texto de permiso en copias o partes sustanciales del software. Consulta <code>LICENSE</code>.</div>
+<p>La licencia MIT de RunnerAuto se aplica al código propio publicado bajo dicha licencia. Los componentes, dependencias, ports, juegos, marcas y otros materiales de terceros están sujetos a sus respectivos derechos, licencias y condiciones. La inclusión en el catálogo no implica autorización de redistribución, aprobación ni colaboración. Conserva los avisos de terceros aplicables.</p>
+<h3 class="closing-heading">☕ Apoya el proyecto</h3>
+<p>RunnerAuto es un proyecto independiente de código abierto. Las contribuciones voluntarias ayudan a mantener el código y la infraestructura.</p>
+<div class="support"><a href="https://ko-fi.com/runnerauto" rel="noopener noreferrer" target="_blank"><img alt="Apoyar vía Ko-fi" src="https://img.shields.io/badge/Ko--fi-Apoyar%20v%C3%ADa%20Ko--fi-FF5E5B?style=for-the-badge&amp;logo=ko-fi&amp;logoColor=white"/></a><p class="legal">El apoyo no supone la compra de juegos, ports, acceso exclusivo ni garantías de soporte, actualizaciones o servicios.</p></div>
+<p class="legal"><strong>Aviso legal y límites de responsabilidad:</strong> RunnerAuto es un proyecto independiente, sin afiliación, patrocinio ni respaldo de Rockstar Games o Take-Two Interactive. Los nombres y marcas de terceros pertenecen a sus titulares. El software se proporciona tal cual, conforme a la licencia aplicable, sin garantías adicionales y respetando los derechos legales imperativos. La compatibilidad, disponibilidad y rendimiento varían según los proyectos y el entorno. Consulta las licencias y condiciones aplicables antes de descargar o ejecutar contenido de terceros. La comparación SHA-256 no acredita la ausencia de malware, la autenticidad independiente ni la autorización legal de un paquete. Las comunicaciones fundamentadas sobre derechos de terceros pueden remitirse por el canal de contacto del repositorio, sin publicar datos personales ni material protegido.</p>
+</section><footer class="footer"><div class="repository-note" id="repository-setup">GitHub: <span id="repo-status"><a href="https://github.com/Kayber2/RunnerAuto">https://github.com/Kayber2/RunnerAuto</a></span></div><p>RunnerAuto 1.0.0 · Kayber · MIT · <a href="https://ko-fi.com/runnerauto">Ko-fi</a></p></footer></main><script>
+(()=>{let repo=document.querySelector('meta[name="runnerauto-repository"]').content.trim().replace(/\/$/,''); if(!repo && location.hostname.endsWith('.github.io')){const owner=location.hostname.slice(0,-10);const name=location.pathname.split('/').filter(Boolean)[0];if(owner&&name)repo='https://github.com/'+owner+'/'+name;}if(!/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo))return;document.querySelectorAll('[data-repo-path]').forEach(a=>a.href=repo+'/'+a.dataset.repoPath);document.querySelectorAll('[data-blob-path]').forEach(a=>a.href=repo+'/blob/main/'+a.dataset.blobPath);const status=document.getElementById('repo-status');const link=document.createElement('a');link.href=repo;link.textContent=repo;status.replaceChildren(link);})();
+</script></body></html>

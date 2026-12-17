@@ -1,0 +1,1 @@
+completion.wav é um som original do RunnerAuto (dois tons sintetizados, WAV PCM 16-bit, mono, 44,1 kHz, ~0,9 s), distribuído sob a licença MIT do projeto.
