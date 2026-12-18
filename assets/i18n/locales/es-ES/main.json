@@ -360,6 +360,7 @@
   "Ready to install": "Listo para instalar",
   "Recent activity": "Actividad reciente",
   "Recommended: {path}, with {free} free and {media}.": "Recomendado: {path}, con {free} libres y {media}.",
+  "Recovery failed. Check free space and permissions and try again.": "Error de recuperación. Comprueba el espacio libre y los permisos e inténtalo de nuevo.",
   "Reinstallation canceled.": "Reinstalación cancelada.",
   "Reinstallation destination": "Destino de reinstalación",
   "Reinstallation failed.": "Error de reinstalación.",

@@ -1,4 +1,5 @@
 {
+  "Check the generator and multiplier.": "Check the generator and multiplier.",
   "Frame Generation enabled: {upscaler} (Quality) was enabled because it requires upscaling.": "Frame Generation enabled: {upscaler} (Quality) was enabled because it requires upscaling.",
   "Upscaling disabled: Frame Generation was also disabled (it requires DLSS or FSR).": "Upscaling disabled: Frame Generation was also disabled (it requires DLSS or FSR)."
 }

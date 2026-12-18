@@ -360,6 +360,7 @@
   "Ready to install": "Ready to install",
   "Recent activity": "Recent activity",
   "Recommended: {path}, with {free} free and {media}.": "Recommended: {path}, with {free} free and {media}.",
+  "Recovery failed. Check free space and permissions and try again.": "Recovery failed. Check free space and permissions and try again.",
   "Reinstallation canceled.": "Reinstallation canceled.",
   "Reinstallation destination": "Reinstallation destination",
   "Reinstallation failed.": "Reinstallation failed.",
