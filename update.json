@@ -1,0 +1,26 @@
+{
+    "schema_version":  1,
+    "tag_name":  "v1.0.0",
+    "published_at":  "2026-12-18T10:06:52Z",
+    "prerelease":  false,
+    "assets":  [
+                   {
+                       "browser_download_url":  "https://github.com/Kayber2/RunnerAuto/releases/download/v1.0.0/RunnerAuto-setup-x64.exe",
+                       "name":  "RunnerAuto-setup-x64.exe",
+                       "digest":  "sha256:e7e55da4cd850aa0bc5ddcdf04ea6667bb850232db1423f2818523f71e0d021a",
+                       "size":  18901530
+                   },
+                   {
+                       "browser_download_url":  "https://github.com/Kayber2/RunnerAuto/releases/download/v1.0.0/RunnerAuto-portable.exe",
+                       "name":  "RunnerAuto-portable.exe",
+                       "digest":  "sha256:96dffb84d2a4955921424c73e9d25e5f3e858020b1e836709f0e341ae73c0c7e",
+                       "size":  36369920
+                   },
+                   {
+                       "browser_download_url":  "https://github.com/Kayber2/RunnerAuto/releases/download/v1.0.0/RunnerAuto-linux-x86_64",
+                       "name":  "RunnerAuto-linux-x86_64",
+                       "digest":  "sha256:da509c550e3aba32855af944785753bc1cd6885baa156943a42ae4988487b80a",
+                       "size":  41540200
+                   }
+               ]
+}
