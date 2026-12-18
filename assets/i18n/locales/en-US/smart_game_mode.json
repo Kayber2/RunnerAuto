@@ -1,0 +1,7 @@
+{
+  "game_mode.section": "PERFORMANCE",
+  "game_mode.title": "SMART GAME MODE",
+  "game_mode.description": "Reduces RunnerAuto resource usage when the launcher is in the background during a game, without changing engine settings.",
+  "game_mode.save_failed": "Could not save Smart Game Mode",
+  "game_mode.background_failed": "Could not restore the background image"
+}

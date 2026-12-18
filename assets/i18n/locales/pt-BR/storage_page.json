@@ -1,0 +1,12 @@
+{
+  "Refresh usage": "Atualizar leitura",
+  "Automatic backups": "Backups automáticos",
+  "No automatic backups identified.": "Nenhum backup automático identificado.",
+  "Copies": "Cópias",
+  "Permanently delete automatic backups of all versions of this project in this GPU folder? Current saves, manual copies and modified backups will be kept.": "Excluir permanentemente os backups automáticos de todas as versões deste projeto nesta GPU e pasta? O save atual, as cópias manuais e os backups alterados serão mantidos.",
+  "Delete backups": "Excluir backups",
+  "Checking and deleting backups…": "Verificando e removendo backups…",
+  "SAVES": "SAVES",
+  "Backups removed": "Backups removidos",
+  "Skipped or locked": "Ignorados ou bloqueados"
+}
