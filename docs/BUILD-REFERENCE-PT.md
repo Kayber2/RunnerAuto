@@ -2,19 +2,19 @@
 
 ## Preparar dependencias no Windows
 
-Na raiz do projeto, execute **`instalar_dependencias.bat`** (duplo clique). O script verifica/instala Rust + Cargo (target MSVC), Visual Studio Build Tools com C++/Windows SDK e Python para auditorias; depois baixa as crates do `Cargo.lock` com `cargo fetch --locked`. Necessita internet, `winget` (App Installer) e pode solicitar elevacao de administrador. Para instalar tambem o `cargo-packager` usado em NSIS/MSI, execute `instalar_dependencias.bat -WithPackager` em um terminal. O log fica em `install_dependencies.log`. Depois execute `build_windows.bat`. Se o instalador solicitar reinicio, reinicie o Windows e execute novamente. O script nao instala jogos, ports ou bibliotecas de drivers de GPU.
+Na raiz do projeto, execute **`instalar_dependencias.bat`** (duplo clique). O script verifica/instala Rust + Cargo (target MSVC), Visual Studio Build Tools com C++/Windows SDK e Python para auditorias; depois baixa as crates do `Cargo.lock` com `cargo fetch --locked`. Necessita internet, `winget` (App Installer) e pode solicitar elevacao de administrador. Para instalar tambem o `cargo-packager` usado em NSIS/MSI, execute `instalar_dependencias.bat -WithPackager` em um terminal. O log fica em `install_dependencies.log`. Depois execute `build_windows.bat`. Se o instalador solicitar reinicio, reinicie o Windows e execute novamente. O script nao instala jogos, projetos ou bibliotecas de drivers de GPU.
 
 # RunnerAuto 1.0.0
 
 **Autor original:** Kayber  
 **Licença do código próprio:** MIT  
-**Plataforma principal:** Windows 10/11 x64 · interface também preparada para Linux, com integrações de ports que variam por projeto.
+**Plataforma principal:** Windows 10/11 x64 · interface também preparada para Linux, com suporte variável conforme o projeto.
 
 **Repositório oficial:** [github.com/Kayber2/RunnerAuto](https://github.com/Kayber2/RunnerAuto) · [Releases](https://github.com/Kayber2/RunnerAuto/releases) · [Issues](https://github.com/Kayber2/RunnerAuto/issues)
 
-O **RunnerAuto** é um aplicativo desktop de código aberto para consultar, instalar e organizar ports e motores de compatibilidade de jogos no Windows. Desenvolvido em **Rust** com **egui/eframe**, ele reúne catálogo de versões, instalação, atualização, configuração, gerenciamento de saves, cache, diagnóstico e execução dos projetos compatíveis.
+O **RunnerAuto** é um aplicativo desktop de código aberto para consultar, instalar e organizar projetos e motores de compatibilidade de jogos no Windows. Desenvolvido em **Rust** com **egui/eframe**, ele reúne catálogo de versões, instalação, atualização, configuração, gerenciamento de saves, cache, diagnóstico e execução dos projetos compatíveis.
 
-O RunnerAuto não inclui nem fornece arquivos originais do jogo. Os ports são projetos independentes e são obtidos sob demanda em seus repositórios oficiais. Cada projeto externo conserva seus próprios autores, marcas, avisos e licenças.
+O RunnerAuto não inclui nem fornece arquivos originais do jogo. Os projetos são independentes e obtidos sob demanda em seus repositórios oficiais. Cada projeto externo conserva seus próprios autores, marcas, avisos e licenças.
 
 > **Crédito:** RunnerAuto foi criado originalmente por **Kayber**. Forks e modificações devem manter o crédito ao autor original, preservar o arquivo `LICENSE` e indicar claramente quais alterações foram feitas. Consulte [Open source, créditos e forks](OPEN-SOURCE-E-CREDITOS.md).
 
@@ -25,7 +25,7 @@ O RunnerAuto não inclui nem fornece arquivos originais do jogo. Os ports são p
 - [Como usar](#como-usar)
 - [Validação automática SHA-256](#validação-automática-sha-256)
 - [Projetos integrados e compatibilidade](#projetos-integrados-e-compatibilidade)
-- [Pacotes JSON de múltiplos ports](#pacotes-json-de-múltiplos-ports)
+- [Pacotes JSON de múltiplos projetos](#pacotes-json-de-múltiplos-projetos)
 - [Ajuda e solução de problemas](#ajuda-e-solução-de-problemas)
 - [Open source, licença e créditos](#open-source-licença-e-créditos)
 - [Documentação adicional](#documentação-adicional)
@@ -104,7 +104,7 @@ cargo build --release --locked
 - **Notificações:** permite ativar o aviso sonoro de conclusão.
 - **Aparência:** alterna entre tema escuro e claro.
 - **Idioma:** Auto, Português (Brasil), English (EUA), Español (España), 中文普通话, 日本語, Italiano, Deutsch, English (UK), Français, Português (Portugal), 한국어, Español (Argentina), Русский, العربية, ไทย, Bahasa Indonesia, हिन्दी, Português (Macau/Ásia), Nederlands e Español (México).
-- **Instalação:** permite escolher a pasta onde os ports e downloads serão organizados.
+- **Instalação:** permite escolher a pasta onde os projetos e downloads serão organizados.
 
 ### Idiomas e documentação
 
@@ -129,7 +129,7 @@ Em importações manuais, o aplicativo também procura arquivos adjacentes como 
 
 Desativar a preferência permite ignorar a comparação; pacotes instalados assim não recebem o selo **SHA-256 verificado**. O recibo comprova a verificação do pacote de origem no momento da instalação — não é um monitoramento contínuo de alterações nos arquivos depois da extração.
 
-O script `cargo check-SHA-256.bat` é uma ferramenta de desenvolvimento/teste. Usuários finais não precisam executá-lo para instalar ports.
+O script `cargo check-SHA-256.bat` é uma ferramenta de desenvolvimento/teste. Usuários finais não precisam executá-lo para instalar projetos.
 
 ## Projetos integrados e compatibilidade
 
@@ -148,9 +148,9 @@ O script `cargo check-SHA-256.bat` é uma ferramenta de desenvolvimento/teste. U
 
 A compatibilidade pode mudar conforme os upstreams publiquem novas versões. Consulte as notas da release e os documentos específicos em `docs/` antes de usar um pacote experimental.
 
-### Pacotes JSON de múltiplos ports
+### Pacotes JSON de múltiplos projetos
 
-Em **Instalados**, marque os ports desejados e use **Exportar JSON** para criar um pacote único. **Importar JSON** valida o pacote inteiro, mostra quais instalações correspondem exatamente por ID, release e GPU e pede confirmação antes de aplicar qualquer preset. O pacote não inclui executáveis, saves, caminhos locais nem arquivos do jogo. Configurações mantidas exclusivamente pelo launcher oficial são identificadas, mas não alteradas. Consulte [Pacotes JSON da Biblioteca Local](PACOTES-PORTS-JSON.md).
+Em **Instalados**, marque os projetos desejados e use **Exportar JSON** para criar um pacote único. **Importar JSON** valida o pacote inteiro, mostra quais instalações correspondem exatamente por ID, release e GPU e pede confirmação antes de aplicar qualquer preset. O pacote não inclui executáveis, saves, caminhos locais nem arquivos do jogo. Configurações mantidas exclusivamente pelo launcher oficial são identificadas, mas não alteradas. Consulte [Pacotes JSON da Biblioteca Local](PACOTES-PORTS-JSON.md).
 
 
 ## Ajuda e solução de problemas
@@ -159,8 +159,8 @@ Em **Instalados**, marque os ports desejados e use **Exportar JSON** para criar 
 - **Aviso de SHA-256 ausente:** o upstream não forneceu um checksum oficial utilizável. A instalação continua sem selo. Baixe apenas de uma fonte oficial e avalie se deseja prosseguir.
 - **Falha de SHA-256:** o arquivo calculado não corresponde ao hash publicado. Não tente forçar a instalação; remova o download e tente novamente a partir da release oficial.
 - **Jogo não encontrado:** em Instalados, configure **Pasta do Game** para a pasta que contém `game_scarlett_master.exe`.
-- **Port incompatível:** confirme GPU, sistema operacional, arquitetura e requisitos específicos (VODKA exige AVX2; Radeon RDNA2+ é experimental e requer release estável v0.7.0 ou posterior).
-- **Repositório removido/indisponível:** aguarde uma publicação oficial ou consulte o mantenedor do port. O RunnerAuto não cria mirrors nem redistribui arquivos removidos.
+- **Projeto incompatível:** confirme GPU, sistema operacional, arquitetura e requisitos específicos (VODKA exige AVX2; Radeon RDNA2+ é experimental e requer release estável v0.7.0 ou posterior).
+- **Repositório removido/indisponível:** aguarde uma publicação oficial ou consulte o mantenedor do projeto. O RunnerAuto não cria mirrors nem redistribui arquivos removidos.
 
 Use a central **Ajuda/Diagnóstico** do aplicativo para consultar códigos de erro, detalhes técnicos e exportar um diagnóstico. Consulte também [Solução de problemas](SOLUCAO-DE-PROBLEMAS.md).
 
@@ -173,7 +173,7 @@ Para forks e modificações, o projeto solicita que:
 1. seja mantida a atribuição **“RunnerAuto — criado originalmente por Kayber”**;
 2. o arquivo `LICENSE` original seja preservado;
 3. alterações e novos contribuidores sejam identificados separadamente, sem substituir o crédito original;
-4. as marcas, licenças, avisos e créditos dos ports e bibliotecas de terceiros permaneçam intactos.
+4. as marcas, licenças, avisos e créditos dos projetos e bibliotecas de terceiros permaneçam intactos.
 
 
 **Não afiliação:** RunnerAuto não é afiliado, endossado ou autorizado pela Rockstar Games ou Take-Two Interactive. O usuário deve possuir legalmente os arquivos do jogo.
@@ -182,7 +182,7 @@ Para forks e modificações, o projeto solicita que:
 
 - [Guia de instalação e primeiros passos](INSTALACAO-E-PRIMEIROS-PASSOS.md)
 - [Guia completo de uso](GUIA-DE-USO.md)
-- [Ports e compatibilidade](PORTS-E-COMPATIBILIDADE.md)
+- [Projetos e compatibilidade](PORTS-E-COMPATIBILIDADE.md)
 - [Integridade e SHA-256](INTEGRIDADE-SHA256-E-APOIO.md)
 - [Solução de problemas](SOLUCAO-DE-PROBLEMAS.md)
 - [Open source, créditos e forks](OPEN-SOURCE-E-CREDITOS.md)
@@ -194,7 +194,7 @@ Para forks e modificações, o projeto solicita que:
 
 ## Apoie o projeto
 
-O RunnerAuto é um projeto independente e de código aberto. Contribuições voluntárias ajudam a manter o código e a infraestrutura. [Apoiar via Ko-fi](https://ko-fi.com/runnerauto). O apoio é opcional e não dá acesso a funções exclusivas, arquivos de jogos ou ports pagos.
+O RunnerAuto é um projeto independente e de código aberto. Contribuições voluntárias ajudam a manter o código e a infraestrutura. [Apoiar via Ko-fi](https://ko-fi.com/runnerauto). O apoio é opcional e não dá acesso a funções exclusivas, arquivos de jogos ou projetos pagos.
 
 
 ## Recuperação de sessão e botão PARAR

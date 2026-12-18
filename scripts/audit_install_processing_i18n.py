@@ -21,6 +21,8 @@ keys = [
     'The external engine installation did not finish.',
     'The engine installation or registration did not complete. See the technical details below.',
 ]
+keys = list(dict.fromkeys(keys + ['Installation destination', 'Update destination', 'Reinstallation destination', 'Version destination', 'Confirm uninstall', 'Confirm unlink', 'Install', 'Update', 'Reinstall', 'Install version', 'Uninstall', 'Unlink', 'Install processing', 'Update processing', 'Reinstallation in progress', 'Version installation', 'Uninstall in progress', 'Unlink in progress', 'Installing', 'Updating', 'Reinstalling', 'Installing version', 'Uninstalling', 'Unlinking', 'Installation finished', 'Update finished', 'Reinstallation finished', 'Version installed', 'Uninstall finished', 'Project unlinked', 'Installation did not finish.', 'Update failed.', 'Reinstallation failed.', 'Version installation failed.', 'Uninstall failed.', 'Unlink failed.', 'Installation canceled.', 'Update canceled.', 'Reinstallation canceled.', 'Version installation canceled.', 'Uninstall canceled.', 'Unlink canceled.', 'Checking update destination', 'Checking reinstallation destination', 'Finalizing update', 'Finalizing reinstallation']))
+keys = list(dict.fromkeys(keys + ['Version history', 'Restore version', 'Version restoration', 'Restoring', 'Version restored.', 'Version restoration failed.', 'Restoration canceled.', 'Checking local version', 'Preparing local files', 'Preserving current data', 'Activating selected version', 'Saving version selection']))
 assert set(catalog) == {"pt-BR", "en-US", "es-ES"}
 assert set(catalog) == {entry['id'] for entry in manifest['languages']}
 for entry in manifest['languages']:
@@ -44,7 +46,10 @@ main = (root / 'src/main.rs').read_text(encoding='utf-8')
 overlay = main.split('fn draw_install_overlay(', 1)[1].split('/// Painel de diagnóstico:', 1)[0]
 assert 'self.tr(' not in overlay and 'self.tr_source(' not in overlay
 assert 'installation_text(self.locale' in overlay
-assert 'label.format_label(self.locale, false)' in overlay
+assert 'self.operation.stage(self.locale, label, false)' in overlay
+assert 'self.operation.ongoing(self.locale)' in overlay
+assert 'self.operation.processing(self.locale)' in overlay
+assert 'label.format_label(locale, false)' in (root / 'src/operation.rs').read_text(encoding='utf-8')
 assert 'InstallStep(InstallStage, bool)' in main
 assert not re.search(r'install_step\((?:&)?tx,\s*"', main)
 print(f'PASS: {len(catalog)} locales x {len(keys)} messages; embedded/modular consistency and modal routing.')

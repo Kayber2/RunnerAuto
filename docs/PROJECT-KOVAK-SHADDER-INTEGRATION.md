@@ -20,4 +20,4 @@ O RunnerAuto não abre `kovak-launcher.exe` nem `Shadder.exe`. Os adaptadores de
 
 ## Limitação de validação
 
-A presença dos executáveis upstream não foi fornecida dentro do código-fonte do RunnerAuto. Portanto, a compilação e a execução real dos comandos precisam ser confirmadas com a release Windows de cada port. O projeto não declara esses testes como aprovados.
+A presença dos executáveis upstream não foi fornecida dentro do código-fonte do RunnerAuto. Portanto, a compilação e a execução real dos comandos precisam ser confirmadas com a release Windows de cada projeto. O projeto não declara esses testes como aprovados.

@@ -29,7 +29,7 @@ const MINIXS: &[Field] = &[
     // line 403
     Field { key: "frame_generator", values: &["dlss", "fsr", "mvfg", "ditto"], env: Some("LARP_FRAME_GENERATOR") },
     // line 393
-    Field { key: "frame_generation", values: &["off", "2x", "3x", "4x"], env: Some("LARP_FRAME_GENERATION") },
+    Field { key: "frame_generation", values: &["off", "2x", "3x", "4x", "5x", "6x"], env: Some("LARP_FRAME_GENERATION") },
     // line 299
     Field { key: "frame_rate", values: &["30", "40", "60", "90", "120", "144", "1000"], env: Some("LARP_FRAME_RATE") },
     // line 423
@@ -51,7 +51,7 @@ const PROJECTKOVAK: &[Field] = &[
     // line 513
     Field { key: "frame_generation", values: &["off", "2x", "3x", "4x"], env: Some("KOVAK_FRAME_GENERATION") },
     // line 431
-    Field { key: "frame_rate", values: &["20", "30", "40", "60"], env: Some("KOVAK_FRAME_RATE") },
+    Field { key: "frame_rate", values: &["20", "30", "40", "60", "120"], env: Some("KOVAK_FRAME_RATE") },
     // line 553
     Field { key: "texture_detail", values: &["full", "1 level down", "2 levels down"], env: Some("KOVAK_TEXTURE_DETAIL") },
     // line 639
@@ -75,7 +75,7 @@ const SHADDER: &[Field] = &[
     // line 513
     Field { key: "frame_generation", values: &["off", "2x", "3x", "4x"], env: Some("LARP_FRAME_GENERATION") },
     // line 431
-    Field { key: "frame_rate", values: &["20", "30", "40", "60"], env: Some("LARP_FRAME_RATE") },
+    Field { key: "frame_rate", values: &["20", "30", "40", "60", "120"], env: Some("LARP_FRAME_RATE") },
     // line 553
     Field { key: "texture_detail", values: &["full", "1 level down", "2 levels down"], env: Some("LARP_TEXTURE_DETAIL") },
     // line 639
@@ -99,7 +99,7 @@ const SHEREXAMD: &[Field] = &[
     // line 513
     Field { key: "frame_generation", values: &["off", "2x", "3x", "4x"], env: Some("LARP_FRAME_GENERATION") },
     // line 431
-    Field { key: "frame_rate", values: &["20", "30", "40", "60"], env: Some("LARP_FRAME_RATE") },
+    Field { key: "frame_rate", values: &["20", "30", "40", "60", "120"], env: Some("LARP_FRAME_RATE") },
     // line 553
     Field { key: "texture_detail", values: &["full", "1 level down", "2 levels down"], env: Some("LARP_TEXTURE_DETAIL") },
     // line 639
@@ -116,12 +116,25 @@ const VODKA: &[Field] = &[
     Field { key: "upscaler_mode", values: &["native", "ultra quality", "quality", "balanced", "performance", "ultra performance"], env: Some("LARP_UPSCALER_SCALE") },
     Field { key: "frame_generator", values: &["dlss", "fsr", "xess"], env: Some("LARP_FRAME_GENERATOR") },
     Field { key: "frame_generation", values: &["off", "2x", "3x", "4x"], env: Some("LARP_FRAME_GENERATION") },
-    Field { key: "frame_rate", values: &["20", "30", "40", "60"], env: Some("LARP_FRAME_RATE") },
+    Field { key: "frame_rate", values: &["20", "30", "40", "60", "120"], env: Some("LARP_FRAME_RATE") },
     Field { key: "texture_detail", values: &["full", "1 level down", "2 levels down"], env: Some("LARP_TEXTURE_DETAIL") },
     Field { key: "draw_scale", values: &["20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%", "125%", "150%"], env: Some("LARP_DRAW_SCALE") },
     Field { key: "crowd_density", values: &["0%", "10%", "25%", "40%", "50%", "65%", "75%", "85%", "100%", "125%", "150%"], env: Some("LARP_CROWD_DENSITY") },
     Field { key: "traffic_density", values: &["0%", "10%", "25%", "40%", "50%", "65%", "75%", "85%", "100%", "125%", "150%"], env: Some("LARP_TRAFFIC_DENSITY") },
 ];
+pub fn needs_mfg_runtime(project: HomeProjectCard, key: &str, value: &str, generator: &str, caps: gpu_caps::GpuCaps) -> bool {
+    if key != "frame_generation" || !matches!(generator, "dlss" | "default") || caps.vendor != GpuVendor::Nvidia { return false; }
+    match project {
+        HomeProjectCard::MiniXs => matches!(value, "5x" | "6x"),
+        HomeProjectCard::Vodka | HomeProjectCard::Shadder => matches!(value, "3x" | "4x")
+            || (value == "2x" && !caps.dlss_frame_generation()),
+        _ => false,
+    }
+}
+pub fn experimental_cap(project: HomeProjectCard, key: &str, value: &str) -> bool {
+    key == "frame_rate" && value == "120" && matches!(project, HomeProjectCard::SherexAmd
+        | HomeProjectCard::Vodka | HomeProjectCard::ProjectKovak | HomeProjectCard::Shadder)
+}
 pub fn fields(project: HomeProjectCard) -> &'static [Field] {
     match project {
         HomeProjectCard::Jaxe => JAXE, HomeProjectCard::MiniXs => MINIXS,
@@ -131,19 +144,27 @@ pub fn fields(project: HomeProjectCard) -> &'static [Field] {
     }
 }
 pub fn allows(project: HomeProjectCard, key: &str, value: &str, generator: &str, caps: gpu_caps::GpuCaps) -> bool {
-    if project == HomeProjectCard::Vodka && key == "frame_generation"
+    let bundled_mfg = matches!(project, HomeProjectCard::Vodka | HomeProjectCard::Shadder)
+        && caps.vendor == GpuVendor::Nvidia && caps.dlss_upscaling();
+    if key == "frame_generation" && matches!(value, "5x" | "6x") {
+        return project == HomeProjectCard::MiniXs && matches!(generator, "default" | "dlss")
+            && caps.nvidia == Some(gpu_caps::NvidiaClass::Rtx50OrNewer);
+    }
+    if key == "frame_generation"
         && !matches!(value, "default" | "off" | "2x" | "3x" | "4x") {
         return false;
     }
-    if value == "dlss" && (caps.vendor != GpuVendor::Nvidia
-        || (key == "frame_generator" && !caps.dlss_frame_generation())
+    if value == "dlss" && (!project_registry::supports_gpu(project, GpuVendor::Nvidia) || caps.vendor != GpuVendor::Nvidia
+        || (key == "frame_generator" && !caps.dlss_frame_generation() && !bundled_mfg)
         || (key == "upscaler" && !caps.dlss_upscaling())) { return false; }
     if key == "frame_generation" && matches!(value, "3x" | "4x") {
         return match generator {
+            "fsr" => project == HomeProjectCard::SherexAmd && caps.vendor == GpuVendor::Amd,
             "mvfg" => project == HomeProjectCard::MiniXs,
-            "dlss" => caps.nvidia == Some(gpu_caps::NvidiaClass::Rtx50OrNewer),
+            "dlss" => bundled_mfg || caps.nvidia == Some(gpu_caps::NvidiaClass::Rtx50OrNewer),
             "xess" => caps.vendor == GpuVendor::Intel,
-            "default" => (caps.vendor == GpuVendor::Intel && fields(project).iter().any(|f| f.key == "frame_generator" && f.values.contains(&"xess")))
+            "default" => (project == HomeProjectCard::SherexAmd && caps.vendor == GpuVendor::Amd)
+                || (caps.vendor == GpuVendor::Intel && fields(project).iter().any(|f| f.key == "frame_generator" && f.values.contains(&"xess")))
                 || caps.nvidia == Some(gpu_caps::NvidiaClass::Rtx50OrNewer),
             _ => false,
         };
@@ -158,9 +179,18 @@ pub fn vodka_fg_unavailable_reason(generator: &str, caps: gpu_caps::GpuCaps, loc
         else { "profile.multiframe_limit" };
     i18n::ui_text(locale, key)
 }
+pub fn profile_fg_enabled(project: HomeProjectCard, generator: &str, caps: gpu_caps::GpuCaps) -> bool {
+    fields(project).iter().any(|field| field.key == "frame_generator" && field.values.contains(&generator))
+        && allows(project, "frame_generator", generator, generator, caps)
+}
+
 pub fn normalize(ini: &mut ini::IniFile, project: HomeProjectCard, key: &str, value: &str, caps: gpu_caps::GpuCaps) {
+    if key == "frame_generator" && value == "default" {
+        ini.remove("frame_generation");
+        return;
+    }
     if key == "upscaler" && value == "off" { set(ini, "frame_generation", "off", "picture"); }
-    if key == "frame_generation" && matches!(value, "2x" | "3x" | "4x") {
+    if key == "frame_generation" && matches!(value, "2x" | "3x" | "4x" | "5x" | "6x") {
         if matches!(ini.get("upscaler").as_deref(), None | Some("default" | "off")) {
             let provider = if caps.dlss_upscaling() { "dlss" } else if caps.vendor == GpuVendor::Intel && fields(project).iter().any(|f| f.key == "upscaler" && f.values.contains(&"xess")) { "xess" } else { "fsr" };
             set(ini, "upscaler", provider, "picture");
@@ -171,8 +201,12 @@ pub fn normalize(ini: &mut ini::IniFile, project: HomeProjectCard, key: &str, va
             if fields(project).iter().any(|f| f.key == "frame_generator" && f.values.contains(&provider)) { set(ini, "frame_generator", provider, "picture"); }
         }
     }
-    if key == "frame_generator" && matches!(ini.get("frame_generation").as_deref(), Some("3x" | "4x")) && !allows(project, "frame_generation", "3x", value, caps) {
-        set(ini, "frame_generation", "2x", "picture");
+    if key == "frame_generator" {
+        if let Some(multiplier) = ini.get("frame_generation") {
+            if !matches!(multiplier.as_str(), "default" | "off" | "2x" | "3x" | "4x") {
+                set(ini, "frame_generation", "off", "picture");
+            }
+        }
     }
 }
 pub fn read(path: &Path) -> anyhow::Result<ini::IniFile> {
@@ -187,7 +221,7 @@ pub fn settings_path(root: &Path, record: &ExternalEngineInstallation, gpu: GpuV
     if record.project == HomeProjectCard::ProjectKovak {
         // KOVAK foundation/config.rs:28–29,66–74. Keep the existing native data location.
         let data = std::env::var_os("KOVAK_DATA_DIR").filter(|v| !v.is_empty()).map(PathBuf::from)
-            .or_else(|| record.executable.parent().map(|p| p.join("data")).filter(|p| p.is_dir()))
+            .or_else(|| record.executable.parent().map(|p| p.join("data")).filter(|p| p.join(SAVE_PROFILE).is_dir()))
             .or_else(|| std::env::var_os("LOCALAPPDATA").filter(|v| !v.is_empty()).map(|v| PathBuf::from(v).join("kovak").join("data")))
             .ok_or_else(|| anyhow::anyhow!("KOVAK_DATA_DIR / LOCALAPPDATA indisponível"))?;
         return Ok(data.join(SAVE_PROFILE).join("settings.ini"));
@@ -203,8 +237,9 @@ pub fn preset_value(key: &str, index: usize) -> Option<&'static str> {
     // RunnerAuto-defined quality presets; only documented native choices.
     match key {
         "texture_detail" => Some(["default", "2 levels down", "1 level down", "full"][index.min(3)]),
-        "draw_scale" => Some(["default", "70%", "90%", "100%"][index.min(3)]),
-        "crowd_density" | "traffic_density" => Some(["default", "40%", "75%", "100%"][index.min(3)]),
+        "draw_scale" => Some(["default", "50%", "90%", "100%"][index.min(3)]),
+        "crowd_density" => Some(["default", "25%", "85%", "100%"][index.min(3)]),
+        "traffic_density" => Some(["default", "25%", "75%", "100%"][index.min(3)]),
         _ => None,
     }
 }
@@ -244,6 +279,33 @@ fn gpu_and_generator_restrictions_follow_native_choices() {
     let intel = GpuCaps { vendor: GpuVendor::Intel, nvidia: None };
     let rtx40 = GpuCaps { vendor: GpuVendor::Nvidia, nvidia: Some(NvidiaClass::Rtx40) };
     let rtx50 = GpuCaps { vendor: GpuVendor::Nvidia, nvidia: Some(NvidiaClass::Rtx50OrNewer) };
+    for port in [HomeProjectCard::SherexAmd, HomeProjectCard::MiniXs, HomeProjectCard::Jaxe, HomeProjectCard::Vodka, HomeProjectCard::Shadder, HomeProjectCard::ProjectKovak] {
+        assert!(fields(port).iter().any(|f| f.key == "frame_rate" && f.values.contains(&"120")));
+        assert_eq!(allows(port, "upscaler", "dlss", "default", rtx40), !matches!(port, HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe));
+        assert!(!profile_fg_enabled(port, "default", amd));
+        assert!(!profile_fg_enabled(port, "dlss", amd));
+        assert!(profile_fg_enabled(port, "fsr", amd));
+        for multiplier in ["2x", "3x", "4x"] {
+            let mut ini = ini::IniFile::parse("[picture]\nframe_generator = fsr\nupscaler = fsr\n");
+            set(&mut ini, "frame_generation", multiplier, "picture");
+            normalize(&mut ini, port, "frame_generation", multiplier, amd);
+            assert_eq!(ini.get("frame_generator").as_deref(), Some("fsr"));
+            assert_eq!(ini.get("frame_generation").as_deref(), Some(multiplier));
+            set(&mut ini, "frame_generator", "default", "picture");
+            normalize(&mut ini, port, "frame_generator", "default", amd);
+            assert!(ini.get("frame_generation").is_none());
+        }
+        assert!(!allows(port, "frame_generation", "8x", "fsr", amd));
+        assert_eq!(allows(port, "frame_generation", "4x", "fsr", amd), port == HomeProjectCard::SherexAmd);
+    }
+    let mut sherex = ini::IniFile::parse("[picture]\nframe_generation = 4x\n");
+    normalize(&mut sherex, HomeProjectCard::SherexAmd, "frame_generation", "4x", amd);
+    assert_eq!(sherex.get("frame_generator").as_deref(), Some("fsr"));
+    set(&mut sherex, "frame_generator", "xess", "picture");
+    normalize(&mut sherex, HomeProjectCard::SherexAmd, "frame_generator", "xess", amd);
+    assert_eq!(sherex.get("frame_generation").as_deref(), Some("4x"));
+    normalize(&mut sherex, HomeProjectCard::SherexAmd, "frame_generator", "default", amd);
+    assert!(sherex.get("frame_generation").is_none());
     let p = HomeProjectCard::Vodka;
     assert!(!allows(p, "upscaler", "dlss", "default", amd));
     for caps in [amd, intel, rtx40, rtx50] {
@@ -254,7 +316,11 @@ fn gpu_and_generator_restrictions_follow_native_choices() {
     }
     assert!(!allows(p, "frame_generation", "3x", "default", amd));
     assert!(!allows(p, "frame_generation", "4x", "fsr", rtx50));
-    assert!(!allows(p, "frame_generation", "4x", "dlss", rtx40));
+    assert!(allows(p, "frame_generation", "4x", "dlss", rtx40));
+    assert!(allows(HomeProjectCard::Shadder, "frame_generation", "4x", "dlss", rtx40));
+    assert!(allows(HomeProjectCard::MiniXs, "frame_generation", "6x", "dlss", rtx50));
+    assert!(!allows(HomeProjectCard::MiniXs, "frame_generation", "6x", "mvfg", amd));
+    assert!(!allows(HomeProjectCard::MiniXs, "frame_generation", "8x", "dlss", rtx50));
     assert!(allows(p, "frame_generation", "4x", "dlss", rtx50));
     assert!(allows(p, "frame_generation", "4x", "xess", intel));
     assert!(!allows(p, "frame_generation", "4x", "xess", amd));
@@ -266,5 +332,5 @@ fn gpu_and_generator_restrictions_follow_native_choices() {
     assert_eq!(ini.get("frame_generator").as_deref(), Some("xess"));
     set(&mut ini, "frame_generator", "fsr", "picture");
     normalize(&mut ini, p, "frame_generator", "fsr", intel);
-    assert_eq!(ini.get("frame_generation").as_deref(), Some("2x"));
+    assert_eq!(ini.get("frame_generation").as_deref(), Some("4x"));
 }

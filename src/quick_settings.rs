@@ -43,6 +43,7 @@ pub enum QuickChange {
     Upscaling(usize),
     /// Multiplicador; 0 desliga.
     FrameGeneration(u8),
+    Generator(&'static str),
     FrameRate(u32),
 }
 
@@ -141,13 +142,27 @@ pub fn apply(record: &Installation, caps: GpuCaps, change: QuickChange, locale: 
                 ini.set("upscaler_mode", mode, SECTION);
             }
         }
+        QuickChange::Generator(generator) => {
+            if generator == "default" {
+                ini.remove_in_section("frame_generator", SECTION);
+                ini.remove_in_section("frame_generation", SECTION);
+            } else if caps.profile_generator_allowed(generator) {
+                ini.set("frame_generator", generator, SECTION);
+                if !caps.frame_multipliers().contains(&parse_multiplier(&ini.get_in_section("frame_generation", SECTION).unwrap_or_default())) {
+                    ini.set("frame_generation", "off", SECTION);
+                }
+            }
+        }
         QuickChange::FrameGeneration(0) => {
             ini.set("frame_generation", "off", SECTION);
         }
         QuickChange::FrameGeneration(multiplier) => {
             let current = ini.get_in_section("frame_generator", SECTION).unwrap_or_default();
+            if !caps.profile_generator_allowed(&current) || !caps.frame_multipliers().contains(&multiplier) {
+                anyhow::bail!("{}", i18n::tr(locale, "Confira o gerador e o multiplicador.", "Check the generator and multiplier.", "Comprueba el generador y el multiplicador."));
+            }
             ini.set("frame_generation", &format!("{multiplier}x"), SECTION);
-            ini.set("frame_generator", &caps.frame_generator(multiplier, &current), SECTION);
+
             let upscaler = ini.get_in_section("upscaler", SECTION).unwrap_or_default().trim().to_ascii_lowercase();
             if upscaler.is_empty() || upscaler == "off" || upscaler == "default" {
                 let preferred = caps.preferred_upscaler();
@@ -178,6 +193,22 @@ pub fn apply(record: &Installation, caps: GpuCaps, change: QuickChange, locale: 
     }
     fs::write(&path, ini.to_text()).with_context(|| format!("Não foi possível gravar {}", path.display()))?;
     Ok(note)
+}
+
+/// Report requested INI values only. Never copy arbitrary user text into the log.
+pub fn fg_log(path: &std::path::Path) -> String {
+    let Ok(text) = fs::read_to_string(path) else {
+        return "[RunnerAuto] FG settings.ini unavailable".into();
+    };
+    let ini = IniFile::parse(&text);
+    let field = |key: &str, allowed: &[&str]| match ini.get(key) {
+        None => "default".to_string(),
+        Some(value) if allowed.contains(&value.as_str()) => value,
+        _ => "unknown".to_string(),
+    };
+    format!("[RunnerAuto] FG requested (settings.ini): frame_generator={} frame_generation={}",
+        field("frame_generator", &["default", "fsr", "dlss", "xess", "mvfg", "ditto"]),
+        field("frame_generation", &["default", "off", "2x", "3x", "4x", "5x", "6x", "8x"]))
 }
 
 fn is_frame_generation_on(ini: &IniFile) -> bool {

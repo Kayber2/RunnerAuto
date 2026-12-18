@@ -1,10 +1,10 @@
-# Port manager and Smart Edge Docking — implementation status
+# Project manager and Smart Edge Docking — implementation status
 
 Base: RunnerAuto 1.0.0 releases-links-features-trilingue.
 
 ## Shared core
 
-- `src/port_manager.rs` provides the shared catalog lookup for nine ports, release queries, existing installation lookup and a common installation preflight and worker dispatcher.
+- `src/port_manager.rs` provides the shared catalog lookup for nine projects, release queries, existing installation lookup and a common installation preflight and worker dispatcher.
 - Native Larp and external adapters still have their own installation, execution and configuration contracts. No storage format migration is performed. Full unification of update publication, rollback, UI cards and save handling remains outstanding.
 - The six external integrations, SDK/runtime preparation scripts, data files, Cargo manifest/lockfile, registry and rollback implementation are byte-identical to the previous distribution (22 protected files compared). No new dependencies.
 
@@ -30,8 +30,8 @@ Base: RunnerAuto 1.0.0 releases-links-features-trilingue.
 - `python scripts/audit_requested_localization.py --strict`: 158 descriptions and 136 labels, zero unresolved; catalog errors zero.
 - Translation quality and UI coverage audit reports regenerated.
 - Compared protected files against original ZIP; all 22 identical.
-- Added Rust regression tests for defaults and old settings, roundtrip, geometry, animation math and port registry; added Windows cargo check/test workflow. Rust toolchain and Windows runtime are unavailable in this environment; neither cargo check nor cargo test was executed here. No claim of successful compilation, all-port runtime compatibility, or measured performance.
+- Added Rust regression tests for defaults and old settings, roundtrip, geometry, animation math and project registry; added Windows cargo check/test workflow. Rust toolchain and Windows runtime are unavailable in this environment; neither cargo check nor cargo test was executed here. No claim of successful compilation, all-project runtime compatibility, or measured performance.
 
 ## Required before stable release
 
-Run `cargo check --locked` and `cargo test --locked` on Windows. Then compile via `build_windows.bat`. Test both edges, different resolutions and mixed DPI, monitor removal, Snap/maximize, fullscreen games, native dialogs, tray restoration, disable/re-enable, persistence/default reset, offline access, and continued installs while hidden. Compare CPU and memory with docking off/on. Exercise actual packages and execution for all nine ports on their supported GPU/OS combinations with their runtime dependencies. Validate three languages visually. Complete the remaining shared update/rollback/UI architecture separately; do not advertise universal rollback yet.
+Run `cargo check --locked` and `cargo test --locked` on Windows. Then compile via `build_windows.bat`. Test both edges, different resolutions and mixed DPI, monitor removal, Snap/maximize, fullscreen games, native dialogs, tray restoration, disable/re-enable, persistence/default reset, offline access, and continued installs while hidden. Compare CPU and memory with docking off/on. Exercise actual packages and execution for all nine projects on their supported GPU/OS combinations with their runtime dependencies. Validate three languages visually. Complete the remaining shared update/rollback/UI architecture separately; do not advertise universal rollback yet.

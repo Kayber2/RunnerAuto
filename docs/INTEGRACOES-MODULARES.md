@@ -38,4 +38,4 @@ O pacote transporta IDs, versão, GPU e presets portáveis. Não contém execut�
 
 ## Verificação
 
-Os testes unitários estão no código-fonte. Não foi possível executar `cargo test` ou compilar nesta sessão porque `cargo`, `rustc` e `rustfmt` não estão instalados no ambiente. A validação final de comandos requer as releases executáveis upstream; o código-fonte do RunnerAuto não inclui os binários dos ports.
+Os testes unitários estão no código-fonte. Não foi possível executar `cargo test` ou compilar nesta sessão porque `cargo`, `rustc` e `rustfmt` não estão instalados no ambiente. A validação final de comandos requer as releases executáveis upstream; o código-fonte do RunnerAuto não inclui os binários dos projetos.

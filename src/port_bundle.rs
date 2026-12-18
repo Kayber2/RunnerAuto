@@ -61,7 +61,7 @@ impl PortBundle {
 
     fn validate(&self) -> Result<()> {
         if self.format != FORMAT_ID {
-            bail!("Identificador de formato do pacote de ports inválido.");
+            bail!("Identificador de formato do pacote de projetos inválido.");
         }
         if self.schema_version != SCHEMA_VERSION {
             bail!("Versão de pacote não suportada: {}. Versão aceita: {}.", self.schema_version, SCHEMA_VERSION);
@@ -74,7 +74,7 @@ impl PortBundle {
             bail!("Metadados de exportação do pacote são inválidos.");
         }
         if self.ports.is_empty() || self.ports.len() > MAX_PORTS {
-            bail!("O pacote deve conter entre 1 e {} ports.", MAX_PORTS);
+            bail!("O pacote deve conter entre 1 e {} projetos.", MAX_PORTS);
         }
 
         let mut identities = HashSet::with_capacity(self.ports.len());
@@ -118,7 +118,7 @@ impl PortBundle {
 
     pub fn encode(&self) -> Result<Vec<u8>> {
         self.validate()?;
-        let bytes = serde_json::to_vec_pretty(self).context("Não foi possível serializar o pacote JSON de ports")?;
+        let bytes = serde_json::to_vec_pretty(self).context("Não foi possível serializar o pacote JSON de projetos")?;
         if bytes.len() > MAX_BUNDLE_BYTES {
             bail!("O pacote excede o limite de {} MB.", MAX_BUNDLE_BYTES / 1024 / 1024);
         }
@@ -130,7 +130,7 @@ impl PortBundle {
             bail!("O arquivo está vazio ou excede o limite de {} MB.", MAX_BUNDLE_BYTES / 1024 / 1024);
         }
         let bundle: Self = serde_json::from_slice(bytes)
-            .context("O arquivo não contém um pacote JSON válido de ports do RunnerAuto")?;
+            .context("O arquivo não contém um pacote JSON válido de projetos do RunnerAuto")?;
         bundle.validate()?;
         Ok(bundle)
     }

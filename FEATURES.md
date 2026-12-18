@@ -2,11 +2,11 @@
 
 **Português (Brasil)** · [English (United States)](FEATURES_EN.md) · [Español (España)](FEATURES_ES.md)
 
-**Versão 1.0.0 · Aplicativo desktop open-source · Rust · MIT**
+**Versão 1.0.1 · Aplicativo desktop open-source · Rust · MIT**
 
-O RunnerAuto centraliza a descoberta, instalação, atualização, configuração e execução de ports de jogos. A proposta é simplificar tarefas que normalmente exigiriam downloads manuais, edição de arquivos de configuração e uso de vários launchers independentes.
+O RunnerAuto centraliza a descoberta, instalação, atualização, configuração e execução de projetos de jogos. A proposta é simplificar tarefas que normalmente exigiriam downloads manuais, edição de arquivos de configuração e uso de vários launchers independentes.
 
-> O RunnerAuto é um gerenciador de projetos de terceiros. Não inclui os arquivos originais do jogo, não hospeda os ports e não substitui a necessidade de possuir legalmente o conteúdo utilizado.
+> O RunnerAuto é um gerenciador de projetos de terceiros. Não inclui os arquivos originais do jogo, não hospeda os projetos e não substitui a necessidade de possuir legalmente o conteúdo utilizado.
 
 ## Visão geral
 
@@ -16,22 +16,36 @@ O RunnerAuto centraliza a descoberta, instalação, atualização, configuraçã
 | Instalação | Download, extração, validação de integridade e organização de arquivos |
 | Biblioteca local | Gerenciamento de instalações, execução, presets, saves e cache |
 | Configuração gráfica | Perfis rápidos e editores específicos dos motores |
-| Atualizações | Atualização de ports e do próprio aplicativo; rollback experimental da família Larp |
+| Atualizações | Atualização de projetos e do próprio aplicativo; rollback experimental da família Larp |
 | Armazenamento | Inventário de espaço, pastas, dados e ferramentas de manutenção |
 | Personalização | Temas, imagem de fundo, overlay e opções de movimento |
 | Localização | Português brasileiro, inglês americano e espanhol da Espanha |
 | Diagnóstico | Notificações, logs, classificação de erros e ajuda integrada |
 
+
+## Novidades da versão 1.0.1
+
+- Recuperação de saves entre releases com seleção por data e hora; escolha independente entre reutilizar o cache anterior e iniciar com cache limpo nos nove projetos. As cópias existentes são preservadas; a compatibilidade entre versões depende do jogo.
+- Verificação de snapshots antes de jogar, a cada cinco minutos durante a sessão e ao terminar; dados inalterados não geram novas cópias. Resultados em `save-backup.log`.
+- Backups separados em `Backup/Save` e `Backup/Preset`, por GPU, projeto e release; migração sem mesclar snapshots conflitantes.
+- Armazenamento ordenado por espaço utilizado, com categorias Cache, Game Cache, Data, Project, Logs, Download e Backup.
+- Biblioteca local com arte e logotipo dos projetos, pesquisa por nome (Ctrl+F), seleção preservada entre pesquisas, seleção coletiva dos resultados visíveis e ações de presets portáveis na barra de ferramentas; caminho do jogo alinhado ao botão de pasta.
+- Restauração do último perfil personalizado pelo cabeçalho ou painel Perfil; refinamento de Sport, Normal e Quality. Sport reduz distância de desenho a 50% e densidade de pedestres e tráfego a 25% onde esses controles existem. Sherex AMD recebe a escala de renderização selecionada.
+- Seletor de gerador de quadros na família Larp; opções 2x, 3x e 4x após seleção explícita do gerador. Automático limpa o multiplicador manual; trocar multiplicador preserva o gerador. Motores podem ignorar ou limitar solicitações não suportadas. Registro do gerador e multiplicador solicitados no log de execução.
+- Limite experimental de 120 FPS em VODKA, Sherex AMD, KOVAK e SHADDER; Padrão redefine ajustes gráficos gerenciados, incluindo upscaler e gerador. Sherex AMD recebe ajustes de geração de quadros separados do upscaling.
+- Verificação de releases estáveis na inicialização e acesso ao atualizador pela notificação; refinamento da detecção RTX, filtragem gráfica e fade do carrossel com ou sem fundo personalizado, usando gradientes curvos até a borda de recorte.
+
+
 ## 1. Primeira execução e configuração
 
 - Assistente de boas-vindas em duas etapas, com detecção automática do idioma de exibição do sistema.
 - Busca assistida da pasta do jogo e seleção manual quando necessário.
-- Configuração centralizada da pasta raiz do jogo para os ports que utilizam esse fluxo.
+- Configuração centralizada da pasta raiz do jogo para os projetos que utilizam esse fluxo.
 - Diretório padrão de instalação `C:\Games\RunnerAuto`, personalizável nas Preferências.
 - Inicialização projetada para evitar a criação antecipada dos diretórios gerenciados antes da conclusão do assistente.
 - Preservação das preferências existentes e migração de configurações legadas compatíveis.
 
-## 2. Catálogo de ports
+## 2. Catálogo de projetos
 
 - Galeria horizontal de projetos com identidade visual individual.
 - Consulta às releases publicadas nas fontes configuradas de cada projeto, incluindo catálogos paginados das APIs e fontes alternativas conhecidas.
@@ -66,7 +80,7 @@ O RunnerAuto centraliza a descoberta, instalação, atualização, configuraçã
 - Bloqueio de pacotes cujo hash diverge do checksum esperado; aviso e ausência de selo quando não existe hash oficial.
 - Registro de integridade da instalação quando a comparação SHA-256 é bem-sucedida.
 - Proteções na extração ZIP contra caminhos inválidos, links simbólicos, sobrescrita e expansão excessiva.
-- Organização de instalações por fabricante de GPU e projeto, sob `ports/`.
+- Organização de instalações por fabricante de GPU e projeto, sob `Ports/`.
 - Descoberta de instalações reconhecíveis e migração de estruturas legadas, com proteção contra sobrescrita de destinos existentes.
 - Preparação de dependências dos motores quando prevista pelo adaptador, incluindo rotinas relacionadas ao Direct3D 12.
 - Suporte a diferentes formatos e nomes de pacotes conforme cada projeto.
@@ -75,12 +89,12 @@ O selo SHA-256 confirma a comparação do pacote com o hash publicado no momento
 
 ## 4. Biblioteca local e execução
 
-- Visualização dos ports instalados, versões, caminhos, GPU, plataforma e data de instalação.
+- Visualização dos projetos instalados, versões, caminhos, GPU, plataforma e data de instalação.
 - Seleção da instalação ativa e gerenciamento independente dos motores externos.
 - Botões de execução e parada, com acompanhamento do processo e recuperação do estado da interface quando uma sessão termina.
 - Configuração da pasta do jogo e atalhos para abrir as pastas gerenciadas.
 - Execução direta de motores compatíveis sem depender de suas interfaces gráficas externas.
-- Acesso aos editores de configurações, presets e recursos específicos de cada port.
+- Acesso aos editores de configurações, presets e recursos específicos de cada projeto.
 - Importação e exportação de saves para os projetos com adaptador de gerenciamento de dados.
 - Limpeza assistida de caches reconhecidos.
 - Desinstalação com verificações de identidade e diretório; opção de preservar saves quando aplicável.
@@ -88,8 +102,8 @@ O selo SHA-256 confirma a comparação do pacote com o hash publicado no momento
 
 ## 5. Perfis gráficos e editores de presets
 
-- **Smart Performance Profiles:** Padrão, Sport, Normal e Quality disponíveis pelo seletor compartilhado do cabeçalho e da coluna PERFIL; Personalizado é identificado quando os valores gerenciados não correspondem a um perfil.
-- Os nove ports consultam o mesmo mecanismo, com parâmetros permitidos pelos seus catálogos. Padrão remove apenas os ajustes gerenciados, sem restaurar um INI antigo completo. A resolução, Frame Generation, FPS, modo janela, provedor de upscaling e escolha Series S/X são preservados; a escala de upscaling só muda quando o provedor já selecionado é compatível.
+- **Smart Performance Profiles** — Padrão limpa janela, upscaling, gerador, multiplicador, limite de FPS e qualidade gerenciada. Resolução e Series S/X permanecem. Ao mudar de perfil, Personalizado guarda o último ajuste manual. Sport, Normal e Quality ajustam detalhes e a escala de um upscaler compatível já ativo.
+- Sherex AMD com FSR permite 3x/4x conforme o catálogo. Limite de 120 FPS experimental em Sherex AMD, VODKA, KOVAK e SHADDER.
 - O perfil é identificado pelo INI nativo, não por uma preferência global; nenhuma aplicação automática ao jogar. Backups únicos antes de alterar arquivos existentes, gravação temporária sincronizada, proteção contra conflitos e bloqueio durante operações ou edição avançada.
 - MiniXS e VODKA exigem inicialização prévia do INI nativo para preservar a lógica legada de execução. Instalações vinculadas e configurações com conflitos ficam bloqueadas; Sherex e KOVAK podem compartilhar caminhos nativos entre versões. A cobertura dos nove adaptadores é estrutural, não certificação de funcionamento de todas as releases. Testes Rust e Windows ainda precisam ser executados.
 - Seleção de perfil de console Series S/X nos projetos que oferecem essa opção.
@@ -100,14 +114,19 @@ O selo SHA-256 confirma a comparação do pacote com o hash publicado no momento
 - Preservação de parâmetros técnicos e identificação das opções indisponíveis.
 - Configurações independentes conforme o projeto e o adaptador utilizado.
 
-O RunnerAuto configura parâmetros do motor; não implementa as tecnologias gráficas do jogo. O efeito de FSR, DLSS, Frame Generation, HDR e demais opções depende do port, da release e da GPU. Alguns ajustes permanecem exclusivamente no menu nativo do jogo, como os presets avançados do SHADDER (F10).
+O RunnerAuto configura parâmetros do motor; não implementa as tecnologias gráficas do jogo. O efeito de FSR, DLSS, Frame Generation, HDR e demais opções depende do projeto, da release e da GPU. Alguns ajustes permanecem exclusivamente no menu nativo do jogo, como os presets avançados do SHADDER (F10).
 
 [Perfis de desempenho inteligentes — technical notes](docs/SMART-PERFORMANCE-PROFILES.md)
 
 ## 6. Presets portáveis, saves e backups
 
+- Na desinstalação, a cópia do save aparece quando há arquivos de progresso em `saves` ou `storage`. Apagar cache e remover o SDK são opções independentes, desligadas por padrão. O SDK reutilizável do VODKA fica em `Cache/SDK/<GPU>/VODKA`.
+- As cópias de desinstalação ficam em `Backup/Save` e `Cache/Preserved`. Ao reinstalar o mesmo projeto, escolha o save por data e hora e decida separadamente se quer reutilizar a cache ou começar do zero. As cópias permanecem disponíveis. A compatibilidade entre versões depende do jogo. Se trocar de GPU ou driver, prefira a cache limpa. O RunnerAuto mantém a cache do driver e protege dados compartilhados em uso.
+- Em Preferências → Comportamento, o backup automático de saves vem ativado com intervalo mínimo de 20 minutos para todos os projetos. Escolha de 5 a 60 minutos em passos de 5 ou 120 minutos. A primeira alteração é verificada após 5 segundos sem gravações. O RunnerAuto também verifica ao iniciar e sair. Desligar a opção interrompe as cópias automáticas e mantém o intervalo escolhido, os backups existentes e a exportação manual.
+- Em Armazenamento, o menu SAVES reúne exportação e importação. Backups automáticos mostra o tamanho e a quantidade por projeto e GPU em cada instalação. A limpeza exige confirmação e abrange todas as versões desse grupo. Saves ativos, cópias manuais e backups alterados são preservados. A limpeza aceita os formatos automáticos v1 e v2 com manifesto válido.
+- A rotação mantém até três cópias automáticas verificadas por GPU, projeto e versão, incluindo o estado inicial quando disponível. Apenas pastas `auto-v2-*` identificadas pelo manifesto são elegíveis. Cópias antigas, manuais, de importação ou alteradas ficam fora da rotação e podem ocupar espaço adicional.
 - Exportação e importação de presets individuais em JSON nos adaptadores compatíveis.
-- Seleção de múltiplos ports na Biblioteca Local para gerar um pacote de presets.
+- Seleção de múltiplos projetos na Biblioteca Local para gerar um pacote de presets.
 - Validação da identidade do projeto e da release; pacotes múltiplos também consideram a GPU.
 - Prévia e confirmação da importação antes de modificar arquivos.
 - Backup das configurações existentes antes de importações aplicáveis, com tentativa de recuperação quando uma operação falha.
@@ -118,7 +137,7 @@ Os JSONs de presets não incluem executáveis, jogos, saves, credenciais ou cami
 
 ## 7. Atualizações e histórico de versões
 
-### Atualização de ports
+### Atualização de projetos
 
 - Consulta de novas releases e seleção de pacotes compatíveis.
 - Atualizações completas e incrementais da família Larp com preparação separada da instalação ativa.
@@ -126,23 +145,19 @@ Os JSONs de presets não incluem executáveis, jogos, saves, credenciais ou cami
 
 ### Rollback (experimental)
 
-O histórico de versões está acessível por um botão compacto na coluna **VERSÕES** da tela do instalador. Ele abre um modal com a versão atual e os snapshots disponíveis, permitindo selecionar e confirmar uma restauração.
+O histórico em **VERSÕES** mostra a versão atual e as alternativas locais do mesmo projeto e GPU. Selecione uma versão e confirme para mudar.
 
-- Disponível na implementação atual para LarpCity, LarpCity Neo e Larp AMD.
-- Manifesto de integridade com SHA-256 e verificação dos arquivos antes da restauração.
-- Restauração a partir de cópias locais, inclusive offline.
-- Preservação dos arquivos de usuário reconhecidos pelo fluxo Larp e tentativa de recuperação se a ativação falhar.
-- Bloqueio durante operações concorrentes ou execução do jogo.
-
-**Limitações:** ainda não oferece rollback para os seis motores externos; backups antigos sem manifesto não aparecem. Recuperação durável após interrupção de energia, política de retenção e validação funcional completa permanecem pendentes. Não é uma garantia contra perda de dados: mantenha backups independentes.
+- MiniXS, VODKA, Sherex AMD, JAXE, Project-Kovak e SHADDER podem alternar entre pastas gerenciadas com manifesto e executável compatíveis. O processo preserva a pasta anterior e mantém os dados específicos de cada versão. A reinstalação da mesma versão reutiliza sua pasta. Duplicatas antigas não são apagadas automaticamente.
+- LarpCity, LarpCity Neo e Larp AMD usam cópias locais com manifesto SHA-256. A restauração valida os arquivos e preserva os dados de usuário reconhecidos.
+- Operações bloqueadas durante o jogo ou outra tarefa. Mantenha backups independentes. A troca de versão não garante a compatibilidade entre saves.
 
 ### Atualização do próprio RunnerAuto
 
-- Verificação de releases estáveis no repositório oficial pela página Sobre.
+- Verificação de releases estáveis no repositório oficial ao abrir o aplicativo (em segundo plano) e manualmente pela página Sobre; aviso clicável de nova versão na central de notificações, sem instalação automática.
 - Seleção de instaladores Windows x64 elegíveis (EXE/MSI) com digest SHA-256.
 - Download HTTPS, validação de tamanho, formato e integridade antes da execução.
 - Backup dos dados locais reconhecidos antes de iniciar o instalador oficial interativo.
-- Atualização separada da gestão de versões dos ports, sem desinstalação forçada pelo atualizador.
+- Atualização separada da gestão de versões dos projetos, sem desinstalação forçada pelo atualizador.
 
 O instalador continua responsável pela sua própria execução; não há garantia de rollback automático do aplicativo após falha do instalador.
 
@@ -152,8 +167,8 @@ O instalador continua responsável pela sua própria execução; não há garant
 - Filtros por VRAM/RAM e perfis de hardware documentados, sem tratar dados ausentes como prova de incompatibilidade.
 - HUD com referências locais de desempenho, fidelidade gráfica, memória e jogabilidade quando os valores estão disponíveis.
 - Catálogo de benchmarks em `data/benchmarks.json`, incorporado na compilação e acessível offline.
-- Indicadores de espaço necessário, espaço livre e uso de armazenamento.
-- Página de armazenamento com inventário por categoria, incluindo ports/SDKs, downloads, dados, caches, logs e backups.
+- Em **Hardware**, abra **Armazenamento** para ver o total do projeto selecionado e as categorias em ordem decrescente de tamanho. A leitura inclui as versões locais e os backups disponíveis.
+- Página de armazenamento com inventário por categoria, incluindo projetos e SDKs, downloads, dados, caches, logs e backups.
 - Expansão dos detalhes por pastas, projetos e GPU quando disponíveis.
 - Atalhos para abrir diretórios, atualizar a leitura, gerenciar saves e realizar manutenção de caches e dependências compatíveis.
 - Leitura de armazenamento em segundo plano, sob demanda.
@@ -186,7 +201,7 @@ O modo Automático detecta o idioma de exibição do sistema. Idiomas não supor
 - Diretórios de instalação e do jogo configuráveis.
 - Seleção de idioma e personalização da aparência.
 - Avisos sonoros de conclusão configuráveis.
-- **Janelas CMD dos ports desativadas por padrão**, com ativação manual opcional; os logs continuam disponíveis.
+- **Janelas CMD dos projetos desativadas por padrão**, com ativação manual opcional; os logs continuam disponíveis.
 - Minimização ao iniciar o jogo e opção de manter o aplicativo na bandeja do Windows.
 - Configuração da validação automática SHA-256.
 - Ativação dos filtros inteligentes e efeitos visuais.
@@ -229,7 +244,7 @@ O diagnóstico usa os dados observáveis pelo aplicativo e não promete identifi
 
 ## 12. Arquitetura e manutenção do código-fonte
 
-- `port_manager.rs`: registro comum de fontes e adaptadores dos nove ports, consulta de releases, detecção de instalações e worker compartilhado de instalação; mantém os formatos de registro e a preparação de SDKs/runtimes existentes. A unificação completa do ciclo de atualização e Rollback ainda é incremental.
+- `port_manager.rs`: registro comum de fontes e adaptadores dos nove projetos, consulta de releases, detecção de instalações e worker compartilhado de instalação; mantém os formatos de registro e a preparação de SDKs/runtimes existentes. A unificação completa do ciclo de atualização e Rollback ainda é incremental.
 - Código Rust com integrações modulares, registro central de projetos e adaptadores por motor.
 - Operações de download, instalação e outras tarefas pesadas em threads de trabalho nos fluxos implementados.
 - Catálogos JSON de localização, carregados por idioma sob demanda, com validação no `build.rs`.
@@ -249,9 +264,9 @@ Não há uma garantia de consumo máximo de RAM ou CPU. O desempenho precisa ser
 | --- | --- |
 | [README.md](README.md) | Visão geral e instruções de uso e compilação |
 | [Guia de uso](docs/GUIA-DE-USO.md) | Operações e preferências |
-| [Ports e compatibilidade](docs/PORTS-E-COMPATIBILIDADE.md) | Requisitos e integrações |
+| [Projetos e compatibilidade](docs/PORTS-E-COMPATIBILIDADE.md) | Requisitos e integrações |
 | [Presets portáveis](docs/PRESETS-PORTAVEIS.md) | Formato e importação/exportação |
-| [Pacotes de ports](docs/PACOTES-PORTS-JSON.md) | Troca de presets de múltiplos projetos |
+| [Pacotes de projetos](docs/PACOTES-PORTS-JSON.md) | Troca de presets de múltiplos projetos |
 | [Diagnósticos](docs/DIAGNOSTICOS.md) | Códigos de erro e investigação |
 | [Desempenho](docs/DESEMPENHO.md) | Comportamento de recursos e limites |
 | [Localização](docs/I18N-THREE-LOCALES.md) | Manutenção dos três idiomas |
@@ -262,7 +277,7 @@ Não há uma garantia de consumo máximo de RAM ou CPU. O desempenho precisa ser
 
 ## Escopo e estado da versão
 
-Este inventário documenta os recursos encontrados no código-fonte da versão 1.0.0. A disponibilidade de uma ação depende do projeto, da versão, do hardware e do estado da instalação. Funcionalidades experimentais e limitações foram identificadas separadamente. A revisão que produziu este documento foi estática; não constitui certificação de compatibilidade, tradução integral, segurança ou funcionamento no Windows.
+Este inventário combina a revisão estática da versão 1.0.0 com o changelog 1.0.1; as novidades não foram revalidadas no código nesta atualização. A disponibilidade de uma ação depende do projeto, da versão, do hardware e do estado da instalação. Funcionalidades experimentais e limitações foram identificadas separadamente. A revisão que produziu este documento foi estática; não constitui certificação de compatibilidade, tradução integral, segurança ou funcionamento no Windows.
 
 ---
 

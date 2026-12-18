@@ -1,4 +1,4 @@
-# Créditos, autores e linhagem dos ports/recomps gerenciados
+# Créditos, autores e linhagem dos projetos/recomps gerenciados
 
 **RunnerAuto:** 0.2.44
 **Revisão das fontes públicas:** 12 de dezembro de 2026
@@ -31,8 +31,7 @@ A relação acima reproduz os nomes/grupos destacados no README público consult
 
 ## 2. Larp AMD
 
-- Projeto/repositório: <https://github.com/iceboerg00/larp-amd>
-- README: <https://github.com/iceboerg00/larp-amd/blob/main/README.md>
+- Repositório e README do projeto em <https://git.gtahub.st/github/iceboerg00--larp-amd>
 - Licença informada pelo upstream: GNU GPL-3.0-or-later.
 - Autor/mantenedor do fork: **iceboerg00**.
 
@@ -65,7 +64,7 @@ LarpCity Neo é a edição experimental em C++ do LarpCity; não é a versão pr
 - Licença informada pelo upstream: GNU GPL-3.0-or-later.
 - Autor/mantenedor principal: **Androtim**.
 
-O MiniXS é um runtime de compatibilidade Direct3D 12 para Windows, mantido como projeto independente e com suporte upstream a GPUs AMD e NVIDIA. No RunnerAuto, ele pode ser instalado em ambas as categorias, sem misturar os diretórios: `ports/AMD/MiniXS/` e `ports/NVIDIA/MiniXS/`.
+O MiniXS é um runtime de compatibilidade Direct3D 12 para Windows, mantido como projeto independente e com suporte upstream a GPUs AMD e NVIDIA. No RunnerAuto, ele pode ser instalado em ambas as categorias, sem misturar os diretórios: `Ports/AMD/MiniXS/` e `Ports/NVIDIA/MiniXS/`.
 
 ### Autores, bases e contribuidores reconhecidos pelo README/NOTICE
 
@@ -89,7 +88,7 @@ O upstream declara que o arquivo `NOTICE` contém atribuições mais completas, 
 - README: <https://git.gtahub.st/skuza/vodka/blob/main/README.md>
 - Licença informada pelo upstream: GNU GPL-3.0-or-later.
 - Autor/mantenedor: **skuza** (`skuza-oss`).
-- Compatibilidade indicada pelo upstream (release v0.7.0, 12/12/2026): Windows x64 e CPU x86-64-v3/AVX2; NVIDIA RTX permanece a plataforma testada e AMD Radeon RDNA2+ foi adicionada em caráter experimental. A release recomenda FSR, Frame Generation desligado e recursos NVIDIA desativados em Radeon; efeitos específicos podem continuar ausentes e gameplay Radeon ainda requer testes da comunidade. No RunnerAuto, NVIDIA fica em `ports/NVIDIA/VODKA/` e AMD em `ports/AMD/VODKA/`, usando o mesmo `vodka-win64.zip`. Intel não é suportada nessa release.
+- Compatibilidade indicada pelo upstream (release v0.7.0, 12/12/2026): Windows x64 e CPU x86-64-v3/AVX2; NVIDIA RTX permanece a plataforma testada e AMD Radeon RDNA2+ foi adicionada em caráter experimental. A release recomenda FSR, Frame Generation desligado e recursos NVIDIA desativados em Radeon; efeitos específicos podem continuar ausentes e gameplay Radeon ainda requer testes da comunidade. No RunnerAuto, NVIDIA fica em `Ports/NVIDIA/VODKA/` e AMD em `Ports/AMD/VODKA/`, usando o mesmo `vodka-win64.zip`. Intel não é suportada nessa release.
 
 ### Fundações e autores reconhecidos pelo README do VODKA
 
@@ -112,11 +111,11 @@ O README do VODKA avisa que os fontes de terceiros mantêm seus próprios avisos
 
 ## 6. Regras de crédito e redistribuição no RunnerAuto
 
-1. O arquivo `../LICENSE` (MIT) cobre o código original do RunnerAuto. Não altera nem substitui a licença de um port externo.
-2. Os ports são obtidos sob demanda e ficam em diretórios separados; os instaladores do RunnerAuto não devem incorporar executáveis dos ports sem uma revisão de licenças e obrigações de código-fonte.
+1. O arquivo `../LICENSE` (MIT) cobre o código original do RunnerAuto. Não altera nem substitui a licença de um projeto externo.
+2. Os projetos são obtidos sob demanda e ficam em diretórios separados; os instaladores do RunnerAuto não devem incorporar executáveis dos projetos sem uma revisão de licenças e obrigações de código-fonte.
 3. Não remova ou substitua arquivos upstream `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES.md`, `COPYING`, checksums ou outros avisos legais.
 4. Se uma futura release do RunnerAuto redistribuir um binário de MiniXS, VODKA, LarpCity, Larp AMD ou LarpCity Neo, anexe o código-fonte exato correspondente e os avisos exigidos pela licença e pela release. Para VODKA, cumpra expressamente a exigência de disponibilizar o fonte completo do build binário correspondente.
-5. As listas nominais foram compiladas dos READMEs públicos consultados em 11/12/2026. Elas não substituem o histórico de commits/PRs nem Notices específicos de versões. Atualize este documento antes de cada publicação que passe a redistribuir novos ports ou builds.
+5. As listas nominais foram compiladas dos READMEs públicos consultados em 11/12/2026. Elas não substituem o histórico de commits/PRs nem Notices específicos de versões. Atualize este documento antes de cada publicação que passe a redistribuir novos projetos ou builds.
 6. Nenhum dos projetos listados é apresentado como afiliado ou endossado pelo desenvolvedor/publicador do jogo. O usuário deve fornecer os arquivos de jogo legalmente obtidos.
 
 
@@ -141,7 +140,7 @@ O README do VODKA avisa que os fontes de terceiros mantêm seus próprios avisos
 - Compatibilidade publicada: Windows e GPUs AMD Radeon RX 6000 ou mais recentes; o projeto se apresenta como camada de compatibilidade Xbox Series otimizada para Radeon.
 - O RunnerAuto baixa o ZIP de release `jaxe-v*.zip`, preserva os arquivos originais do pacote e chama `jaxe.exe run <game.exe> --execute --console series-x|series-s`.
 
-O README upstream reconhece componentes de terceiros, incluindo **Intel XeSS**, **AMD FidelityFX**, **OptiScaler** e outros componentes empacotados. Cada componente conserva seus próprios autores, avisos e licenças. O RunnerAuto não substitui esses documentos por esta síntese: os arquivos legais distribuídos na release são mantidos dentro da instalação JAXE em `ports/AMD/JAXE/`.
+O README upstream reconhece componentes de terceiros, incluindo **Intel XeSS**, **AMD FidelityFX**, **OptiScaler** e outros componentes empacotados. Cada componente conserva seus próprios autores, avisos e licenças. O RunnerAuto não substitui esses documentos por esta síntese: os arquivos legais distribuídos na release são mantidos dentro da instalação JAXE em `Ports/AMD/JAXE/`.
 
 As atribuições desta seção identificam o projeto principal e não pretendem listar todos os contribuidores individuais ou autores das dependências agrupadas. Para atribuição completa de uma versão específica, consulte os arquivos `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES` e metadados incluídos no ZIP do tag instalado.
 

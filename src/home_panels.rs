@@ -4,6 +4,8 @@
 //! acento. As referências da coluna HARDWARE são lidas de `data/benchmarks.json`; não são telemetria local.
 
 use super::*;
+#[path="version_panel.rs"]
+mod version_panel;
 use crate::benchmarks;
 use crate::quick_settings::{self, QuickChange, QuickSettings, UPSCALE_OPTIONS};
 use eframe::egui::{Color32, Rect, Sense, Shape, Vec2};
@@ -176,7 +178,10 @@ fn version_hero(ui: &mut egui::Ui, pal: &Palette, version: &str, about: &str, re
     let width = ui.available_width();
     style::hero(ui, pal, version, 36.0, width);
     ui.add_space(style::SP_SM);
+    let top=ui.cursor().top();
     ui.add(egui::Label::new(RichText::new(about).font(style::sans(HOME_PANEL_BODY_SIZE)).color(pal.text_secondary)).wrap());
+    let height=ui.fonts(|f|f.row_height(&style::sans(HOME_PANEL_BODY_SIZE)))*3.;
+    ui.add_space((height-(ui.cursor().top()-top)).max(0.));
     ui.add_space(style::SP_XS);
     bounded_label(ui, repo, style::mono(style::FS_10_5), pal.text_disabled);
     style::badge(ui, badge, badge_color);
@@ -221,7 +226,7 @@ fn setting_row(ui: &mut egui::Ui, pal: &Palette, label: &str, controls: impl FnO
 }
 
 /// Linha compacta de dado (rótulo e valor em mono), usada no bloco de armazenamento.
-fn kv_line(ui: &mut egui::Ui, pal: &Palette, label: &str, value: &str, value_color: Color32) {
+pub(super) fn kv_line(ui: &mut egui::Ui, pal: &Palette, label: &str, value: &str, value_color: Color32) {
     ui.horizontal(|ui| {
         ui.set_min_height(20.0);
         ui.label(RichText::new(label.to_uppercase()).font(style::mono(style::FS_10)).extra_letter_spacing(0.6).color(pal.text_disabled));
@@ -381,6 +386,33 @@ fn reference_memory_tile(
 }
 
 impl RunnerAutoApp {
+    pub(super) fn project_links(&self, ui: &mut egui::Ui, project: HomeProjectCard,
+        notes_url: Option<&str>, inline_notes: Option<&mut bool>) -> Option<String> {
+        let repo = project.repository_url();
+        if repo.is_empty() { return None; }
+        let releases = project.release_page_url();
+        let mut link = None;
+        centered_action_row(ui, |ui| {
+            if style::button(ui, &self.pal, self.tr("NOTAS", "NOTES", "NOTAS"), BtnKind::Ghost, Icon::None, true).clicked() {
+                if let Some(toggle) = inline_notes { *toggle = true; }
+                else { link = Some(notes_url.filter(|s| !s.is_empty()).unwrap_or(releases).to_owned()); }
+            }
+            let label = if repo.starts_with("https://github.com/") { "GITHUB" } else { "GTAHUB" };
+            for (title, url) in [
+                (label, Some(repo)),
+                (self.tr("RELEASES", "RELEASES", "VERSIONES"), Some(releases)),
+                (self.tr("FONTE ALTERNATIVA", "ALTERNATIVE SOURCE", "FUENTE ALTERNATIVA"), project.alternative_releases_url()),
+            ] {
+                if let Some(url) = url {
+                    if style::button(ui, &self.pal, title, BtnKind::Ghost, Icon::None, true).on_hover_text(url).clicked() {
+                        link = Some(url.to_owned());
+                    }
+                }
+            }
+        });
+        link
+    }
+
     pub(super) fn installed_record_for_selection(&self) -> Option<Installation> {
         let port_manager::Adapter::Native(project) = port_manager::port(self.selected_home_project)?.adapter else { return None; };
         let eligible = |record: &&Installation| record.project == project
@@ -427,463 +459,6 @@ impl RunnerAutoApp {
         }
     }
 
-    // ───────────────────────────── coluna 1 ─────────────────────────────
-    pub(crate) fn draw_col_version(&mut self, ui: &mut egui::Ui) {
-        if self.selected_home_project.is_external_engine() {
-            self.draw_engine_version_card(ui);
-            return;
-        }
-        let pal = self.pal;
-        let title = self.tr("Versões", "Versions", "Versiones").to_string();
-        let working = self.working;
-        let updates_pending = self.config.installations.iter().filter(|i| self.latest_for_install(i).map(|r| r.version() != i.version).unwrap_or(false)).count();
-        let refresh_tip = if updates_pending > 0 {
-            format!("{}  ·  {}", self.tr("Verificar updates", "Check updates", "Buscar actualizaciones"), updates_pending)
-        } else {
-            self.tr("Verificar updates", "Check updates", "Buscar actualizaciones").to_string()
-        };
-        let st = self.catalog_state();
-        let releases = self.current_releases();
-        let selected = self.selected_release();
-        let list_items: Vec<ListItem> = releases
-            .iter()
-            .map(|item| ListItem {
-                label: item.display_name().replace("  ·  ", " · "),
-                tooltip: item.display_name(),
-                selected: st.option.as_ref().map(|o| o.release.tag_name == item.release.tag_name).unwrap_or(false),
-            })
-            .collect();
-        let installed_version = self
-            .config
-            .installations
-            .iter()
-            .find(|i| i.project == self.selected_project && i.platform == self.config.platform && i.gpu == self.gpu.vendor)
-            .map(|i| i.version.clone());
-        let list_title = self.tr("Outras versões", "Other versions", "Otras versiones").to_string();
-        let loading_text = self.tr("[LOADING] CONSULTANDO RELEASES", "[LOADING] CHECKING RELEASES", "[LOADING] BUSCANDO RELEASES").to_string();
-        let no_release = compatible_message(self.selected_project, self.config.platform, self.gpu.vendor).to_string();
-        let loaded = self.catalog_loaded;
-        let mut refresh = false;
-        let mut picked: Option<usize> = None;
-        let mut install: Option<(ReleaseOption, bool)> = None;
-        let mut toggle_notes = false;
-        let mut open_releases = false;
-        let mut open_alternative_releases = false;
-        let mut open_github: Option<String> = None;
-
-        let card = self.selected_home_project;
-        let about = match card {
-            HomeProjectCard::LarpNeo => self.tr("Edição C++ experimental. Apenas versões de pré-lançamento.", "Experimental C++ edition. Pre-release builds only.", "Edición experimental en C++. Solo versiones preliminares."),
-            HomeProjectCard::LarpAmd => self.tr("Pacotes para placas AMD Radeon.", "Packages for AMD Radeon cards.", "Paquetes para tarjetas AMD Radeon."),
-            _ => self.tr("Pacotes para NVIDIA, AMD e Linux / Proton.", "Packages for NVIDIA, AMD and Linux / Proton.", "Paquetes para NVIDIA, AMD y Linux / Proton."),
-        }
-        .to_string();
-        let channel = self.selected_project.channel();
-        let badge_color = channel.color(&pal);
-
-        let slot = self.home_col_slot;
-        let eq_h = if self.home_layout.columns >= 2 && (slot as u8) < self.home_layout.columns { self.home_eq_height } else { 0.0 };
-        let mut natural_h = 0.0_f32;
-        self.card().show(ui, |ui| {
-            // A igualdade de altura é aplicada DEPOIS do conteúdo (veja o fim do bloco). Aplicar
-            // `set_min_height(eq_h)` antes expandia o espaço vertical disponível e qualquer widget que
-            // consome "o restante da altura" (ScrollArea, linhas centralizadas) crescia junto com ele,
-            // realimentando a medição a cada quadro e fazendo as colunas crescerem em loop.
-            let top = ui.cursor().top();
-            (|ui: &mut egui::Ui| {
-            ui.set_width(ui.available_width());
-            card_header(ui, &pal, Glyph::Cube, &title, |ui| {
-                if style::icon_button(ui, &pal, Icon::Refresh, &refresh_tip, !working).clicked() {
-                    refresh = true;
-                }
-                if installed_version.is_some() && style::icon_button(ui, &pal, Icon::History, &self.tr_source("Version history"), !working && !self.game_workload_active()).clicked() {
-                    self.open_rollback();
-                }
-            });
-            if !loaded {
-                ui.add_space(style::SP_SM);
-                let game_running = self.game_is_running();
-                let label = if game_running && !self.catalog_fetching {
-                    self.tr("CATÁLOGO PAUSADO DURANTE O JOGO", "CATALOG PAUSED WHILE PLAYING", "CATÁLOGO EN PAUSA DURANTE EL JUEGO")
-                } else { &loading_text };
-                ui.label(RichText::new(label).font(style::mono(style::FS_9_5)).extra_letter_spacing(0.5).color(pal.text_secondary));
-                if self.catalog_fetching && !game_running {
-                    ui.add_space(style::SP_SM);
-                    let bar = ui.available_width().min(240.0);
-                    // Anima somente enquanto existe uma consulta remota ativa.
-                    style::segment_bar(ui, &pal, None, bar, 7.0, pal.success);
-                }
-                return;
-            }
-
-            let version = st.option.as_ref().map(|o| o.version()).unwrap_or("--");
-            version_hero(ui, &pal, version, &about, card.repository(), channel.label(self.locale), badge_color);
-            picked = choice_list(ui, &pal, "release_list", &list_title, &list_items, !working);
-            ui.add_space(style::SP_SM);
-
-            let Some(option) = st.option.as_ref() else {
-                ui.add_space(style::SP_SM);
-                if let Some(error) = self.catalog_release_errors.get(&self.selected_project) {
-                    status_banner(ui, Glyph::Bolt, pal.warning, &format!("{}: {}", self.tr("Não foi possível carregar as versões oficiais", "Could not load official releases", "No se pudieron cargar las versiones oficiales"), error));
-                } else {
-                    ui.add(egui::Label::new(RichText::new(&no_release).font(style::sans(style::FS_12)).color(pal.warning)).wrap());
-                }
-                ui.add_space(style::SP_SM);
-                centered_action_row(ui, |ui| {
-                    if card == HomeProjectCard::LarpAmd {
-
-                        if style::button(ui, &pal, "GTAHUB", BtnKind::Ghost, Icon::None, true).on_hover_text(card.repository_url()).clicked() {
-
-                            open_github = Some(card.repository_url().to_string());
-
-                        }
-
-                    } else {
-                    if style::button(ui, &pal, self.tr("NOTAS", "NOTES", "NOTAS"), BtnKind::Ghost, Icon::None, true).clicked() {
-                        open_releases = true;
-                    }
-                    if style::button(ui, &pal, "GITHUB", BtnKind::Ghost, Icon::None, true).clicked() {
-                        open_github = Some(card.repository_url().to_string());
-                    }
-                    if style::button(ui, &pal, self.tr("RELEASES", "RELEASES", "VERSIONES"), BtnKind::Ghost, Icon::None, true).clicked() {
-                        open_releases = true;
-                    }
-                    }
-                    if let Some(alternative_url) = card.alternative_releases_url() {
-                        if style::button(ui, &pal, self.tr("FONTE ALTERNATIVA", "ALTERNATIVE SOURCE", "FUENTE ALTERNATIVA"), BtnKind::Ghost, Icon::None, true)
-                            .on_hover_text(alternative_url).clicked()
-                        {
-                            open_alternative_releases = true;
-                        }
-                    }
-                });
-                return;
-            };
-            let date = option.release.published_at.as_deref().map(|d| d.get(0..10).unwrap_or(d).to_string()).unwrap_or_else(|| "--".to_string());
-            let kind = format!(
-                "{} / {}",
-                if st.is_update_asset { self.tr("ATUALIZAÇÃO", "UPDATE", "ACTUALIZACIÓN") } else { self.tr("COMPLETO", "FULL", "COMPLETO") },
-                if option.release.prerelease { self.tr("Pré-lançamento", "Pre-release", "Prelanzamiento") } else { self.tr("Lançamento", "Release", "Lanzamiento") }
-            );
-            style::stat_row(ui, &pal, self.tr("Arquivo", "File", "Archivo"), &option.asset.name, pal.text_primary);
-            let asset_size_label = if option.asset.size == 0 { "N/D".to_string() } else { format_bytes(option.asset.size) };
-            style::stat_row(ui, &pal, self.tr("Tamanho", "Size", "Tamaño"), &asset_size_label, pal.text_primary);
-            style::stat_row(ui, &pal, self.tr("Publicada em", "Published on", "Publicado el"), &date, pal.text_primary);
-            style::stat_row_last(ui, &pal, self.tr("Tipo", "Type", "Tipo"), &kind, if option.release.prerelease { pal.warning } else { pal.text_primary });
-            ui.add_space(style::SP_SM);
-
-            // Ação principal e estado, na ordem do mockup: botão (quando há o que fazer) → faixa de estado.
-            let existing = installed_version.is_some();
-            let same_version = installed_version.as_deref() == Some(option.version());
-            let blocked_update_only = st.is_update_asset && !st.existing;
-            if !st.option_compatible {
-                status_banner(ui, Glyph::Bolt, pal.warning, self.tr("Este pacote não corresponde à GPU/plataforma detectada. A instalação foi bloqueada para evitar substituir arquivos por uma build incompatível.", "This package does not match the detected GPU/platform. Installation was blocked to prevent replacing files with an incompatible build.", "Este paquete no coincide con la GPU/plataforma detectada. Se bloqueó la instalación para evitar reemplazar archivos con una versión incompatible."));
-            } else if blocked_update_only {
-                status_banner(ui, Glyph::Bolt, pal.warning, self.tr("Este pacote UPDATE exige uma instalação anterior. Escolha uma release FULL.", "This UPDATE package requires a previous installation. Choose a FULL release.", "Este paquete UPDATE requiere una instalación anterior. Elige una versión FULL."));
-            } else if same_version {
-                // Estado informativo discreto: sem caixa, fundo ou borda para não competir
-                // visualmente com o botão principal da release.
-                ui.horizontal(|ui| {
-                    let (icon_rect, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-                    paint_glyph(ui.painter(), Glyph::Check, icon_rect.shrink(1.0), pal.success);
-                    ui.label(RichText::new(self.tr("Projeto instalado e já na versão mais recente.", "Project is installed and already up to date.", "El proyecto está instalado y ya está actualizado."))
-                        .font(style::sans(style::FS_12)).color(pal.text_secondary));
-                });
-            }
-            // Ação principal alinhada à direita para manter a coluna VERSÕES limpa.
-            ui.horizontal(|ui| {
-                let state_label = if same_version {
-                    self.tr("VERSÃO ATUAL INSTALADA", "CURRENT VERSION INSTALLED", "VERSIÓN ACTUAL INSTALADA")
-                } else if existing {
-                    self.tr("NOVA VERSÃO DISPONÍVEL", "NEW VERSION AVAILABLE", "NUEVA VERSIÓN DISPONIBLE")
-                } else {
-                    self.tr("PRONTO PARA INSTALAR", "READY TO INSTALL", "LISTO PARA INSTALAR")
-                };
-                ui.label(RichText::new(state_label).font(style::mono(style::FS_9)).color(pal.text_secondary));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if let Some(selected) = selected.as_ref() {
-                        if st.option_compatible && !blocked_update_only {
-                            let label = if same_version { self.tr("Reinstalar", "Reinstall", "Reinstalar") } else if existing { self.tr("Atualizar", "Update", "Actualizar") } else { self.tr("Instalar", "Install", "Instalar") };
-                            let enabled = !working && asset_is_compatible(selected.project, &selected.release, &selected.asset, self.config.platform, self.gpu.vendor);
-                            if style::button(ui, &pal, label, BtnKind::Success, Icon::Download, enabled).clicked() {
-                                install = Some((selected.clone(), existing));
-                            }
-                        }
-                    }
-                });
-            });
-
-            ui.add_space(style::SP_SM);
-            centered_action_row(ui, |ui| {
-                if card == HomeProjectCard::LarpAmd {
-
-                    if style::button(ui, &pal, "GTAHUB", BtnKind::Ghost, Icon::None, true).on_hover_text(card.repository_url()).clicked() {
-
-                        open_github = Some(card.repository_url().to_string());
-
-                    }
-
-                } else {
-                if style::button(ui, &pal, self.tr("NOTAS", "NOTES", "NOTAS"), BtnKind::Ghost, Icon::None, true).clicked() {
-                    toggle_notes = true;
-                }
-                if style::button(ui, &pal, "GITHUB", BtnKind::Ghost, Icon::None, true).clicked() {
-                    open_github = Some(card.repository_url().to_string());
-                }
-                if style::button(ui, &pal, self.tr("RELEASES", "RELEASES", "VERSIONES"), BtnKind::Ghost, Icon::None, true).clicked() {
-                    open_releases = true;
-                }
-                }
-                if card.alternative_releases_url().is_some()
-                    && style::button(ui, &pal, self.tr("FONTE ALTERNATIVA", "ALTERNATIVE SOURCE", "FUENTE ALTERNATIVA"), BtnKind::Ghost, Icon::None, true).clicked()
-                {
-                    open_alternative_releases = true;
-                }
-            });
-            if self.show_release_notes && card != HomeProjectCard::LarpAmd {
-                ui.add_space(style::SP_SM);
-                egui::ScrollArea::vertical().max_height(220.0).auto_shrink([false, true]).show(ui, |ui| {
-                    ui.label(
-                        RichText::new(option.release.body.as_deref().unwrap_or(self.tr("Esta release não possui notas.", "This release has no notes.", "Esta versión no tiene notas.")))
-                            .font(style::sans(style::FS_13))
-                            .color(pal.text_primary),
-                    );
-                });
-            }
-        })(ui);
-            // Altura natural = só o conteúdo (independente de `eq_h`); depois completa até a coluna mais alta.
-            natural_h = finish_home_height(ui, top, eq_h);
-        });
-        if slot < 3 { self.home_nat[slot] = natural_h; }
-
-        if let Some(index) = picked {
-            if let Some(item) = releases.get(index) {
-                self.selected_release_tag = item.release.tag_name.clone();
-            }
-        }
-        if let Some((option, existing)) = install {
-            self.start_install(option, existing);
-        }
-        if toggle_notes {
-            self.show_release_notes = !self.show_release_notes;
-        }
-        if let Some(url) = open_github {
-            self.open_project_link(&url);
-        }
-        if open_releases {
-            self.open_project_link(self.selected_project.releases_url());
-        }
-        if open_alternative_releases {
-            if let Some(url) = card.alternative_releases_url() { self.open_project_link(url); }
-        }
-        if refresh {
-            self.refresh_catalog();
-        }
-    }
-
-    fn draw_engine_version_card(&mut self, ui: &mut egui::Ui) {
-        let pal = self.pal;
-        let project = self.selected_home_project;
-        let installed = self.external_engine_installation(project);
-        let supported = self.external_engine_supported(project);
-        let title = self.tr("Versões", "Versions", "Versiones").to_string();
-        let working = self.working;
-        let releases = self.engine_releases(project).to_vec();
-        let selected = self.selected_engine_release(project);
-        let selected_tag = selected.as_ref().map(|r| r.tag_name.clone()).unwrap_or_default();
-        let items: Vec<ListItem> = releases
-            .iter()
-            .map(|r| {
-                let date = r.published_at.as_deref().and_then(|d| d.get(0..10)).unwrap_or("--");
-                let kind = if r.prerelease { self.tr("Pré", "Pre-release", "Previa") } else { self.tr("Release", "Release", "Versión") };
-                let label = format!("{} · {} · {}", r.tag_name, date, kind);
-                let tooltip = if engine_release_installable(project, self.gpu.vendor, r) && supported { label.clone() } else {
-                    format!("{} · {}", label, self.tr("Somente consulta", "View only", "Solo consulta"))
-                };
-                ListItem { tooltip, label, selected: r.tag_name == selected_tag }
-            })
-            .collect();
-        let list_title = self.tr("Outras versões", "Other versions", "Otras versiones").to_string();
-        let error = self.engine_release_errors.get(&project).cloned();
-        let loaded = self.engine_releases_loaded.contains(&project);
-        let blocked = match (project, self.config.platform, self.gpu.vendor) {
-            _ if supported => None,
-            (_, TargetOs::Linux, _) => Some(self.tr(
-                "Instalação do motor CLI disponível nesta versão somente para Windows x64.",
-                "CLI engine installation is available only on Windows x64 in this version.",
-                "La instalación del motor CLI solo está disponible en Windows x64 en esta versión.",
-            )),
-            (HomeProjectCard::Vodka, _, GpuVendor::Nvidia) => Some(self.tr(
-                "VODKA exige CPU x64 com AVX2. Instalação bloqueada neste processador.",
-                "VODKA requires an x64 CPU with AVX2. Installation is blocked on this processor.",
-                "VODKA requiere una CPU x64 con AVX2. La instalación está bloqueada en este procesador.",
-            )),
-            (HomeProjectCard::Vodka, _, GpuVendor::Amd) => Some(self.tr(
-                "VODKA em Radeon é experimental: requer RDNA2+ (RX 6000/7000/9000), AVX2 e release estável v0.7.0+.",
-                "VODKA on Radeon is experimental: requires RDNA2+ (RX 6000/7000/9000), AVX2, and stable release v0.7.0+.",
-                "VODKA en Radeon es experimental: requiere RDNA2+ (RX 6000/7000/9000), AVX2 y una versión estable v0.7.0 o posterior.",
-            )),
-            (HomeProjectCard::Vodka, _, _) => Some(self.tr(
-                "VODKA aceita NVIDIA e AMD Radeon RDNA2+ experimental, além de exigir CPU x64 com AVX2.",
-                "VODKA supports NVIDIA and experimental AMD Radeon RDNA2+, and requires an x64 CPU with AVX2.",
-                "VODKA admite NVIDIA y AMD Radeon RDNA2+ experimental, y requiere una CPU x64 con AVX2.",
-            )),
-            (HomeProjectCard::SherexAmd, _, _) => Some(self.tr(
-                "Sherex AMD requer Windows x64 com GPU AMD Radeon.",
-                "Sherex AMD requires Windows x64 with an AMD Radeon GPU.",
-                "Sherex AMD requiere Windows x64 con una GPU AMD Radeon.",
-            )),
-            (HomeProjectCard::Jaxe, _, _) => Some(self.tr(
-                "JAXE aceita somente GPU AMD Radeon RX 6000 ou mais recente.",
-                "JAXE supports only AMD Radeon RX 6000 or newer GPUs.",
-                "JAXE solo admite GPU AMD Radeon RX 6000 o posteriores.",
-            )),
-            (HomeProjectCard::ProjectKovak | HomeProjectCard::Shadder, _, _) => Some(self.tr("Requer Windows x64 e GPU AMD ou NVIDIA.", "Requires Windows x64 and AMD or NVIDIA GPU.", "Requiere Windows x64 y GPU AMD o NVIDIA.")),
-            _ => Some(self.tr(
-                "MiniXS requer Windows x64 e GPU AMD ou NVIDIA.",
-                "MiniXS requires Windows x64 and an AMD or NVIDIA GPU.",
-                "MiniXS requiere Windows x64 y una GPU AMD o NVIDIA.",
-            )),
-        };
-        let mut refresh = false;
-        let mut install = false;
-        let mut local = false;
-        let mut link: Option<String> = None;
-        let mut picked: Option<usize> = None;
-
-        // A coluna externa usa a mesma medição e a mesma largura das colunas LARP.
-        // Sem registrar a altura natural, o equalizador da Home recebia zero neste slot.
-        let slot = self.home_col_slot;
-        let eq_h = if self.home_layout.columns >= 2 && (slot as u8) < self.home_layout.columns { self.home_eq_height } else { 0.0 };
-        let mut natural_h = 0.0_f32;
-        self.card().show(ui, |ui| {
-            let top = ui.cursor().top();
-            let content_width = ui.available_width().max(1.0);
-            ui.set_min_width(content_width);
-            ui.set_max_width(content_width);
-            ui.set_width(content_width);
-            card_header(ui, &pal, Glyph::Cube, &title, |ui| {
-                if style::icon_button(ui, &pal, Icon::Refresh, self.tr("Verificar versões", "Check versions", "Buscar versiones"), true).clicked() {
-                    refresh = true;
-                }
-            });
-            let hero_description = if project == HomeProjectCard::SherexAmd {
-                self.tr(
-                    "Port AMD derivado de VODKA; perfis e opções suportados são aplicados pelo RunnerAuto, sem abrir o launcher gráfico.",
-                    "AMD port derived from VODKA; supported profiles and settings are applied by RunnerAuto without opening the graphical launcher.",
-                    "Port AMD derivado de VODKA; RunnerAuto aplica los perfiles y opciones compatibles sin abrir el launcher gráfico.",
-                )
-            } else if project == HomeProjectCard::Jaxe {
-                self.tr(
-                    "Compatibilidade Xbox Series para Windows, otimizada para GPUs AMD Radeon RX 6000 ou mais recentes. O RunnerAuto baixa a release oficial e inicia pelo CLI.",
-                    "Xbox Series compatibility for Windows, tuned for AMD Radeon RX 6000 or newer. RunnerAuto downloads the official release and launches through its CLI.",
-                    "Compatibilidad Xbox Series para Windows, optimizada para AMD Radeon RX 6000 o más nuevas. RunnerAuto descarga la release oficial e inicia por CLI.",
-                )
-            } else if project == HomeProjectCard::Vodka {
-                self.tr(
-                    "Runtime CLI Windows x64. Radeon RDNA2+ pode apresentar instabilidade em algumas versões; em AMD, comece com FSR e Frame Generation desligado.",
-                    "Windows x64 runtime CLI. Radeon RDNA2+ may be unstable on some versions; on AMD, start with FSR and Frame Generation off.",
-                    "Runtime CLI Windows x64. Radeon RDNA2+ puede presentar inestabilidad en algunas versiones; en AMD, empieza con FSR y Frame Generation desactivado.",
-                )
-            } else {
-                self.tr(
-                    "Motor CLI independente, sem launcher gráfico.",
-                    "Standalone CLI engine, without a graphical launcher.",
-                    "Motor CLI independiente, sin launcher gráfico.",
-                )
-            };
-
-            version_hero(ui, &pal, if selected_tag.is_empty() { "--" } else { &selected_tag }, hero_description, project.repository(), project.badge(self.locale), pal.success);
-            if loaded {
-                picked = choice_list(ui, &pal, project.memory_filter_id(), &list_title, &items, !working);
-            } else {
-                ui.label(RichText::new(self.tr("[LOADING] CONSULTANDO RELEASES", "[LOADING] CHECKING RELEASES", "[LOADING] BUSCANDO VERSIONES")).font(style::mono(style::FS_9_5)).color(pal.text_secondary));
-            }
-            if let Some(error) = &error {
-                if !items.is_empty() {
-                    ui.label(style::body(&pal, self.tr("Exibindo último catálogo disponível.", "Showing last available catalogue.", "Mostrando el último catálogo disponible.")));
-                }
-                status_banner(ui, Glyph::Bolt, pal.warning, &format!("{}: {}", self.tr("Não foi possível consultar as versões", "Could not check versions", "No se pudieron consultar las versiones"), error));
-            } else if loaded && items.is_empty() {
-                status_banner(ui, Glyph::Bolt, pal.warning, self.tr("Nenhuma release com pacote instalável foi encontrada.", "No release with an installable package was found.", "No se encontró una versión con un paquete instalable."));
-            }
-            style::stat_row(ui, &pal, self.tr("Instalada", "Installed", "Instalada"), installed.as_ref().map(|r| r.version.as_str()).unwrap_or("--"), if installed.is_some() { pal.success } else { pal.text_secondary });
-            style::stat_row_last(ui, &pal, self.tr("Instalada em", "Installed on", "Instalada el"), installed.as_ref().map(|r| r.installed_at.as_str()).unwrap_or("--"), pal.text_primary);
-            ui.add_space(style::SP_SM);
-            let selected_installable = selected.as_ref().is_some_and(|r| engine_release_installable(project, self.gpu.vendor, r));
-            if selected.is_some() && !selected_installable {
-                status_banner(ui, Glyph::Bolt, pal.warning, self.tr("Versão disponível apenas para consulta: pacote ou GPU não suportado.", "Release available for viewing only: unsupported package or GPU.", "Versión disponible solo para consulta: paquete o GPU no compatible."));
-            }
-            let same = installed.as_ref().map(|r| r.version == selected_tag).unwrap_or(false);
-            if let Some(reason) = blocked {
-                status_banner(ui, Glyph::Bolt, pal.warning, reason);
-                ui.add_space(style::SP_SM);
-            }
-            let label = if installed.is_none() {
-                self.tr("Instalar", "Install", "Instalar")
-            } else if same {
-                self.tr("Reinstalar", "Reinstall", "Reinstalar")
-            } else {
-                self.tr("Atualizar", "Update", "Actualizar")
-            };
-            ui.horizontal_wrapped(|ui| {
-                if style::button(ui, &pal, self.tr("Usar arquivo local", "Use local file", "Usar archivo local"), BtnKind::Ghost, Icon::None, supported && !working).clicked()
-                {
-                    local = true;
-                }
-                if style::button(ui, &pal, label, BtnKind::Success, Icon::Download, supported && !working && selected_installable).clicked() {
-                    install = true;
-                }
-            });
-            centered_action_row(ui, |ui| {
-                if style::button(ui, &pal, self.tr("NOTAS", "NOTES", "NOTAS"), BtnKind::Ghost, Icon::None, true).clicked() {
-                    link = Some(selected.as_ref()
-                        .and_then(|release| release.html_url.clone())
-                        .unwrap_or_else(|| project.release_page_url().to_string()));
-                }
-                let repository_label = if project.repository_url().contains("github.com/") { "GITHUB" } else { "GTAHUB" };
-                if style::button(ui, &pal, repository_label, BtnKind::Ghost, Icon::None, true).clicked() {
-                    link = Some(project.repository_url().to_string());
-                }
-                if style::button(ui, &pal, self.tr("RELEASES", "RELEASES", "VERSIONES"), BtnKind::Ghost, Icon::None, true).clicked() {
-                    link = Some(project.release_page_url().to_string());
-                }
-                // Expor as origens alternativas já registradas, sem inventar URLs.
-                if let Some(url) = project.alternative_releases_url() {
-                        let label = self.tr("FONTE ALTERNATIVA", "ALTERNATE SOURCE", "FUENTE ALTERNATIVA");
-                        if style::button(ui, &pal, label, BtnKind::Ghost, Icon::None, true)
-                            .on_hover_text(url).clicked()
-                        {
-                            link = Some(url.to_string());
-                        }
-                }
-            });
-            // Igualdade de altura aplicada depois do conteúdo para não alterar a medição natural.
-            natural_h = finish_home_height(ui, top, eq_h);
-        });
-        if slot < 3 { self.home_nat[slot] = natural_h; }
-
-        if let Some(release) = picked.and_then(|i| releases.get(i)) {
-            self.selected_engine_tags.insert(project, release.tag_name.clone());
-        }
-        if install {
-            if project == HomeProjectCard::Jaxe {
-                self.start_jaxe_installation();
-            } else if let Some(release) = selected {
-                self.start_engine_download(project, release);
-            }
-        }
-        if let Some(url) = link {
-            self.open_project_link(&url);
-        }
-        if local {
-            self.start_external_engine_install();
-        }
-        if refresh {
-            self.refresh_catalog();
-        }
-    }
-
     // ───────────────────────────── coluna 2 ─────────────────────────────
     pub(crate) fn draw_project_hud(&mut self, ui: &mut egui::Ui) {
         if self.selected_home_project.is_external_engine() {
@@ -894,47 +469,27 @@ impl RunnerAutoApp {
         let record = self.installed_record_for_selection();
         let quick = self.quick_for(&record);
         let enabled = record.is_some() && !self.working;
-        let title = self.tr("Perfil", "Profile", "Perfil").to_string();
         let preset_title = self.tr("Preset gráfico", "Graphics preset", "Preset gráfico").to_string();
-        let edit_label = self.tr("Editar presets", "Edit presets", "Editar presets").to_string();
         let window_label = self.tr("Modo janela", "Window mode", "Modo de ventana").to_string();
         let fullscreen_text = self.tr("Tela cheia", "Fullscreen", "Pantalla completa").to_string();
         let windowed_text = self.tr("Janela", "Windowed", "Ventana").to_string();
                 let hint = self.tr("[INSTALE O PROJETO PARA AJUSTAR]", "[INSTALL THE PROJECT TO ADJUST]", "[INSTALE EL PROYECTO PARA AJUSTAR]").to_string();
         let caps = self.gpu.caps();
-        let six_x_hint = self.tr("6x e 8x também dependem da versão do port aceitar o valor.", "6x and 8x also depend on the port version accepting the value.", "6x y 8x también dependen de que la versión del port acepte el valor.").to_string();
-        let mut open_editor = false;
         let mut launcher_mode = self.config.launcher_mode;
         let mut changes: Vec<QuickChange> = Vec::new();
         let mut fps_value = quick.frame_rate;
         let mut fps_pending = self.quick_fps_pending;
         let mut fps_commit = false;
 
-        let slot = self.home_col_slot;
-        let eq_h = if self.home_layout.columns >= 2 && (slot as u8) < self.home_layout.columns { self.home_eq_height } else { 0.0 };
-        let mut natural_h = 0.0_f32;
-        self.card().show(ui, |ui| {
-            // A igualdade de altura é aplicada DEPOIS do conteúdo (veja o fim do bloco). Aplicar
-            // `set_min_height(eq_h)` antes expandia o espaço vertical disponível e qualquer widget que
-            // consome "o restante da altura" (ScrollArea, linhas centralizadas) crescia junto com ele,
-            // realimentando a medição a cada quadro e fazendo as colunas crescerem em loop.
-            let top = ui.cursor().top();
-            (|ui: &mut egui::Ui| {
-            ui.set_width(ui.available_width());
-            card_header(ui, &pal, Glyph::Monitor, &title, |ui| {
-                if style::icon_button(ui, &pal, Icon::Gear, &edit_label, enabled).clicked() {
-                    open_editor = true;
-                }
-            });
-
+        let open_editor = self.profile_card(ui, enabled, |app,ui| {
             // O preset do motor vem primeiro e mostra apenas a plataforma selecionada.
-            setting_row(ui, &pal, self.tr("Preset do motor", "Engine preset", "Preset del motor"), |ui| {
+            setting_row(ui, &pal, app.tr("Preset do motor", "Engine preset", "Preset del motor"), |ui| {
                 let current_label = launcher_mode.label().replace("Xbox ", "");
                 let options: Vec<style::SelectOption<XboxMode>> = XboxMode::ALL.iter().copied()
                     .map(|mode| {
                         let description = match mode {
-                            XboxMode::SeriesS => self.tr("Preset de desempenho para o perfil Series S", "Performance preset for the Series S profile", "Preset de rendimiento para el perfil Series S"),
-                            XboxMode::SeriesX => self.tr("Preset de qualidade para o perfil Series X", "Quality preset for the Series X profile", "Preset de calidad para el perfil Series X"),
+                            XboxMode::SeriesS => app.tr("Preset de desempenho para o perfil Series S", "Performance preset for the Series S profile", "Preset de rendimiento para el perfil Series S"),
+                            XboxMode::SeriesX => app.tr("Preset de qualidade para o perfil Series X", "Quality preset for the Series X profile", "Preset de calidad para el perfil Series X"),
                         };
                         style::SelectOption::new(mode, mode.label().replace("Xbox ", "")).description(description)
                     })
@@ -947,7 +502,7 @@ impl RunnerAutoApp {
             let profile_target = record.as_ref().map(|r| performance_profiles::Target::native(r, caps));
             ui.add_enabled_ui(enabled, |ui| {
                 setting_row(ui, &pal, &preset_title.to_uppercase(), |ui| {
-                    self.draw_smart_profile(ui, "native_profile_selector", profile_target, style::SELECT_WIDTH);
+                    app.draw_smart_profile(ui, "native_profile_selector", profile_target, style::SELECT_WIDTH);
                 });
             });
             ui.add_space(style::SP_SM);
@@ -956,53 +511,63 @@ impl RunnerAutoApp {
                 setting_row(ui, &pal, &window_label, |ui| {
                     let current = if quick.borderless { fullscreen_text.clone() } else { windowed_text.clone() };
                     let options = [
-                        style::SelectOption::new(true, fullscreen_text.clone()).description(self.tr("Ocupa toda a tela sem bordas", "Borderless full-screen window", "Ventana completa sin bordes")),
-                        style::SelectOption::new(false, windowed_text.clone()).description(self.tr("Executa em uma janela redimensionável", "Runs in a resizable window", "Se ejecuta en una ventana redimensionable")),
+                        style::SelectOption::new(true, fullscreen_text.clone()).description(app.tr("Ocupa toda a tela sem bordas", "Borderless full-screen window", "Ventana completa sin bordes")),
+                        style::SelectOption::new(false, windowed_text.clone()).description(app.tr("Executa em uma janela redimensionável", "Runs in a resizable window", "Se ejecuta en una ventana redimensionable")),
                     ];
                     let mut next = quick.borderless;
                     let (_, changed) = style::select_menu(ui, &pal, "quick_window_mode", &mut next, &current, &options, style::SELECT_WIDTH);
                     if changed { changes.push(QuickChange::Fullscreen(next)); }
                 });
-                setting_row(ui, &pal, self.tr("Upscaling", "Upscaling", "Reescalado"), |ui| {
+                setting_row(ui, &pal, app.tr("Upscaling", "Upscaling", "Reescalado"), |ui| {
                     let current = quick_settings::upscale_label(&quick);
                     let current_index = UPSCALE_OPTIONS.iter().position(|(label, _, _)| *label == current).unwrap_or(0);
                     let options: Vec<style::SelectOption<usize>> = UPSCALE_OPTIONS.iter().enumerate()
                         .filter(|(index, _)| quick_settings::upscale_option_available(*index, caps))
                         .map(|(index, (label, _, mode))| {
                             let description = match *mode {
-                                "quality" => self.tr("Prioriza nitidez e fidelidade visual", "Prioritizes sharpness and visual fidelity", "Prioriza nitidez y fidelidad visual"),
-                                "balanced" => self.tr("Equilibra qualidade de imagem e FPS", "Balances image quality and FPS", "Equilibra calidad de imagen y FPS"),
-                                "performance" => self.tr("Prioriza FPS com maior fator de escala", "Prioritizes FPS with a higher scaling factor", "Prioriza FPS con un factor de escala mayor"),
-                                _ => self.tr("Desativa o upscaling", "Disables upscaling", "Desactiva el reescalado"),
+                                "quality" => app.tr("Prioriza nitidez e fidelidade visual", "Prioritizes sharpness and visual fidelity", "Prioriza nitidez y fidelidad visual"),
+                                "balanced" => app.tr("Equilibra qualidade de imagem e FPS", "Balances image quality and FPS", "Equilibra calidad de imagen y FPS"),
+                                "performance" => app.tr("Prioriza FPS com maior fator de escala", "Prioritizes FPS with a higher scaling factor", "Prioriza FPS con un factor de escala mayor"),
+                                _ => app.tr("Desativa o upscaling", "Disables upscaling", "Desactiva el reescalado"),
                             };
-                            style::SelectOption::new(index, self.localized_upscale_label(label)).description(description)
+                            style::SelectOption::new(index, app.localized_upscale_label(label)).description(description)
                         })
                         .collect();
-                    let selected_label = self.localized_upscale_label(&current);
+                    let selected_label = app.localized_upscale_label(&current);
                     let mut selected = current_index;
                     let (_, changed) = style::select_menu(ui, &pal, "quick_upscaling", &mut selected, &selected_label, &options, style::SELECT_WIDTH);
                     if changed { changes.push(QuickChange::Upscaling(selected)); }
                 });
-                setting_row(ui, &pal, self.tr("Frame Generation", "Frame Generation", "Generación de fotogramas"), |ui| {
-                    let current = quick.frame_generation;
-                    let options: Vec<style::SelectOption<u8>> = std::iter::once(0).chain(caps.frame_multipliers().iter().copied())
-                        .map(|multiplier| {
-                            let label = if multiplier == 0 { self.tr("Desligado", "Off", "Desactivado").to_string() } else { format!("{multiplier}x") };
-                            let option = style::SelectOption::new(multiplier, label);
-                            if multiplier >= 6 {
-                                option.description(six_x_hint.clone())
-                            } else if multiplier == 0 {
-                                option.description(self.tr("Não adiciona quadros intermediários", "Does not generate intermediate frames", "No genera fotogramas intermedios"))
-                            } else {
-                                option.description(self.tr("Gera quadros intermediários para aumentar a fluidez", "Generates intermediate frames for smoother motion", "Genera fotogramas intermedios para mayor fluidez"))
-                            }
-                        }).collect();
-                    let selected_label = self.localized_upscale_label(&quick_settings::frame_generation_label(&quick, caps));
-                    let mut selected = current;
-                    let (_, changed) = style::select_menu(ui, &pal, "quick_frame_generation", &mut selected, &selected_label, &options, style::SELECT_WIDTH);
-                    if changed { changes.push(QuickChange::FrameGeneration(selected)); }
+                let generator = quick.frame_generator.as_str();
+                let ready = caps.profile_generator_allowed(generator);
+                setting_row(ui, &pal, app.tr("Gerador de quadros", "Frame generator", "Generador de cuadros"), |ui| {
+                    let mut options = vec![style::SelectOption::new("default", app.tr("Automático", "Automatic", "Automático"))];
+                    for (value, label) in [("fsr", "FSR"), ("dlss", "DLSS"), ("mvfg", "MVFG"), ("ditto", "DittoSR")] {
+                        if caps.profile_generator_allowed(value) {
+                            options.push(style::SelectOption::new(value, label));
+                        }
+                    }
+                    let index = options.iter().position(|o| o.value == generator).unwrap_or(0);
+                    let mut selected = options[index].value;
+                    let (_, changed) = style::select_menu(ui, &pal, "quick_generator", &mut selected, &options[index].title, &options, style::SELECT_WIDTH);
+                    if changed { changes.push(QuickChange::Generator(selected)); }
                 });
-                setting_row(ui, &pal, self.tr("Limite de FPS", "FPS limit", "Límite de FPS"), |ui| {
+                setting_row(ui, &pal, app.tr("Frame Generation", "Frame Generation", "Generación de fotogramas"), |ui| {
+                    let mut selected = quick.frame_generation;
+                    let options: Vec<_> = std::iter::once(0).chain(caps.frame_multipliers().iter().copied())
+                        .map(|n| if n == 0 {
+                            style::SelectOption::new(n, app.tr("Desligado", "Off", "Desactivado"))
+                        } else {
+                            style::SelectOption::new(n, format!("{n}x")).description(app.fg_hint())
+                        }).collect();
+                    let label = if ready { app.localized_upscale_label(&quick_settings::frame_generation_label(&quick, caps)) }
+                        else { app.tr("Automático", "Automatic", "Automático").to_string() };
+                    let (_, changed) = ui.add_enabled_ui(ready, |ui| {
+                        style::select_menu(ui, &pal, "quick_frame_generation", &mut selected, &label, &options, style::SELECT_WIDTH)
+                    }).inner;
+                    if ready && changed { changes.push(QuickChange::FrameGeneration(selected)); }
+                });
+                setting_row(ui, &pal, app.tr("Limite de FPS", "FPS limit", "Límite de FPS"), |ui| {
                     let response = ui.add(
                         egui::DragValue::new(&mut fps_value)
                             .range(0..=240)
@@ -1022,13 +587,7 @@ impl RunnerAutoApp {
                 ui.add_space(style::SP_SM);
                 ui.label(RichText::new(&hint).font(style::mono(style::FS_9_5)).extra_letter_spacing(0.5).color(pal.text_disabled));
             }
-        })(ui);
-
-            // Altura natural = só o conteúdo (independente de `eq_h`); depois completa até a coluna mais alta.
-            natural_h = finish_home_height(ui, top, eq_h);
         });
-        if slot < 3 { self.home_nat[slot] = natural_h; }
-
         if launcher_mode != self.config.launcher_mode {
             self.config.launcher_mode = launcher_mode;
             save_config(&self.config);
@@ -1080,10 +639,15 @@ impl RunnerAutoApp {
         });
     }
 
+    fn fg_hint(&self) -> &'static str {
+        self.tr("O jogo pode limitar o multiplicador conforme o gerador e a GPU.", "The game may limit the multiplier depending on the generator and GPU.", "El juego puede limitar el multiplicador según el generador y la GPU.")
+    }
+
     fn unavailable_graphics_rows(&self, ui: &mut egui::Ui) {
         self.unavailable_profile_row(ui, "na_graphics", self.tr("PRESET GRÁFICO", "GRAPHICS PRESET", "PRESET GRÁFICO"));
         self.unavailable_profile_row(ui, "na_window", self.tr("Modo janela", "Window mode", "Modo de ventana"));
         self.unavailable_profile_row(ui, "na_upscale", "Upscaling");
+        self.unavailable_profile_row(ui, "na_generator", self.tr("Gerador de quadros", "Frame generator", "Generador de cuadros"));
         self.unavailable_profile_row(ui, "na_fg", "Frame Generation");
         self.unavailable_profile_row(ui, "na_fps", self.tr("Limite de FPS", "FPS limit", "Límite de FPS"));
     }
@@ -1094,41 +658,44 @@ impl RunnerAutoApp {
         } else { 0.0 }
     }
 
+    fn profile_card(&mut self, ui: &mut egui::Ui, enabled: bool, controls: impl FnOnce(&mut Self, &mut egui::Ui)) -> bool {
+        let pal = self.pal;
+        let slot = self.home_col_slot;
+        let mut edit = false;
+        let natural = measured_profile_card(self.card(), ui, self.profile_height_target(), |ui| {
+            card_header(ui, &pal, Glyph::Monitor, self.tr("Perfil", "Profile", "Perfil"), |ui| {
+                edit = style::icon_button(ui, &pal, Icon::Gear, self.tr("Editar presets", "Edit presets", "Editar presets"), enabled).clicked();
+            });
+            controls(self, ui);
+        });
+        if slot < self.home_nat.len() { self.home_nat[slot] = natural; }
+        edit
+    }
+
     fn draw_engine_profile_card(&mut self, ui: &mut egui::Ui) {
         let pal = self.pal;
         let project = self.selected_home_project;
-        let title = self.tr("Perfil", "Profile", "Perfil").to_string();
         let installed = self.external_engine_installation(project);
         let enabled = installed.as_ref().is_some_and(|r| r.executable.is_file() && project_registry::supports_gpu(project, external_engine_record_gpu(r).unwrap_or(self.gpu.vendor))) && self.external_engine_supported(project) && !self.working && !self.game_workload_active();
-        let slot = self.home_col_slot;
-        let target = self.profile_height_target();
-        let mut edit = false;
-        let natural = measured_profile_card(self.card(), ui, target, |ui| {
-            ui.set_width(ui.available_width());
-            card_header(ui, &pal, Glyph::Monitor, &title, |ui| {
-                if style::icon_button(ui, &pal, Icon::Gear, self.tr("Editar presets", "Edit presets", "Editar presets"), enabled).clicked() {
-                    edit = true;
-                }
-            });
+        let edit = self.profile_card(ui, enabled, |app,ui| {
             ui.add_enabled_ui(enabled, |ui| {
-                let mut next = self.config.engine_console(project);
-                setting_row(ui, &pal, self.tr("Preset do motor", "Engine preset", "Preset del motor"), |ui| {
+                let mut next = app.config.engine_console(project);
+                setting_row(ui, &pal, app.tr("Preset do motor", "Engine preset", "Preset del motor"), |ui| {
                     let options = CONSOLE_PRESETS.map(|v| style::SelectOption::new(v, v.label()));
                     let label = next.label();
                     style::select_menu(ui, &pal, (project, "engine_home_console"), &mut next, label, &options, style::SELECT_WIDTH);
                 });
-                if next != self.config.engine_console(project) {
-                    self.config.set_engine_console(project, next);
-                    save_config(&self.config);
+                if next != app.config.engine_console(project) {
+                    app.config.set_engine_console(project, next);
+                    save_config(&app.config);
                 }
                 if let Some(record) = installed.as_ref() {
-                    self.draw_external_native_quick(ui, record);
+                    app.draw_external_native_quick(ui, record);
                 } else {
-                    self.unavailable_graphics_rows(ui);
+                    app.unavailable_graphics_rows(ui);
                 }
             });
         });
-        self.home_nat[slot] = natural;
         if edit { if let Some(record) = installed.as_ref() { self.open_external_game_settings(record, Screen::Home); } }
     }
 
@@ -1167,9 +734,12 @@ impl RunnerAutoApp {
             let mut next = current.clone();
             let generator = ini.get("frame_generator").unwrap_or_else(|| "default".into());
             let mut options = vec![style::SelectOption::new("default".to_string(), self.tr("Automático", "Automatic", "Automático"))];
-            for &v in field.values {
+            let fg = key == "frame_generation";
+            let enabled = !fg || native::profile_fg_enabled(project, &generator, caps);
+            let values: &[&str] = if fg { &["off", "2x", "3x", "4x"] } else { field.values };
+            for &v in values {
                 let allowed = native::allows(project, key, v, &generator, caps);
-                if !allowed && !(project == HomeProjectCard::Vodka && key == "frame_generation") { continue; }
+                if !allowed && !fg { continue; }
                 let label = match (key, v) {
                     ("display_mode", "borderless") => self.tr("Tela sem bordas", "Borderless", "Sin bordes").to_string(),
                     ("display_mode", "borderless-windowed") => self.tr("Janela sem bordas", "Borderless window", "Ventana sin bordes").to_string(),
@@ -1184,20 +754,30 @@ impl RunnerAutoApp {
                     ("upscaler", "xess") | ("frame_generator", "xess") => "XeSS".to_string(),
                     _ => i18n::translate_option_value(self.locale, v),
                 };
-                let option = style::SelectOption::new(v.to_string(), label);
-                options.push(if allowed { option } else { option.unavailable(native::vodka_fg_unavailable_reason(&generator, caps, self.locale)) });
+                let mut option = style::SelectOption::new(v.to_string(), label);
+                if native::needs_mfg_runtime(project, key, v, &generator, caps) {
+                    option = option.description(i18n::ui_text(self.locale, "profile.mfg_runtime"));
+                } else if native::experimental_cap(project, key, v) {
+                    option = option.description(i18n::ui_text(self.locale, "profile.experimental_cap"));
+                }
+                if fg && !allowed { option = option.description(self.fg_hint()); }
+                options.push(option);
             }
-            let title_value = options.iter().find(|o| o.value == current).map(|o| o.title.clone()).unwrap_or_else(|| current.clone());
+            let title_value = if !enabled { options[0].title.clone() } else { options.iter().find(|o| o.value == current).map(|o| o.title.clone()).unwrap_or_else(|| current.clone()) };
             setting_row(ui, &pal, title, |ui| {
-                let (response, _) = style::select_menu(ui, &pal, (project, key), &mut next, &title_value, &options, style::SELECT_WIDTH);
+                let (response, _) = ui.add_enabled_ui(enabled, |ui| {
+                    style::select_menu(ui, &pal, (project, key), &mut next, &title_value, &options, style::SELECT_WIDTH)
+                }).inner;
                 let override_var = field.env.filter(|var| std::env::var_os(var).is_some());
-                if let Some(var) = override_var {
+                if project == HomeProjectCard::SherexAmd && matches!(key, "frame_generator" | "frame_generation") {
+                    response.on_hover_text(i18n::ui_text(self.locale, "The saved Frame Generation choice is passed to Sherex at the next launch. Automatic uses the engine default."));
+                } else if let Some(var) = override_var {
                     response.on_hover_text(format!("{var} {}", self.tr("está definido; o motor pode priorizar o ambiente.", "is set; the engine may prioritize the environment.", "está definida; el motor puede priorizar el entorno.")));
-                } else if project == HomeProjectCard::Vodka && key == "frame_generation" {
-                    response.on_hover_text(self.tr("VODKA 0.7.6: máximo nativo 4x; FSR e XeSS em AMD, 2x. 8x não existe nesta versão.", "VODKA 0.7.6: native maximum 4x; FSR and XeSS on AMD, 2x. 8x is not available in this version.", "VODKA 0.7.6: máximo nativo 4x; FSR y XeSS en AMD, 2x. 8x no está disponible en esta versión."));
+                } else if fg {
+                    response.on_hover_text(self.fg_hint());
                 }
             });
-            if next != current {
+            if enabled && next != current {
                 if in_menu {
                     native::set(&mut menu, key, &next, "");
                     menu_changed = true;
@@ -1226,34 +806,6 @@ impl RunnerAutoApp {
 
     // ───────────────────────────── coluna 3 ─────────────────────────────
     /// Mede disco e cache em segundo plano, no máximo uma varredura por vez.
-    fn ensure_disk_scan(&mut self) {
-        let storage_root = self
-            .config
-            .installations
-            .iter()
-            .find(|i| i.project == self.selected_project && i.platform == self.config.platform && i.gpu == self.gpu.vendor)
-            .map(|i| i.install_root.clone())
-            .unwrap_or_else(|| self.config.install_root.clone());
-        if self.disk_root.as_ref() != Some(&storage_root) {
-            self.disk_root = Some(storage_root.clone());
-            self.disk = None;
-            self.disk_scanning = false;
-        }
-        let game_running = self.game_workload_active();
-        if !game_running && !self.disk_scanning && (self.disk.is_none() || self.disk_dirty || self.disk_checked.elapsed() > DISK_RESCAN_AFTER) {
-            self.disk_scanning = true;
-            self.disk_dirty = false;
-            let result_root = storage_root.clone();
-            let installations = self.config.installations.clone();
-            let tx = self.tx.clone();
-            thread::spawn(move || {
-                let space = ops::disk_space(&storage_root);
-                let (used, cache) = ops::runnerauto_usage_breakdown(&storage_root, &installations);
-                let _ = tx.send(WorkerEvent::DiskScanned(result_root, space, used, cache));
-            });
-        }
-    }
-
     pub(crate) fn draw_col_info(&mut self, ui: &mut egui::Ui) {
         self.ensure_disk_scan();
         let pal = self.pal;
@@ -1268,15 +820,8 @@ impl RunnerAutoApp {
             .first()
             .cloned()
             .unwrap_or_else(|| self.tr("GPU não identificada", "GPU not identified", "GPU no identificada").to_string());
-        let updates = self.config.installations.iter().filter(|i| self.latest_for_install(i).map(|r| r.version() != i.version).unwrap_or(false)).count();
-        let need = self.selected_release().map(|o| o.asset.size.saturating_mul(2)).unwrap_or(0);
-        let compatible = if self.selected_home_project.is_external_engine() {
-            self.external_engine_supported(self.selected_home_project)
-        } else if self.catalog_loaded {
-            self.catalog_state().option.is_none() || self.catalog_state().option_compatible
-        } else {
-            true
-        };
+        let updates = self.pending_updates();
+        let (_,compatible) = self.package_requirements();
         let source_line = if let Some(error) = &benchmark_error {
             format!("{} · {}", self.tr("ERRO AO LER benchmarks.json", "COULD NOT READ benchmarks.json", "ERROR AL LEER benchmarks.json"), ellipsize(error, 52))
         } else if benchmark.and_then(|entry| entry.metric_evidence.as_deref()) == Some("user_reported_unverified") {
@@ -1308,14 +853,6 @@ impl RunnerAutoApp {
         } else if updates > 0 {
             Some(format!("{} {}", updates, self.tr("atualização(ões) disponível(is).", "update(s) available.", "actualización(es) disponible(s).")))
         } else { None };
-        let storage_label = self.tr("Armazenamento", "Storage", "Almacenamiento").to_string();
-        let loading_disk = self.tr("[LOADING] Calculando projeto + cache...", "[LOADING] Calculating project + cache...", "[LOADING] Calculando proyecto + caché...").to_string();
-        let no_disk = self.tr("Não foi possível ler o espaço em disco.", "Could not read disk space.", "No se pudo leer el espacio en disco.").to_string();
-        let disk = self.disk;
-        let scanning = self.disk_scanning;
-        let usage = self.disk_usage_bytes;
-        let cache_usage = self.disk_cache_usage_bytes;
-
         let slot = self.home_col_slot;
         let eq_h = if self.home_layout.columns >= 2 && (slot as u8) < self.home_layout.columns { self.home_eq_height } else { 0.0 };
         let mut natural_h = 0.0_f32;
@@ -1421,37 +958,7 @@ impl RunnerAutoApp {
 
             // Armazenamento.
             ui.add_space(style::SP_SM);
-            match disk {
-                Some((free, total)) => {
-                    let occupied = total.saturating_sub(free);
-                    let fraction = if total > 0 { (occupied as f32 / total as f32).clamp(0.0, 1.0) } else { 0.0 };
-                    let tight = need > 0 && free < need;
-                    let arrow = if self.storage_open { "▴" } else { "▾" };
-                    let title = format!("{}  {:.0}%  {arrow}", storage_label.to_uppercase(), fraction * 100.0);
-                    let text = RichText::new(title).font(style::mono(style::FS_11)).color(if tight { pal.warning } else { pal.text_secondary });
-                    if ui.add(egui::Button::new(text).frame(false)).clicked() {
-                        self.storage_open = !self.storage_open;
-                    }
-                    if self.storage_open {
-                    ui.add_space(style::SP_SM);
-                    let width = ui.available_width();
-                    style::segment_bar(ui, &pal, Some(fraction), width, 12.0, if fraction > 0.9 || tight { pal.warning } else { pal.success });
-                    ui.add_space(style::SP_SM);
-                    kv_line(ui, &pal, &i18n::ui_text(self.locale, "Project + cache"), &format_bytes(usage), pal.text_primary);
-                    kv_line(ui, &pal, &i18n::ui_text(self.locale, "Project caches"), &format_bytes(cache_usage), pal.text_secondary);
-                    kv_line(ui, &pal, &i18n::ui_text(self.locale, "Free on drive"), &format_bytes(free), if tight { pal.warning } else { pal.text_primary });
-                    if need > 0 {
-                        kv_line(ui, &pal, &i18n::ui_text(self.locale, "Required (≈)"), &format_bytes(need), if tight { pal.warning } else { pal.text_secondary });
-                    }
-                    }
-                }
-                None => {
-                    ui.label(style::caps(&pal, &storage_label));
-                    ui.add_space(style::SP_SM);
-                    ui.label(style::body(&pal, if scanning { &loading_disk } else { &no_disk }));
-                }
-            }
-
+            self.draw_project_usage(ui);
             if !self.storage_open && compatible { return; }
             ui.add_space(style::SP_SM);
             if let Some(status_text) = &status_text { status_banner(ui, Glyph::Bolt, if compatible { pal.success } else { pal.warning }, status_text); }

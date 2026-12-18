@@ -12,6 +12,7 @@ pub struct SherexSettings {
     pub borderless: bool,
     pub upscaler: String,
     pub upscaler_mode: String,
+    pub frame_generator: String,
     pub frame_generation: String,
     pub frame_rate: u32,
 }
@@ -22,6 +23,7 @@ impl Default for SherexSettings {
             borderless: true,
             upscaler: "fsr".into(),
             upscaler_mode: "quality".into(),
+            frame_generator: "fsr".into(),
             frame_generation: "off".into(),
             frame_rate: 60,
         }
@@ -50,6 +52,7 @@ pub fn read() -> Result<SherexSettings> {
         borderless,
         upscaler: get("upscaler").unwrap_or_else(|| "default".into()),
         upscaler_mode: get("upscaler_mode").unwrap_or_else(|| "default".into()),
+        frame_generator: get("frame_generator").unwrap_or_else(|| "default".into()),
         frame_generation: get("frame_generation").unwrap_or_else(|| "off".into()),
         frame_rate: get("frame_rate").and_then(|v| v.trim().parse().ok()).unwrap_or(60),
     })
@@ -64,16 +67,14 @@ pub fn save(settings: &SherexSettings) -> Result<()> {
     if settings.upscaler.eq_ignore_ascii_case("off") {
         ini.set("frame_generation", "off", SECTION);
     } else {
-        if settings.upscaler.eq_ignore_ascii_case("fsr") {
+        if matches!(settings.upscaler.as_str(), "fsr" | "xess") {
             ini.set("upscaler_mode", &settings.upscaler_mode, SECTION);
         }
         let fg = if settings.frame_generation.trim().is_empty() { "off" } else { settings.frame_generation.as_str() };
         ini.set("frame_generation", fg, SECTION);
-        if !matches!(fg.trim().to_ascii_lowercase().as_str(), "off" | "default" | "0") {
-            ini.set("frame_generator", "fsr", SECTION);
-        }
     }
-    ini.set("frame_rate", &settings.frame_rate.clamp(30, 240).to_string(), SECTION);
+    crate::external_quick::set(&mut ini, "frame_generator", &settings.frame_generator, SECTION);
+    ini.set("frame_rate", &settings.frame_rate.clamp(20, 240).to_string(), SECTION);
     if let Some(parent) = path.parent() { fs::create_dir_all(parent)?; }
     if path.is_file() {
         let backup = path.with_file_name("settings.ini.bak");

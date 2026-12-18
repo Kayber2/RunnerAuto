@@ -17,6 +17,7 @@ impl Profile {
 enum Adapter { Native, External(HomeProjectCard) }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct Target {
+    backup_dir: PathBuf,
     path: PathBuf,
     adapter: Adapter,
     caps: GpuCaps,
@@ -25,7 +26,7 @@ pub(super) struct Target {
 }
 impl Target {
     pub(super) fn native(record: &Installation, caps: GpuCaps) -> Self {
-        Self { path: ops::profile_dir_readonly(record).join("settings.ini"), adapter: Adapter::Native, caps, blocked: None, shared: false }
+        Self { backup_dir: backup::dir_for(record), path: ops::profile_dir_readonly(record).join("settings.ini"), adapter: Adapter::Native, caps, blocked: None, shared: false }
     }
     pub(super) fn external(root: &Path, record: &ExternalEngineInstallation, caps: GpuCaps) -> Result<Self> {
         let project = record.project;
@@ -35,7 +36,7 @@ impl Target {
             (external_quick::settings_path(root, record, caps.vendor)?, false)
         } else {
             let target = storage_layout::engine_dir(root, "data", record, caps.vendor);
-            let legacy = storage_layout::engine_root(root, record).join("data").join(project.engine_slug().unwrap_or("external-port"));
+            let legacy = storage_layout::engine_root(root, record).join("Data").join(project.engine_slug().unwrap_or("external-port"));
             let pending = !target.exists() && legacy.is_dir();
             (if pending { legacy } else { target }.join(SAVE_PROFILE).join("settings.ini"), pending)
         };
@@ -47,7 +48,7 @@ impl Target {
             else if matches!(project, HomeProjectCard::MiniXs | HomeProjectCard::Vodka) && !path.is_file() { Some("profile.initialize") }
             else if !external_quick::fields(project).iter().any(|field| external_quick::preset_value(field.key, 1).is_some()) { Some("profile.unsupported") }
             else { None };
-        Ok(Self { path, adapter: Adapter::External(project), caps, blocked, shared: matches!(project, HomeProjectCard::SherexAmd | HomeProjectCard::ProjectKovak) })
+        Ok(Self { backup_dir: storage_layout::engine_dir(root, storage_layout::PRESET_BACKUPS, record, GpuVendor::Unknown), path, adapter: Adapter::External(project), caps, blocked, shared: matches!(project, HomeProjectCard::SherexAmd | HomeProjectCard::ProjectKovak) })
     }
 }
 
@@ -101,6 +102,31 @@ fn plan(ini: &IniFile, target: &Target, profile: Profile) -> Vec<Change> {
             }
         }
     }
+    // Reset the six graphical controls as well, even if the provider is now off.
+    if profile == Profile::Default {
+        for key in ["upscaler", "upscaler_mode", "frame_generator", "frame_generation", "frame_rate", "borderless", "display_mode", "frame_gen"] {
+            if changes.iter().any(|c| c.key == key) { continue; }
+            let env = match target.adapter {
+                Adapter::Native => match key {
+                    "display_mode" | "frame_gen" => continue,
+                    "frame_rate" => Some("LARP_FRAME_RATE"),
+                    "frame_generator" => Some("LARP_FRAME_GENERATOR"),
+                    "frame_generation" => Some("LARP_FRAME_GENERATION"),
+                    "upscaler_mode" => Some("LARP_UPSCALER_SCALE"),
+                    _ => None,
+                },
+                Adapter::External(project) => {
+                    if project == HomeProjectCard::MiniXs && key == "display_mode" { continue; }
+                    match external_quick::fields(project).iter().find(|f| f.key == key) {
+                        Some(field) => field.env,
+                        None if project == HomeProjectCard::Jaxe && matches!(key, "frame_gen" | "borderless") => None,
+                        _ => continue,
+                    }
+                }
+            };
+            changes.push(Change { key, section: "picture", value: None, env });
+        }
+    }
     changes
 }
 
@@ -109,12 +135,16 @@ fn conflicts(ini: &IniFile, target: &Target) -> bool {
         Adapter::Native => Some("LARP_UPSCALER"),
         Adapter::External(project) => external_quick::fields(project).iter().find(|f| f.key == "upscaler").and_then(|f| f.env),
     };
-    provider_env.is_some_and(|name| std::env::var_os(name).is_some()) || plan(ini, target, Profile::Normal).iter().any(|c| c.env.is_some_and(|name| std::env::var_os(name).is_some()))
+    provider_env.is_some_and(|name| std::env::var_os(name).is_some()) || plan(ini, target, Profile::Default).iter().any(|c| {
+        if target.adapter == Adapter::External(HomeProjectCard::SherexAmd)
+            && matches!(c.key, "frame_generator" | "frame_generation" | "upscaler_mode") { return false; }
+        c.env.is_some_and(|name| std::env::var_os(name).is_some())
+    })
 }
 
 fn section_conflict(ini: &IniFile, target: &Target) -> bool {
     if target.adapter != Adapter::Native { return false; }
-    let managed = plan(ini, target, Profile::Normal);
+    let managed = plan(ini, target, Profile::Default);
     ini.entries().iter().any(|entry| managed.iter().any(|c| entry.key.eq_ignore_ascii_case(c.key) && !entry.section.eq_ignore_ascii_case(c.section)))
 }
 
@@ -153,7 +183,7 @@ fn read_source(path: &Path, locale: UiLocale) -> Result<Option<String>> {
 }
 
 fn apply(target: &Target, profile: Profile, locale: UiLocale) -> Result<usize> {
-    if profile == Profile::Custom { return Ok(0); }
+
     if let Some(key) = target.blocked { bail!("{}", i18n::ui_text(locale, key)); }
     let source = read_source(&target.path, locale)?;
     // Recheck after selection, as a previously existing settings file may have vanished.
@@ -161,32 +191,159 @@ fn apply(target: &Target, profile: Profile, locale: UiLocale) -> Result<usize> {
     let mut ini = IniFile::parse(source.as_deref().unwrap_or_default());
     if conflicts(&ini, target) { bail!("{}", i18n::ui_text(locale, "profile.environment")); }
     if section_conflict(&ini, target) { bail!("{}", i18n::ui_text(locale, "profile.section_conflict")); }
-    let changes = plan(&ini, target, profile);
-    if changes.is_empty() { bail!("{}", i18n::ui_text(locale, "profile.unsupported")); }
-    let count = apply_plan(&mut ini, target, &changes);
-    if count == 0 { return Ok(0); }
-    let parent = target.path.parent().with_context(|| i18n::ui_text(locale, "profile.parent_missing"))?;
-    fs::create_dir_all(parent)?;
-    // Preserve the exact preceding contents in a unique backup, including comments.
-    // No changes to original-install snapshots, other INIs or runtime files.
-    if let Some(original) = source.as_ref() {
-        let mut backup = tempfile::Builder::new().prefix("settings.ini.profile-").suffix(".bak").tempfile_in(parent)?;
-        backup.write_all(original.as_bytes())?;
-        backup.as_file().sync_all()?;
-        backup.keep().map_err(|e| e.error)?;
+    let meta = memory_path(target);
+    let old_meta = read_source(&meta, locale)?;
+    let (mut memory, menu_source) = load_memory(target, locale)?;
+    let mut menu = IniFile::parse(menu_source.as_deref().unwrap_or_default());
+    let before = values(target, &ini, &menu);
+    let current = detected(target, &ini, &before, &memory);
+    if current == profile { return Ok(0); }
+    if current == Profile::Custom && !(memory.active == Profile::Sport.index() && before == memory.applied) {
+        memory.custom = Some(before.clone());
     }
-    let mut staged = tempfile::NamedTempFile::new_in(parent)?;
-    staged.write_all(ini.to_text().as_bytes())?;
-    staged.as_file().sync_all()?;
-    // Avoid overwriting an edit made outside RunnerAuto since the profile was read.
-    if read_source(&target.path, locale)? != source { bail!("{}", i18n::ui_text(locale, "profile.concurrent_edit")); }
-    if source.is_some() { staged.persist(&target.path).map_err(|e| e.error)?; }
-    else { staged.persist_noclobber(&target.path).map_err(|e| e.error)?; }
+    let mut count = 0;
+    if profile == Profile::Custom {
+        let saved = memory.custom.as_ref().context(i18n::ui_text(locale, "profile.no_custom"))?;
+        // Never accept arbitrary keys from a sidecar, or allow an INI line injection.
+        for c in plan(&ini, target, Profile::Default) {
+            let v = saved.get(c.key).map(String::as_str);
+            if v == effective(&ini, target.adapter, &c).as_deref() { continue; }
+            if v.is_some_and(|x| x.contains(['\r', '\n', '\0'])) { bail!("{}", i18n::ui_text(locale, "profile.read_error")); }
+            match target.adapter {
+                Adapter::Native => {
+                    ini.remove_in_section(c.key, c.section);
+                    if let Some(x) = v { ini.set(c.key, x, c.section); }
+                }
+                Adapter::External(_) => external_quick::set(&mut ini, c.key, v.unwrap_or("default"), c.section),
+            }
+            count += 1;
+        }
+    } else {
+        let changes = plan(&ini, target, profile);
+        if changes.is_empty() { bail!("{}", i18n::ui_text(locale, "profile.unsupported")); }
+        count = apply_plan(&mut ini, target, &changes);
+    }
+    if mini(target) && matches!(profile, Profile::Default | Profile::Custom) {
+        let mode = if profile == Profile::Custom {
+            memory.custom.as_ref().and_then(|m| m.get("display_mode")).map(String::as_str)
+        } else { None };
+        if mode.is_some_and(|v| !matches!(v, "windowed" | "borderless-windowed" | "borderless")) {
+            bail!("{}", i18n::ui_text(locale, "profile.read_error"));
+        }
+        if menu.get("display_mode").as_deref() != mode {
+            external_quick::set(&mut menu, "display_mode", mode.unwrap_or("default"), "");
+            count += 1;
+        }
+    }
+    let after = values(target, &ini, &menu);
+    memory.active = profile.index();
+    memory.applied = after;
+    let new_meta = serde_json::to_string_pretty(&memory)?;
+    let new_ini = ini.to_text();
+    let new_menu = menu.to_text();
+    let menu_path = target.path.with_file_name("menu_style.ini");
+    let mut writes = vec![(meta, old_meta, new_meta)];
+    if source.as_deref().unwrap_or_default() != new_ini.as_str() && (source.is_some() || !new_ini.trim().is_empty()) {
+        writes.push((target.path.clone(), source, new_ini));
+    }
+    if mini(target) && menu_source.as_deref().unwrap_or_default() != new_menu.as_str() && (menu_source.is_some() || !new_menu.trim().is_empty()) {
+        writes.push((menu_path, menu_source, new_menu));
+    }
+    commit(&writes, &target.backup_dir, locale)?;
     Ok(count)
 }
 
+type Values = std::collections::BTreeMap<String, String>;
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+struct Memory {
+    active: Option<usize>,
+    applied: Values,
+    custom: Option<Values>,
+}
+fn mini(target: &Target) -> bool { target.adapter == Adapter::External(HomeProjectCard::MiniXs) }
+fn memory_path(target: &Target) -> PathBuf {
+    target.path.with_file_name("runnerauto-graphics-profile.json")
+}
+fn load_memory(target: &Target, locale: UiLocale) -> Result<(Memory, Option<String>)> {
+    let memory = match read_source(&memory_path(target), locale)? {
+        Some(text) => serde_json::from_str::<Memory>(&text)?,
+        None => Memory::default(),
+    };
+    let menu = if mini(target) { read_source(&target.path.with_file_name("menu_style.ini"), locale)? } else { None };
+    Ok((memory, menu))
+}
+fn values(target: &Target, ini: &IniFile, menu: &IniFile) -> Values {
+    let mut result = Values::new();
+    for c in plan(ini, target, Profile::Default) {
+        if let Some(v) = effective(ini, target.adapter, &c) { result.insert(c.key.to_owned(), v); }
+    }
+    if mini(target) {
+        if let Some(v) = menu.get("display_mode") { result.insert("display_mode".into(), v); }
+    }
+    result
+}
+fn detected(target: &Target, ini: &IniFile, now: &Values, memory: &Memory) -> Profile {
+    if now.is_empty() { return Profile::Default; }
+    if memory.active.is_some() || memory.custom.is_some() {
+        if now != &memory.applied { return Profile::Custom; }
+        let active = memory.active.and_then(|i| Profile::SELECTABLE.get(i).copied()).unwrap_or(Profile::Custom);
+        // Expose the previous Sport tuning as Custom so the revised Sport can be selected.
+        if active == Profile::Sport && identify(ini, target) != active { return Profile::Custom; }
+        return active;
+    }
+    // Older installations may have explicit FG/window overrides worth preserving.
+    if ["display_mode", "borderless", "frame_generator", "frame_generation", "frame_rate", "frame_gen"]
+        .iter().any(|key| now.contains_key(*key)) { return Profile::Custom; }
+    identify(ini, target)
+}
+
+fn commit(writes: &[(PathBuf, Option<String>, String)], backup_dir: &Path, locale: UiLocale) -> Result<()> {
+    let mut staged = Vec::new();
+    for (path, old, text) in writes {
+        let parent = path.parent().context(i18n::ui_text(locale, "profile.parent_missing"))?;
+        fs::create_dir_all(parent)?;
+        if let Some(original) = old {
+            if path.extension().and_then(|v| v.to_str()) == Some("ini") {
+                let prefix = format!("{}.profile-", path.file_name().unwrap_or_default().to_string_lossy());
+                fs::create_dir_all(backup_dir)?;
+                let mut backup = tempfile::Builder::new().prefix(&prefix).suffix(".bak").tempfile_in(backup_dir)?;
+                backup.write_all(original.as_bytes())?;
+                backup.as_file().sync_all()?;
+                backup.keep().map_err(|e| e.error)?;
+            }
+        }
+        let mut file = tempfile::NamedTempFile::new_in(parent)?;
+        file.write_all(text.as_bytes())?;
+        file.as_file().sync_all()?;
+        staged.push(file);
+    }
+    for (i, file) in staged.into_iter().enumerate() {
+        let (path, old, _) = &writes[i];
+        let result = (|| -> Result<()> {
+            if read_source(path, locale)?.as_ref() != old.as_ref() {
+                bail!("{}", i18n::ui_text(locale, "profile.concurrent_edit"));
+            }
+            if old.is_some() { file.persist(path).map_err(|e| e.error)?; }
+            else { file.persist_noclobber(path).map_err(|e| e.error)?; }
+            Ok(())
+        })();
+        if let Err(err) = result {
+            for (p, prev, applied) in writes[..i].iter().rev() {
+                if read_source(p, locale)?.as_ref() != Some(applied) { continue; }
+                if let Some(text) = prev {
+                    let mut rollback = tempfile::NamedTempFile::new_in(p.parent().unwrap())?;
+                    rollback.write_all(text.as_bytes())?;
+                    rollback.persist(p).map_err(|e| e.error)?;
+                } else { fs::remove_file(p)?; }
+            }
+            return Err(err);
+        }
+    }
+    Ok(())
+}
+
 #[derive(Clone)]
-struct Snapshot { target: Target, at: Instant, profile: Profile, reason: Option<&'static str> }
+struct Snapshot { has_custom: bool, target: Target, at: Instant, profile: Profile, reason: Option<&'static str> }
 pub(super) fn invalidate(ctx: &egui::Context) {
     ctx.data_mut(|d| d.remove::<Snapshot>(egui::Id::new("runnerauto_shared_performance_snapshot")));
     ctx.request_repaint();
@@ -197,11 +354,16 @@ fn snapshot(ctx: &egui::Context, target: &Target, locale: UiLocale) -> Snapshot 
     if let Some(cached) = ctx.data(|d| d.get_temp::<Snapshot>(id)) {
         if cached.target == *target && cached.at.elapsed() < Duration::from_millis(750) { return cached; }
     }
-    let (profile, reason) = match read_source(&target.path, locale) {
-        Ok(source) => { let ini = IniFile::parse(source.as_deref().unwrap_or_default()); (identify(&ini, target), target.blocked.or_else(|| conflicts(&ini, target).then_some("profile.environment")).or_else(|| section_conflict(&ini, target).then_some("profile.section_conflict"))) }
+    let mut has_custom = false;
+    let (profile, reason) = match read_source(&target.path, locale).and_then(|source| {
+        let (memory, menu) = load_memory(target, locale)?;
+        has_custom = memory.custom.is_some();
+        Ok((source, memory, IniFile::parse(menu.as_deref().unwrap_or_default())))
+    }) {
+        Ok((source, memory, menu)) => { let ini = IniFile::parse(source.as_deref().unwrap_or_default()); (detected(target, &ini, &values(target, &ini, &menu), &memory), target.blocked.or_else(|| conflicts(&ini, target).then_some("profile.environment")).or_else(|| section_conflict(&ini, target).then_some("profile.section_conflict"))) }
         Err(_) => (Profile::Custom, Some("profile.read_error")),
     };
-    let result = Snapshot { target: target.clone(), at: Instant::now(), profile, reason };
+    let result = Snapshot { has_custom, target: target.clone(), at: Instant::now(), profile, reason };
     ctx.data_mut(|d| d.insert_temp(id, result.clone()));
     result
 }
@@ -219,8 +381,10 @@ impl RunnerAutoApp {
         let busy = self.working || self.game_workload_active() || self.screen == Screen::GameSettings;
         let enabled = reason.is_none() && !busy;
         let mut options: Vec<_> = Profile::SELECTABLE.into_iter().map(|p| style::SelectOption::new(p, p.label(locale)).description(i18n::ui_text(locale, p.description_key()))).collect();
-        // Custom is a detected state, not a command to rewrite a user's configuration.
-        options.push(style::SelectOption::new(Profile::Custom, Profile::Custom.label(locale)).unavailable(i18n::ui_text(locale, "profile.custom_desc")));
+        let custom = style::SelectOption::new(Profile::Custom, Profile::Custom.label(locale));
+        options.push(if selected == Profile::Custom || snapshot.as_ref().is_some_and(|s| s.has_custom) {
+            custom.description(i18n::ui_text(locale, "profile.custom_desc"))
+        } else { custom.unavailable(i18n::ui_text(locale, "profile.no_custom")) });
         let label = selected.label(locale);
         let hint = reason.or_else(|| busy.then_some("profile.busy")).or_else(|| target.as_ref().is_some_and(|t| t.shared).then_some("profile.shared_path"));
         ui.add_enabled_ui(enabled, |ui| {
@@ -248,7 +412,7 @@ impl RunnerAutoApp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn target(path: PathBuf, adapter: Adapter) -> Target { Target { path, adapter, caps: GpuCaps::detect(GpuVendor::Amd, &[]), blocked: None, shared: false } }
+    fn target(path: PathBuf, adapter: Adapter) -> Target { Target { backup_dir: path.parent().unwrap().join("Backup/Preset"), path, adapter, caps: GpuCaps::detect(GpuVendor::Amd, &[]), blocked: None, shared: false } }
     #[test]
     fn all_registered_ports_have_distinct_supported_profile_plans() {
         for card in HomeProjectCard::ALL {
@@ -260,11 +424,34 @@ mod tests {
                 assert!(!changes.is_empty(), "{:?}", card);
                 apply_plan(&mut ini, &target, &changes);
                 assert_eq!(identify(&ini, &target), profile, "{:?}", card);
-                for (key, expected) in [("resolution", "3840x2160"), ("upscaler", "fsr"), ("frame_generation", "off"), ("frame_rate", "120"), ("unknown", "keep"), ("rt_dynamic_shadows", "on")] { assert_eq!(ini.get(key).as_deref(), Some(expected)); }
+                if profile != Profile::Default {
+                    assert_eq!(ini.get("frame_rate").as_deref(), Some("120"));
+                    assert_eq!(ini.get("upscaler").as_deref(), Some("fsr"));
+                } else {
+                    for key in ["upscaler", "frame_generator", "frame_generation", "frame_rate"] { assert!(ini.get(key).is_none()); }
+                }
+                for (key, expected) in [("resolution", "3840x2160"), ("unknown", "keep"), ("rt_dynamic_shadows", "on")] { assert_eq!(ini.get(key).as_deref(), Some(expected)); }
             }
             assert!(ini.get("texture_detail").is_none());
         }
     }
+    #[test]
+    fn sherex_sport_uses_cpu_settings_without_replacing_custom() {
+        let dir = tempfile::tempdir().unwrap();
+        let t = target(dir.path().join("settings.ini"), Adapter::External(HomeProjectCard::SherexAmd));
+        let old = IniFile::parse("[picture]\nupscaler = fsr\nupscaler_mode = performance\ntexture_detail = 2 levels down\ndraw_scale = 70%\ncrowd_density = 50%\ntraffic_density = 40%\n");
+        fs::write(&t.path, old.to_text()).unwrap();
+        let custom = Values::from([("frame_rate".to_string(), "120".to_string())]);
+        let memory = Memory { active: Profile::Sport.index(), applied: values(&t, &old, &IniFile::parse("")), custom: Some(custom.clone()) };
+        fs::write(memory_path(&t), serde_json::to_vec(&memory).unwrap()).unwrap();
+        apply(&t, Profile::Sport, UiLocale::En).unwrap();
+        let ini = external_quick::read(&t.path).unwrap();
+        for (key, value) in [("draw_scale","50%"),("crowd_density","25%"),("traffic_density","25%"),("upscaler_mode","performance")] {
+            assert_eq!(ini.get(key).as_deref(), Some(value));
+        }
+        assert_eq!(load_memory(&t, UiLocale::En).unwrap().0.custom, Some(custom));
+    }
+
     #[test]
     fn manual_edits_detect_custom_without_overwriting_other_settings() {
         let target = target(PathBuf::from("unused.ini"), Adapter::Native);
@@ -284,13 +471,45 @@ mod tests {
         apply(&target, Profile::Sport, UiLocale::En).unwrap();
         let after = fs::read_to_string(&path).unwrap();
         assert_eq!(identify(&IniFile::parse(&after), &target), Profile::Sport);
-        assert!(fs::read_dir(dir.path()).unwrap().filter_map(|e| e.ok()).any(|e| e.file_name().to_string_lossy().ends_with(".bak") && fs::read_to_string(e.path()).ok().as_deref() == Some(original)));
+        assert!(fs::read_dir(dir.path().join("Backup/Preset")).unwrap().filter_map(|e| e.ok()).any(|e| e.file_name().to_string_lossy().ends_with(".bak") && fs::read_to_string(e.path()).ok().as_deref() == Some(original)));
         assert_eq!(apply(&target, Profile::Sport, UiLocale::En).unwrap(), 0);
         apply(&target, Profile::Default, UiLocale::En).unwrap();
         let ini = IniFile::parse(&fs::read_to_string(&path).unwrap());
         assert_eq!(identify(&ini, &target), Profile::Default);
-        assert_eq!(ini.get("frame_rate").as_deref(), Some("120"));
+        assert!(ini.get("frame_rate").is_none());
+        apply(&target, Profile::Custom, UiLocale::En).unwrap();
+        let restored = IniFile::parse(&fs::read_to_string(&path).unwrap());
+        assert_eq!(restored.get("frame_rate").as_deref(), Some("120"));
+        assert_eq!(restored.get("frame_generation").as_deref(), Some("off"));
     }
+    #[test]
+    fn external_custom_survives_reset_and_several_profile_changes() {
+        for project in [HomeProjectCard::MiniXs, HomeProjectCard::SherexAmd, HomeProjectCard::Vodka,
+                        HomeProjectCard::Jaxe, HomeProjectCard::ProjectKovak, HomeProjectCard::Shadder] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("settings.ini");
+            let menu = dir.path().join("menu_style.ini");
+            fs::write(&path, "[picture]\nupscaler = fsr\nframe_generator = fsr\nframe_generation = 2x\nframe_rate = 120\nother = keep\n").unwrap();
+            fs::write(&menu, "display_mode = windowed\nother = keep\n").unwrap();
+            let t = target(path.clone(), Adapter::External(project));
+            apply(&t, Profile::Default, UiLocale::En).unwrap();
+            let reset = external_quick::read(&path).unwrap();
+            for key in ["frame_rate", "frame_generator", "frame_generation", "upscaler"] {
+                assert!(reset.get(key).is_none());
+            }
+            if mini(&t) { assert!(external_quick::read(&menu).unwrap().get("display_mode").is_none()); }
+            for preset in [Profile::Sport, Profile::Normal, Profile::Quality, Profile::Custom] {
+                apply(&t, preset, UiLocale::En).unwrap();
+            }
+            let restored = external_quick::read(&path).unwrap();
+            assert_eq!(restored.get("frame_generator").as_deref(), Some("fsr"));
+            assert_eq!(restored.get("frame_generation").as_deref(), Some("2x"));
+            assert_eq!(restored.get("frame_rate").as_deref(), Some("120"));
+            assert_eq!(restored.get("other").as_deref(), Some("keep"));
+            assert_eq!(external_quick::read(&menu).unwrap().get("display_mode").as_deref(), Some("windowed"));
+        }
+    }
+
     #[test]
     fn uninitialized_legacy_cli_is_not_reconfigured() {
         let dir = tempfile::tempdir().unwrap();

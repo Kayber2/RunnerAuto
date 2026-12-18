@@ -1,7 +1,9 @@
-# Rollback — implementação experimental
+# Histórico de versões
 
-- Botão de histórico na coluna VERSÕES da página do instalador para instalações registradas da família Larp (LarpCity, Larp AMD e LarpCity Neo). Não adiciona painel à galeria de ports.
-- Modal de seleção, confirmação e restauração; textos novos presentes nos 20 catálogos.
-- Atualizações completas/incrementais preparadas fora da árvore ativa; manifesto SHA-256 de snapshots novos; verificação antes de restaurar; preservação dos diretórios e arquivos de usuário conhecidos no fluxo Larp.
-- Restauração usa árvore temporária, preserva a versão ativa anterior e tenta recuperação em falhas de renomeação/gravação. Snapshots antigos sem manifesto não aparecem.
-- Não é uma funcionalidade validada para produção: faltam recuperação durável após interrupção de energia, política de retenção/limites de espaço e adaptadores para motores CLI. O código Rust e os testes adicionados não foram compilados/executados neste ambiente.
+O botão de histórico fica na coluna **Versões**. Selecione uma versão do mesmo projeto e GPU e confirme a restauração. O painel indica a versão, o andamento e o resultado. A operação é local.
+
+- LarpCity, LarpCity Neo e Larp AMD usam cópias locais com manifesto SHA-256. O RunnerAuto valida os arquivos, prepara a troca em uma pasta temporária e preserva os dados de usuário reconhecidos. A versão substituída fica disponível como cópia local.
+- MiniXS, VODKA, Sherex AMD, JAXE, Project-Kovak e SHADDER permitem ativar versões locais gerenciadas com manifesto e executável compatíveis. A pasta anterior e os dados de cada versão permanecem separados.
+- O histórico não substitui o backup de saves. A compatibilidade dos arquivos entre versões depende do motor. Feche o jogo antes da troca e mantenha uma cópia independente dos dados importantes.
+
+O recurso é experimental. A recuperação após uma interrupção de energia e o comportamento com jogos reais no Windows ainda precisam de validação.

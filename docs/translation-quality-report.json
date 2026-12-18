@@ -38,7 +38,7 @@
     },
     {
       "line": 6759,
-      "sample": "self.notifications.push(NotificationKind::Success, i18n::ui_message(self.locale, \"{count} port(s) exported to {path}.\", &[(\"count\", &bundle.ports.len().to_strin"
+      "sample": "self.notifications.push(NotificationKind::Success, i18n::ui_message(self.locale, \"{count} project(s) exported to {path}.\", &[(\"count\", &bundle.ports.len().to_strin"
     },
     {
       "line": 6844,

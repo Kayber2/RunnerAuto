@@ -7,7 +7,7 @@ pub const OPTIONS: &[(&str, &str, &[&str])] = &[
     ("hdr_black_level", "picture", &["0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100"]),
     ("hdr_brightness", "picture", &["0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100"]),
     ("hdr_paper_white", "picture", &["80", "100", "120", "150", "180", "203", "250", "300", "400", "500"]),
-    ("frame_rate", "picture", &["20", "30", "40", "60"]),
+    ("frame_rate", "picture", &["20", "30", "40", "60", "120"]),
     ("upscaler", "picture", &["off", "dlss", "fsr", "xess"]),
     ("upscaler_mode", "picture", &["native", "ultra quality", "quality", "balanced", "performance", "ultra performance"]),
     ("upscaler_sharpening", "picture", &["off", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1"]),

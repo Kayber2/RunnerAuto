@@ -9,7 +9,7 @@
 5. Aguarde o catálogo consultar os repositórios oficiais. A conexão é necessária para consultar versões e baixar pacotes.
 6. Em **Preferências → Instalação**, confira ou altere o diretório de gerenciamento. O padrão é `C:\Games\RunnerAuto`.
 
-O RunnerAuto não inclui o jogo. Tenha o jogo original instalado e configure a pasta quando o port exigir.
+O RunnerAuto não inclui o jogo. Tenha o jogo original instalado e configure a pasta quando o projeto exigir.
 
 ## Compilar no Windows a partir do código-fonte
 
@@ -35,7 +35,7 @@ sudo apt install build-essential pkg-config libx11-dev libxkbcommon-dev libwayla
 cargo build --release --locked
 ```
 
-Pode ser necessário instalar bibliotecas adicionais conforme o backend gráfico. As integrações externas variam por plataforma; consulte [Ports e compatibilidade](PORTS-E-COMPATIBILIDADE.md).
+Pode ser necessário instalar bibliotecas adicionais conforme o backend gráfico. As integrações externas variam por plataforma; consulte [Projetos e compatibilidade](PORTS-E-COMPATIBILIDADE.md).
 
 ## Atualização
 
@@ -43,7 +43,7 @@ Abra o RunnerAuto e use o catálogo/ação de atualização. O aplicativo compar
 
 ## Dados do usuário
 
-A pasta raiz configurada contém `ports/`, `Download/`, `logs/`, `cache/` e backups conforme os recursos usados. O caminho pode ser alterado nas preferências. Não apague a pasta inteira antes de exportar saves ou copiar backups importantes.
+A pasta raiz configurada contém `Ports/`, `Download/`, `logs/`, `cache/` e backups conforme os recursos usados. O caminho pode ser alterado nas preferências. Não apague a pasta inteira antes de exportar saves ou copiar backups importantes.
 
 ## Sincronização das dependências
 

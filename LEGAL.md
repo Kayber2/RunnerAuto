@@ -12,9 +12,9 @@ RunnerAuto não inclui, hospeda, vende ou distribui arquivos originais de jogos.
 
 ## 3. Código do RunnerAuto e licenças de terceiros
 
-O código original do RunnerAuto, criado por **Kayber**, é distribuído sob a licença MIT, conforme o arquivo `LICENSE`. Cópias e partes substanciais do código devem preservar os avisos de direitos autorais e de permissão exigidos pela licença. Também recomendamos que forks e modificações identifiquem claramente as alterações realizadas e os novos contribuidores. A licença MIT do RunnerAuto não concede direitos sobre ports, jogos ou outros materiais de terceiros.
+O código original do RunnerAuto, criado por **Kayber**, é distribuído sob a licença MIT, conforme o arquivo `LICENSE`. Cópias e partes substanciais do código devem preservar os avisos de direitos autorais e de permissão exigidos pela licença. Também recomendamos que forks e modificações identifiquem claramente as alterações realizadas e os novos contribuidores. A licença MIT do RunnerAuto não concede direitos sobre projetos, jogos ou outros materiais de terceiros.
 
-Os ports, motores, launchers, bibliotecas, fontes, componentes gráficos e demais ferramentas de terceiros mantêm seus próprios autores, titulares, avisos e licenças. Exemplos incluem projetos distribuídos sob GNU GPL-3.0-or-later. A licença MIT do RunnerAuto não substitui, relicencia ou amplia as permissões concedidas por essas licenças. Consulte `LICENSES/` e os avisos incluídos em cada pacote.
+Os projetos, motores, launchers, bibliotecas, fontes, componentes gráficos e demais ferramentas de terceiros mantêm seus próprios autores, titulares, avisos e licenças. Exemplos incluem projetos distribuídos sob GNU GPL-3.0-or-later. A licença MIT do RunnerAuto não substitui, relicencia ou amplia as permissões concedidas por essas licenças. Consulte `LICENSES/` e os avisos incluídos em cada pacote.
 
 ## 4. Downloads e integridade
 
@@ -30,7 +30,7 @@ A disponibilidade depende do repositório de cada projeto. Se uma fonte deixar d
 
 ## 6. Apoio voluntário
 
-Contribuições via Ko-fi pelo link oficial <https://ko-fi.com/runnerauto> são 100% voluntárias. Não concedem acesso a recursos exclusivos, arquivos de jogos, cópias de ports, builds privadas ou funcionalidades pagas. O aplicativo permanece gratuito e de código aberto. Os recursos recebidos destinam-se à manutenção do código-fonte e da infraestrutura do RunnerAuto.
+Contribuições via Ko-fi pelo link oficial <https://ko-fi.com/runnerauto> são 100% voluntárias. Não concedem acesso a recursos exclusivos, arquivos de jogos, cópias de projetos, builds privadas ou funcionalidades pagas. O aplicativo permanece gratuito e de código aberto. Os recursos recebidos destinam-se à manutenção do código-fonte e da infraestrutura do RunnerAuto.
 
 O link também está disponível pelo ícone de xícara no cabeçalho do aplicativo e pela aba Preferências → Apoiar. Nenhum endereço de exemplo ou identificador fictício é utilizado como destino.
 

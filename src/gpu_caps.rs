@@ -1,9 +1,4 @@
-//! Capacidades gráficas por GPU, usadas apenas para escolher os padrões dos perfis de desempenho.
-//!
-//! Regras (documentadas em `docs/DLSS-E-FRAME-GENERATION.md`):
-//! - DLSS (upscaling): NVIDIA RTX;
-//! A GPU só define os PADRÕES sugeridos (upscaler e gerador de quadros dos perfis de desempenho).
-//! Nenhuma opção é escondida ou bloqueada por marca ou geração: o port decide o que executa.
+//! A GPU orienta os padrões e os geradores disponíveis. O motor decide o multiplicador efetivo.
 
 use crate::GpuVendor;
 
@@ -43,7 +38,7 @@ impl GpuCaps {
     }
 
     pub fn dlss_upscaling(&self) -> bool {
-        self.nvidia.is_some_and(|class| class != NvidiaClass::NoRtx)
+        matches!(self.nvidia, Some(NvidiaClass::Rtx20Or30 | NvidiaClass::Rtx40 | NvidiaClass::Rtx50OrNewer))
     }
 
     pub fn dlss_frame_generation(&self) -> bool {
@@ -53,23 +48,16 @@ impl GpuCaps {
     /// Multiplicadores de Frame Generation oferecidos. Não dependem da GPU: o app não limita nada,
     /// quem aceita ou recusa o valor é o port (os mesmos valores do `settings.ini` do jogo).
     pub fn frame_multipliers(&self) -> &'static [u8] {
-        &[2, 3, 4, 5, 6, 8]
+        &[2, 3, 4]
     }
 
     pub fn preferred_upscaler(&self) -> &'static str {
         if self.dlss_upscaling() { "dlss" } else { "fsr" }
     }
 
-    /// Gerador a gravar para um multiplicador. Respeita a escolha atual quando a GPU a suporta.
-    pub fn frame_generator(&self, multiplier: u8, current: &str) -> String {
-        let current = current.trim().to_ascii_lowercase();
-        match current.as_str() {
-            // Acima de 2x, só o DLSS Multi Frame Generation.
-            _ if multiplier > 2 => "dlss".into(),
-            "fsr" | "mvfg" | "ditto" => current,
-            _ if self.dlss_frame_generation() => "dlss".into(),
-            _ => "fsr".into(),
-        }
+    pub fn profile_generator_allowed(&self, value: &str) -> bool {
+        matches!(value, "fsr" | "mvfg" | "ditto")
+            || (value == "dlss" && self.dlss_frame_generation())
     }
 }
 
@@ -117,7 +105,7 @@ mod tests {
     #[test]
     fn multipliers_do_not_depend_on_the_gpu() {
         for name in ["NVIDIA GeForce RTX 5090", "NVIDIA GeForce RTX 4060", "NVIDIA GeForce GTX 1660 Ti"] {
-            assert_eq!(nvidia(name).frame_multipliers(), &[2, 3, 4, 5, 6, 8], "{name}");
+            assert_eq!(nvidia(name).frame_multipliers(), &[2, 3, 4], "{name}");
         }
         for name in ["NVIDIA GeForce RTX 4060", "NVIDIA RTX 4000 Ada Generation", "NVIDIA Corporation AD104 [GeForce RTX 4070] [10de:2786]"] {
             assert_eq!(nvidia(name).nvidia, Some(NvidiaClass::Rtx40), "{name}");
@@ -133,7 +121,9 @@ mod tests {
         assert!(!nvidia("NVIDIA Corporation Device 2c02").dlss_frame_generation());
         let amd = GpuCaps::detect(GpuVendor::Amd, &["AMD Radeon RX 9070 XT".to_string()]);
         assert!(!amd.dlss_upscaling());
-        assert_eq!(amd.frame_generator(2, "dlss"), "fsr");
+        assert!(!amd.profile_generator_allowed("dlss"));
+        assert!(!amd.profile_generator_allowed("default"));
+        assert!(amd.profile_generator_allowed("fsr"));
     }
 
     #[test]

@@ -46,7 +46,7 @@ pub(super) fn mirrors(repository: &str) -> &'static [&'static str] {
 }
 
 pub(super) fn releases(card: HomeProjectCard, gpu: GpuVendor) -> Result<Vec<GithubRelease>> {
-    let p = port(card).context("Unknown port")?;
+    let p = port(card).context("Unknown project")?;
     let eligible = |r: &GithubRelease| match p.adapter {
         Adapter::Native(_) => !r.assets.is_empty(),
         Adapter::External(entry) => engine_release_installable(entry.project, gpu, r),
@@ -95,7 +95,6 @@ fn prepare<T>(root: &Path, bytes: u64, tx: &Sender<WorkerEvent>, install: impl F
 pub(super) enum InstallJob {
     Native { option: ReleaseOption, root: PathBuf, platform: TargetOs, gpu: GpuVendor, auto_sha256: bool, previous: Option<Installation> },
     External { project: HomeProjectCard, release: GithubRelease, root: PathBuf, gpu: GpuVendor, auto_sha256: bool, previous: Option<ExternalEngineInstallation> },
-    Local { project: HomeProjectCard, source: PathBuf, root: PathBuf, gpu: GpuVendor, auto_sha256: bool, previous: Option<ExternalEngineInstallation> },
 }
 impl InstallJob {
     pub(super) fn spawn(self, tx: Sender<WorkerEvent>) {
@@ -117,35 +116,6 @@ impl InstallJob {
                     let result = prepare(&root, bytes, &tx, || {
                         download_and_install_engine(project, &release, &root, gpu, previous.as_ref(), auto_sha256, &tx)
                     });
-                    WorkerEvent::ExternalEngineInstallFinished(result.map_err(|error| format!("{error:#}")))
-                }
-                Self::Local { project, source, root, gpu, auto_sha256, previous } => {
-                    let started = Instant::now();
-                    let result = (|| -> Result<ExternalEngineInstallation> {
-                        prepare(&root, fs::metadata(&source)?.len().saturating_mul(2), &tx, || {
-                            let verified_sha256 = verify_local_asset_sha256(&source, auto_sha256, &tx)?;
-                            if verified_sha256.is_some() { install_step(&tx, InstallStage::Integrity, true); }
-                            let record = install_external_engine_package(project, &source, &root, gpu, None, &tx)?;
-                            let pending = PendingEngineDirectory::new(record.path.clone());
-                            if let Some(hash) = verified_sha256 {
-                                let asset_name = source.file_name().and_then(|name| name.to_str()).unwrap_or("pacote local");
-                                write_integrity_receipt(&record.path, "Arquivo local selecionado pelo usuário", "local-import", asset_name, &hash)?;
-                            } else {
-                                clear_integrity_receipt(&record.path);
-                            }
-                            // These are intentionally the original per-port adapter steps.
-                            if project == HomeProjectCard::MiniXs { ensure_minixs_runtime(&record, &tx)?; }
-                            install_step(&tx, InstallStage::Finalize, false);
-                            if project == HomeProjectCard::Jaxe {
-                                if let Some(old) = previous.as_ref() { preserve_jaxe_user_files(&old.path, &record.path)?; }
-                            }
-                            pending.commit();
-                            install_step(&tx, InstallStage::Finalize, true);
-                            Ok(record)
-                        })
-                    })();
-                    let remaining = Duration::from_millis(500).saturating_sub(started.elapsed());
-                    if !remaining.is_zero() { thread::sleep(remaining); }
                     WorkerEvent::ExternalEngineInstallFinished(result.map_err(|error| format!("{error:#}")))
                 }
             };
@@ -172,5 +142,25 @@ mod tests {
         }
         assert_eq!(ids.len(), 9);
         assert!(port(HomeProjectCard::LegacyUnsupported).is_none());
+    }
+}
+
+// Only build links under a catalog origin, even for imported installation records.
+pub(super) fn notes_url(card: HomeProjectCard, version: &str) -> Option<String> {
+    let tag = version.trim();
+    if tag.is_empty() || tag.contains(char::is_whitespace) || !tag.contains(|c: char| c.is_ascii_digit()) {
+        return None;
+    }
+    let mut url = reqwest::Url::parse(card.release_page_url()).ok()?;
+    url.path_segments_mut().ok()?.pop_if_empty().push("tag").push(tag);
+    Some(url.into())
+}
+
+#[test]
+fn installed_notes_use_each_registered_origin() {
+    for card in HomeProjectCard::ALL {
+        assert_eq!(notes_url(card, "v0.8.0").unwrap(), format!("{}/tag/v0.8.0", card.release_page_url()));
+        assert!(notes_url(card, "Pacote local").is_none());
+        assert!(notes_url(card, "v1/#a").unwrap().ends_with("/tag/v1%2F%23a"));
     }
 }

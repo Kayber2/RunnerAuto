@@ -5,6 +5,7 @@
 
 mod jaxe;
 pub(crate) mod runtimes;
+mod graphics_paths;
 mod kovak;
 mod minixs;
 mod shadder;
@@ -86,8 +87,8 @@ pub fn launch(
     show_console: bool,
 ) -> Result<(Child, PathBuf, String)> {
     if !record.path.is_dir() { bail!("A pasta da instalação não existe: {}", record.path.display()); }
-    if !record.executable.is_file() { bail!("O executável do port não existe: {}", record.executable.display()); }
-    if !record.executable.starts_with(&record.path) { bail!("O executável do port está fora da instalação gerenciada."); }
+    if !record.executable.is_file() { bail!("O executável do projeto não existe: {}", record.executable.display()); }
+    if !record.executable.starts_with(&record.path) { bail!("O executável do projeto está fora da instalação gerenciada."); }
     if !game_executable.is_file() { bail!("O executável do jogo não existe: {}", game_executable.display()); }
     let game_dir = game_executable.parent().context("O executável do jogo não possui pasta-pai.")?;
 
@@ -115,7 +116,19 @@ pub fn launch(
     let adapter = adapter_for(record.project).context("Não existe adaptador de execução para este projeto.")?;
     adapter.apply_settings(&context)?;
     runtimes::prepare(record.project, &record.executable, gpu, &logs_dir, root, None)?;
-    let plan = adapter.build_launch_plan(&context)?;
+    let mut plan = adapter.build_launch_plan(&context)?;
+    // Some forks expose numeric FPS overrides separately from their fixed menu.
+    // Pass 120 only on an explicit request. Never mutate the parent environment.
+    if crate::external_quick::experimental_cap(record.project, "frame_rate", "120") {
+        let path = crate::external_quick::settings_path(root, record, gpu)?;
+        if crate::external_quick::read(&path)?.get("frame_rate").as_deref() == Some("120") {
+            if let Some(var) = crate::external_quick::fields(record.project).iter()
+                .find(|field| field.key == "frame_rate").and_then(|field| field.env) {
+                plan.clear_environment.retain(|name| name.as_os_str() != std::ffi::OsStr::new(var));
+                plan.environment.push((var.into(), "120".into()));
+            }
+        }
+    }
     if !plan.program.is_file() && !plan.program.to_string_lossy().eq_ignore_ascii_case("cmd.exe") {
         bail!("O executável configurado pelo adaptador não foi encontrado: {}", plan.program.display());
     }
@@ -126,10 +139,26 @@ pub fn launch(
         .with_context(|| format!("Não foi possível abrir o log {}.", log_path.display()))?;
     writeln!(log, "\n=== RUNNERAUTO SESSION START === {} ===", Local::now().format("%Y-%m-%d %H:%M:%S"))?;
     writeln!(log, "[RunnerAuto] Project: {:?}", record.project)?;
+    if let Ok(path) = crate::external_quick::settings_path(root, record, gpu) {
+        writeln!(log, "{}", crate::quick_settings::fg_log(&path))?;
+    }
     writeln!(log, "[RunnerAuto] Program: {}", plan.program.display())?;
     writeln!(log, "[RunnerAuto] Args: {:?}", plan.args)?;
     writeln!(log, "[RunnerAuto] Working directory: {}", plan.working_dir.display())?;
     writeln!(log, "[RunnerAuto] Game: {}", game_executable.display())?;
+    graphics_paths::configure(record.project, &record.executable, &mut plan.environment, &mut log)?;
+    for (key, value) in &plan.environment {
+        if matches!(key.to_str(), Some("LARP_FRAME_RATE" | "KOVAK_FRAME_RATE")) {
+            writeln!(log, "[RunnerAuto] {}={}", key.to_string_lossy(), value.to_string_lossy())?;
+        }
+    }
+    if record.project == HomeProjectCard::SherexAmd {
+        for (key, value) in &plan.environment {
+            if matches!(key.to_str(), Some("LARP_FRAME_GENERATOR" | "LARP_FRAME_GENERATION" | "LARP_UPSCALER_SCALE")) {
+                writeln!(log, "[RunnerAuto] {}={}", key.to_string_lossy(), value.to_string_lossy())?;
+            }
+        }
+    }
 
     let stdin = if let Some(contents) = plan.stdin_text.as_ref() {
         let input_path = logs_dir.join("runnerauto-launch-stdin.txt");

@@ -53,15 +53,15 @@ O modo de segundo plano reduz principalmente CPU, I/O e repintura desnecessária
 O uso deve ser medido por processo (`RunnerAuto.exe`) e não apenas pelo grupo de processos do Gerenciador de Tarefas, que pode somar subprocessos. A execução do launcher usa `cmd.exe`; a origem de qualquer PowerShell deve ser verificada pela árvore de processos antes de atribuir seu consumo ao RunnerAuto.
 
 
-## Organização de ports por GPU (0.2.33)
+## Organização de projetos por GPU (0.2.33)
 
-Todas as instalações LARP ficam agrupadas pela GPU dentro de `ports/`:
+Todas as instalações LARP ficam agrupadas pela GPU dentro de `Ports/`:
 
-- AMD: `ports/AMD/LarpAMD-Windows-AMD/`, `ports/AMD/LarpCity-Windows-AMD/` e builds AMD do LarpCity Neo quando publicadas.
-- NVIDIA: `ports/NVIDIA/LarpCity-Windows-NVIDIA/` e demais builds NVIDIA compatíveis.
-- MiniXS é instalado em `ports/AMD/MiniXS/<instalação>/` ou `ports/NVIDIA/MiniXS/<instalação>/`, de acordo com a GPU detectada. VODKA exige AVX2 e fica em `ports/NVIDIA/VODKA/<instalação>/` ou `ports/AMD/VODKA/<instalação>/`. NVIDIA usa DLSS; Radeon RDNA2+ usa FSR em caráter experimental e recebe apenas releases estáveis v0.7.0+.
+- AMD: `Ports/AMD/LarpAMD-Windows-AMD/`, `Ports/AMD/LarpCity-Windows-AMD/` e builds AMD do LarpCity Neo quando publicadas.
+- NVIDIA: `Ports/NVIDIA/LarpCity-Windows-NVIDIA/` e demais builds NVIDIA compatíveis.
+- MiniXS é instalado em `Ports/AMD/MiniXS/<instalação>/` ou `Ports/NVIDIA/MiniXS/<instalação>/`, de acordo com a GPU detectada. VODKA exige AVX2 e fica em `Ports/NVIDIA/VODKA/<instalação>/` ou `Ports/AMD/VODKA/<instalação>/`. NVIDIA usa DLSS; Radeon RDNA2+ usa FSR em caráter experimental e recebe apenas releases estáveis v0.7.0+.
 
-Novas instalações já usam a categoria correta. Na inicialização, o RunnerAuto migra automaticamente instalações LARP antigas da raiz e as que estavam diretamente em `ports/`, mantendo IDs, saves, configurações, marcadores e manifestos. Pastas que já estão em `ports/AMD/` ou `ports/NVIDIA/` não são movidas novamente. Em colisões, o conteúdo existente é preservado e o caminho migrado recebe sufixo `-legacy-N`. Os downloads permanecem em `Download/ports/<projeto>/<release>/`.
+Novas instalações já usam a categoria correta. Na inicialização, o RunnerAuto migra automaticamente instalações LARP antigas da raiz e as que estavam diretamente em `Ports/`, mantendo IDs, saves, configurações, marcadores e manifestos. Pastas que já estão em `Ports/AMD/` ou `Ports/NVIDIA/` não são movidas novamente. Em colisões, o conteúdo existente é preservado e o caminho migrado recebe sufixo `-legacy-N`. Os downloads permanecem em `Download/ports/<GPU>/<projeto>/<release>/`.
 
 
 

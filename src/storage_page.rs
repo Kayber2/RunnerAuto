@@ -2,13 +2,13 @@
 use super::*;
 
 const CATEGORIES: [(&str, &str, &str, &str); 7] = [
-    ("ports", "Ports e SDKs", "Ports and SDKs", "Ports y SDKs"),
+    ("Ports", "Projetos e SDKs", "Projects and SDKs", "Proyectos y SDKs"),
     ("Download", "Downloads", "Downloads", "Descargas"),
-    ("data", "Dados dos jogos", "Game data", "Datos de juegos"),
-    ("cache", "Caches", "Caches", "Cachés"),
-    ("logs", "Logs", "Logs", "Registros"),
-    ("Backup-Preset", "Backup de presets", "Preset backups", "Copias de presets"),
-    ("Backup-Save", "Backup de saves", "Save backups", "Copias de partidas"),
+    ("Data", "Dados dos jogos", "Game data", "Datos de juegos"),
+    ("Cache", "Caches", "Caches", "Cachés"),
+    ("Logs", "Logs", "Logs", "Registros"),
+    (storage_layout::PRESET_BACKUPS, "Backup de presets", "Preset backups", "Copias de presets"),
+    (storage_layout::SAVE_BACKUPS, "Backup de saves", "Save backups", "Copias de partidas"),
 ];
 
 #[derive(Default)]
@@ -18,6 +18,13 @@ pub(super) struct State {
     worker: Option<Receiver<(Vec<RootScan>, HashMap<PathBuf, (u64, usize)>)>>,
     save_usage: HashMap<PathBuf, (u64, usize)>,
     message: String,
+    confirm: Option<PathBuf>,
+}
+impl State {
+    pub(super) fn invalidate(&mut self) {
+        self.roots.clear();
+        self.confirm = None;
+    }
 }
 struct FolderScan {
     path: PathBuf,
@@ -30,6 +37,7 @@ struct RootScan {
     categories: Vec<FolderScan>,
     disk: Option<(u64, u64)>,
     config_only: bool,
+    automatic: Vec<session_backup::Group>,
 }
 fn measure(path: PathBuf, depth: usize) -> FolderScan {
     let mut result = FolderScan { path, bytes: 0, errors: 0, children: BTreeMap::new() };
@@ -58,13 +66,21 @@ fn measure(path: PathBuf, depth: usize) -> FolderScan {
 }
 fn scan(roots: Vec<PathBuf>, config_dir: Option<PathBuf>) -> Vec<RootScan> {
     let mut result: Vec<_> = roots.into_iter().map(|path| {
+        let mut automatic = Vec::new();
         let categories = CATEGORIES.iter().map(|(name, _, _, _)| {
-            measure(path.join(name), if *name == "Download" { 4 } else { 3 })
+            if *name == storage_layout::SAVE_BACKUPS {
+                let mut folder = measure(path.join(name), 4);
+                automatic = session_backup::groups(&folder.path, &folder.children);
+                folder.children.retain(|rel,_| rel.components().count() <= 3);
+                folder
+            } else {
+                measure(path.join(name), if *name == "Download" { 4 } else { 3 })
+            }
         }).collect();
-        RootScan { disk: ops::disk_space(&path), path, categories, config_only: false }
+        RootScan { disk: ops::disk_space(&path), path, categories, config_only: false, automatic }
     }).collect();
     if let Some(path) = config_dir {
-        result.push(RootScan { disk: ops::disk_space(&path), categories: vec![measure(path.clone(), 1)], path, config_only: true });
+        result.push(RootScan { disk: ops::disk_space(&path), categories: vec![measure(path.clone(), 1)], path, config_only: true, automatic: Vec::new() });
     }
     result
 }
@@ -98,7 +114,7 @@ impl RunnerAutoApp {
             if self.storage_page.worker.is_some() { ui.spinner(); }
         });
         ui.label(style::caps(&pal, &self.tr_source("Destination for new installations")));
-        ui.add(egui::Label::new(RichText::new(self.config.install_root.display().to_string()).font(style::mono(12.0)).color(pal.text_primary)).wrap());
+        ui.add(egui::Label::new(RichText::new(display_path(&self.config.install_root)).font(style::mono(12.0)).color(pal.text_primary)).wrap());
         ui.horizontal_wrapped(|ui| {
             if style::button_dense(ui, &pal, &self.tr_source("Open folder"), BtnKind::Secondary, Icon::Folder, self.config.install_root.is_dir()).clicked() { open(&self.config.install_root, &mut self.error_dialog); }
             #[cfg(windows)]
@@ -109,6 +125,7 @@ impl RunnerAutoApp {
             }
         });
         if refresh && self.storage_page.worker.is_none() {
+            self.storage_page.confirm = None;
             self.storage_page.roots = roots.clone();
             let (tx, rx) = mpsc::channel();
             self.storage_page.worker = Some(rx);
@@ -138,7 +155,7 @@ impl RunnerAutoApp {
                 style::card_frame(&pal).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.label(style::caps_accent(&pal, &self.tr_source(if root.config_only { "Application settings" } else { "Usage by directory" })));
-                    ui.add(egui::Label::new(root.path.display().to_string()).wrap());
+                    ui.add(egui::Label::new(display_path(&root.path)).wrap());
                     if let Some((free, total)) = root.disk {
                         ui.label(self.tr_source("Volume: {used} used · {free} free of {total}")
                             .replace("{used}", &format_bytes(total.saturating_sub(free)))
@@ -164,7 +181,7 @@ impl RunnerAutoApp {
                                     for (rel, size) in &folder.children {
                                         ui.push_id(rel, |ui| {
                                             ui.horizontal_wrapped(|ui| {
-                                                ui.label(format!("{} · {}", rel.display(), format_bytes(*size)));
+                                                ui.label(format!("{} · {}", display_path(rel), format_bytes(*size)));
                                                 if style::button_dense(ui, &pal, &self.tr_source("Open"), BtnKind::Ghost, Icon::Folder, true).clicked() { folder_to_open = Some(folder.path.join(rel)); }
                                             });
                                             style::segment_bar(ui, &pal, Some(fraction(*size, folder.bytes)), ui.available_width(), 5.0, pal.accent);
@@ -179,41 +196,101 @@ impl RunnerAutoApp {
         }
         if let Some(path) = folder_to_open { open(&path, &mut self.error_dialog); }
         ui.add_space(style::SP_MD);
-        self.draw_storage_saves(ui, idle);
+        let ready = idle && self.save_monitor.is_none() && self.save_jobs.iter().all(|job| job.is_finished());
+        self.draw_automatic_backups(ui, ready && !refresh && self.storage_page.worker.is_none());
+        ui.add_space(style::SP_MD);
+        self.draw_storage_saves(ui, ready && !self.working);
+    }
+    fn draw_automatic_backups(&mut self, ui: &mut egui::Ui, ready: bool) {
+        let pal = self.pal;
+        let mut confirm = self.storage_page.confirm.clone().filter(|_| ready);
+        let mut selected = None;
+        let mut folder = None;
+        let size = |bytes| if bytes < 1024 { format!("{bytes} B") } else { format_bytes(bytes) };
+        let total = self.storage_page.scans.iter().flat_map(|root| &root.automatic)
+            .fold(0u64, |n, g| n.saturating_add(g.bytes));
+        style::card_frame(&pal).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                ui.label(style::caps_accent(&pal, self.tr("Backups automáticos", "Automatic backups", "Copias automáticas")));
+                if self.storage_page.worker.is_some() { ui.spinner(); }
+                else { ui.label(RichText::new(size(total)).color(pal.success)); }
+            });
+            if total == 0 && self.storage_page.worker.is_none() {
+                ui.label(self.tr("Nenhum backup automático identificado.", "No automatic backups identified.", "No se identificaron copias automáticas."));
+            }
+            for root in &self.storage_page.scans {
+                if root.automatic.is_empty() { continue; }
+                ui.add(egui::Label::new(RichText::new(display_path(&root.path.join(storage_layout::SAVE_BACKUPS))).font(style::mono(11.0)).color(pal.text_secondary)).wrap());
+                for group in &root.automatic {
+                    let path = &group.project;
+                    let project = path.file_name().unwrap_or_default().to_string_lossy();
+                    let gpu = path.parent().and_then(Path::file_name).unwrap_or_default().to_string_lossy();
+                    ui.push_id(path, |ui| {
+                        ui.separator();
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(RichText::new(format!("{project} · {gpu}")).color(pal.text_primary));
+                            ui.label(format!("{} · {} {}", size(group.bytes), self.tr("Cópias", "Copies", "Copias"), group.count()));
+                            if style::button_dense(ui, &pal, &self.tr_source("Open"), BtnKind::Ghost, Icon::Folder, true).clicked() {
+                                folder = Some(path.clone());
+                            }
+                            if style::button_dense(ui, &pal, self.tr("Limpar", "Clear", "Limpiar"), BtnKind::Secondary, Icon::Trash, ready && confirm.as_ref() != Some(path)).clicked() {
+                                confirm = Some(path.clone());
+                            }
+                        });
+                        style::segment_bar(ui, &pal, Some(fraction(group.bytes, total)), ui.available_width(), 5.0, pal.accent);
+                        if confirm.as_ref() == Some(path) {
+                            ui.label(RichText::new(format!("{project} · {gpu} · {}", size(group.bytes))).color(pal.warning));
+                            ui.label(self.tr("Excluir permanentemente os backups automáticos de todas as versões deste projeto nesta GPU e pasta? O save atual, as cópias manuais e os backups alterados serão mantidos.",
+                                "Permanently delete automatic backups of all versions of this project in this GPU folder? Current saves, manual copies and modified backups will be kept.",
+                                "¿Eliminar permanentemente las copias automáticas de todas las versiones de este proyecto en esta carpeta de GPU? Se conservarán las partidas actuales, las copias manuales y las modificadas."));
+                            ui.horizontal_wrapped(|ui| {
+                                if style::button_dense(ui, &pal, self.tr("Cancelar", "Cancel", "Cancelar"), BtnKind::Secondary, Icon::None, true).clicked() { confirm = None; }
+                                if style::button_dense(ui, &pal, self.tr("Excluir backups", "Delete backups", "Eliminar copias"), BtnKind::Danger, Icon::Trash, ready).clicked() {
+                                    selected = Some(group.clone());
+                                    confirm = None;
+                                }
+                            });
+                        }
+                    });
+                }
+            }
+        });
+        self.storage_page.confirm = confirm;
+        if let Some(path) = folder { open(&path, &mut self.error_dialog); }
+        if let Some(group) = selected {
+            self.working = true;
+            self.status = self.tr("Verificando e removendo backups…", "Checking and deleting backups…", "Verificando y eliminando copias…").to_owned();
+            let tx = self.tx.clone();
+            thread::spawn(move || {
+                let (removed, skipped) = group.clear();
+                let _ = tx.send(WorkerEvent::BackupsCleaned(removed, skipped));
+            });
+        }
     }
     fn draw_storage_saves(&mut self, ui: &mut egui::Ui, idle: bool) {
         let pal = self.pal;
-        let local = self.config.installations.clone();
-        let engines = self.config.external_engine_installations.clone();
+        let rows=self.library_rows();
         style::card_frame(&pal).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(style::caps_accent(&pal, &self.tr_source("Saves and maintenance")));
             ui.label(style::body(&pal, &self.tr_source("Export a copy of saves, import with confirmation, or manage caches individually. Write actions require the game to be closed.")));
-            if local.is_empty() && engines.is_empty() { ui.label(self.tr_source("No port registered.")); }
-            for (index, record) in local.iter().enumerate() {
-                ui.push_id(&record.id, |ui| {
+            if rows.is_empty() { ui.label(self.tr_source("No project registered.")); }
+            for row in rows {
+                ui.push_id(&row.key, |ui| {
                     ui.separator();
-                    ui.label(RichText::new(format!("{} · {} · {}", record.project.label(), record.version, record.gpu.label())).color(pal.text_primary));
-                    let profile = ops::profile_dir_readonly(record);
-                    self.draw_save_actions(ui, &profile, &record.id, idle && record.path.is_dir(), true, Some(index), None);
-                });
-            }
-            for record in engines {
-                let id = external_engine_key(&record);
-                ui.push_id(&id, |ui| {
-                    ui.separator();
-                    ui.label(RichText::new(format!("{} · {} · {}", record.project.label(), record.version, external_engine_record_gpu(&record).unwrap_or(GpuVendor::Unknown).label())).color(pal.text_primary));
-                    let install = external_engine_as_installation(&record, &self.config.install_root);
-                    let profile = ops::profile_dir_readonly(&install);
-                    let save_supported = project_registry::get(record.project).is_some_and(|i| i.supports_save_management);
-                    let cache_supported = project_registry::get(record.project).is_some_and(|i| i.supports_cache_management);
-                    self.draw_save_actions(ui, &profile, &id, idle && !record.linked && record.path.is_dir(), save_supported, None, Some(&record));
+                    let install=&row.record;
+                    ui.label(RichText::new(format!("{} · {} · {}", row.project.label(), install.version, install.gpu.label())).color(pal.text_primary));
+                    let profile=ops::profile_dir_readonly(install);
+                    let entry=project_registry::get(row.project);
+                    self.draw_save_actions(ui,&profile,install,idle && install.path.is_dir() && !row.engine.as_ref().is_some_and(|r|r.linked),
+                        entry.is_none_or(|e|e.supports_save_management),entry.is_none_or(|e|e.supports_cache_management));
+                    let Some(record)=row.engine else{return};
                     ui.horizontal_wrapped(|ui| {
                         let exe = record.executable.is_file();
                         let core = record.executable.parent().is_some_and(|p| p.join("D3D12/D3D12Core.dll").is_file());
                         ui.label(RichText::new(self.tr_source(if exe { "Executable found" } else { "Executable missing" })).color(if exe { pal.success } else { pal.warning }));
                         ui.label(RichText::new(self.tr_source(if core { "D3D12Core.dll found" } else { "D3D12Core.dll not found next to the engine" })).color(if core { pal.success } else { pal.warning }));
-                        if cache_supported && style::button_dense(ui, &pal, &self.tr_source("Manage cache"), BtnKind::Secondary, Icon::Trash, idle && !record.linked).clicked() { self.open_engine_cache_dialog(&record); }
                         if style::button_dense(ui, &pal, &self.tr_source("Prepare dependencies"), BtnKind::Secondary, Icon::Gear, cfg!(windows) && idle && exe && !record.linked && external_engine_record_gpu(&record).is_some_and(|g| g != GpuVendor::Unknown)).clicked() {
                             let root = storage_layout::engine_root(&self.config.install_root, &record).to_path_buf();
                             let gpu = external_engine_record_gpu(&record).unwrap_or(GpuVendor::Unknown);
@@ -222,7 +299,7 @@ impl RunnerAutoApp {
                             let tx = self.tx.clone();
                             let success_template = self.tr_source("Preparation of dependencies for {project} is complete.");
                             self.working = true;
-                            self.status = self.tr_source("Preparing port dependencies...");
+                            self.status = self.tr_source("Preparing project dependencies...");
                             thread::spawn(move || {
                                 let project_name = record.project.label().to_owned();
                                 let result = integrations::runtimes::prepare(record.project, &record.executable, gpu, &logs, &root, None)
@@ -235,10 +312,10 @@ impl RunnerAutoApp {
             }
         });
     }
-    fn draw_save_actions(&mut self, ui: &mut egui::Ui, profile: &Path, id: &str, idle: bool, supported: bool, index: Option<usize>, engine: Option<&ExternalEngineInstallation>) {
+    fn draw_save_actions(&mut self, ui: &mut egui::Ui, profile: &Path, record: &Installation, idle: bool, supported: bool, cache: bool) {
         let pal = self.pal;
-        let has_save = self.has_saves.get(id).copied().unwrap_or(false);
-        ui.add(egui::Label::new(RichText::new(profile.display().to_string()).font(style::mono(10.5)).color(pal.text_secondary)).wrap());
+        let has_save = self.has_saves.get(&record.id).copied().unwrap_or(false);
+        ui.add(egui::Label::new(RichText::new(display_path(profile)).font(style::mono(10.5)).color(pal.text_secondary)).wrap());
         if let Some((bytes, errors)) = self.storage_page.save_usage.get(profile).copied() {
             let partial = if errors > 0 { self.tr_source(" (partial read)") } else { String::new() };
             let storage_label = self.tr_source("Saves + storage: {size}{partial}")
@@ -248,16 +325,11 @@ impl RunnerAutoApp {
         }
         ui.horizontal_wrapped(|ui| {
             if style::button_dense(ui, &pal, &self.tr_source("Open data"), BtnKind::Ghost, Icon::Folder, supported && profile.is_dir()).clicked() { open(profile, &mut self.error_dialog); }
-            if style::button_dense(ui, &pal, &self.tr_source("Export save"), BtnKind::Secondary, Icon::Save, idle && supported && has_save).clicked() {
-                if let Some(dest) = rfd::FileDialog::new().pick_folder() {
-                    if let Some(i) = index { self.start_export_save(i, dest); }
-                    else if let Some(r) = engine { self.start_export_engine_save(r.clone(), dest); }
-                }
+            if let Some(export) = self.library_menu(ui, &record.id, false, idle && supported, has_save,
+                self.tr("SAVES", "SAVES", "PARTIDAS")) {
+                self.choose_save_transfer(record, export);
             }
-            if style::button_dense(ui, &pal, &self.tr_source("Import save"), BtnKind::Secondary, Icon::Install, idle && supported).clicked() {
-                if let Some(source) = rfd::FileDialog::new().pick_folder() { self.import_dialog = Some((id.to_owned(), source)); }
-            }
-            if index.is_some() && style::button_dense(ui, &pal, &self.tr_source("Manage cache"), BtnKind::Secondary, Icon::Trash, idle).clicked() { self.open_cache_dialog(id); }
+            if cache && style::button_dense(ui, &pal, &self.tr_source("Manage cache"), BtnKind::Secondary, Icon::Trash, idle).clicked() { self.open_cache_dialog(record); }
         });
     }
 }
@@ -267,7 +339,7 @@ mod tests {
     #[test]
     fn sizes_are_not_double_counted() {
         let temp = tempfile::tempdir().unwrap();
-        let root = temp.path().join("ports");
+        let root = temp.path().join("Ports");
         fs::create_dir_all(root.join("AMD/VODKA")).unwrap();
         fs::write(root.join("AMD/VODKA/file"), [0; 17]).unwrap();
         let row = measure(root, 2);
@@ -275,4 +347,28 @@ mod tests {
         assert_eq!(row.children[Path::new("AMD")], 17);
         assert_eq!(row.children[Path::new("AMD/VODKA")], 17);
     }
+}
+
+#[test]
+fn storage_counts_managed_bytes_without_including_manual_exports() {
+    let root = tempfile::tempdir().unwrap();
+    let base = root.path().join(storage_layout::SAVE_BACKUPS);
+    let release = base.join("AMD/Project-Kovak/v0.8.0");
+    let folder = "auto-v2-20261218-012258-888026-during";
+    let path = release.join(folder);
+    fs::create_dir_all(path.join(SAVE_PROFILE).join("saves")).unwrap();
+    fs::write(path.join(SAVE_PROFILE).join("saves/slot"), b"progress").unwrap();
+    let manifest = serde_json::json!({
+        "format":"RunnerAuto-save-rotating-v2", "folder":folder, "phase":"during",
+        "sha256":{"saves/slot":hex::encode(Sha256::digest(b"progress"))}
+    }).to_string();
+    fs::write(path.join("manifest.json"), &manifest).unwrap();
+    fs::write(release.join("manual.zip"), b"manual").unwrap();
+    let mut roots = scan(vec![root.path().to_owned()], None);
+    let group = roots[0].automatic.pop().unwrap();
+    assert_eq!(group.count(), 1);
+    assert_eq!(group.bytes, manifest.len() as u64 + 8);
+    assert_eq!(group.clear(), (1, 0));
+    assert!(release.join("manual.zip").exists());
+    assert!(scan(vec![root.path().to_owned()], None)[0].automatic.is_empty());
 }

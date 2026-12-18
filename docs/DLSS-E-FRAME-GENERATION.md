@@ -1,30 +1,24 @@
-# DLSS e Frame Generation na coluna PERFIL
+# Frame Generation na coluna PERFIL
 
-Vale para LarpCity, LarpCity Neo e Larp AMD. A coluna PERFIL lista somente o que a GPU detectada suporta.
+1. Escolha um **Gerador de quadros** disponível para o projeto e a GPU.
+2. Em **Frame Generation**, escolha **2x**, **3x** ou **4x**. **Desligado** mantém o gerador selecionado e desliga a interpolação.
+3. Para devolver a escolha ao motor, selecione **Automático** no gerador. O RunnerAuto remove a escolha manual do gerador e do multiplicador e bloqueia o segundo seletor.
 
-| GPU detectada | Upscaling | Frame Generation |
-| --- | --- | --- |
-| GeForce RTX 50 ou mais recente (e RTX PRO Blackwell) | DLSS ou FSR | 2x, 3x, 4x, 6x, 8x (DLSS) |
-| GeForce RTX 40 (e RTX Ada) | DLSS ou FSR | 2x (DLSS) |
-| GeForce RTX 20 e 30 (e Quadro RTX / RTX A) | DLSS ou FSR | 2x (FSR) |
-| NVIDIA sem RTX (GTX, GT, MX) | FSR | 2x (FSR) |
-| NVIDIA com modelo não reconhecido | DLSS ou FSR | 2x (FSR) |
-| AMD Radeon, Intel ou não identificada | FSR | 2x (FSR) |
+O multiplicador preserva o gerador escolhido. Por exemplo, selecionar 4x com FSR mantém FSR no arquivo. A lista do editor avançado pode apresentar valores adicionais. Abrir o painel não altera arquivos antigos.
 
-## Regras de gravação (`settings.ini`, seção `[picture]`)
+## Diagnóstico
 
-- `frame_generation`: `off`, `2x`, `3x`, `4x`, `5x`, `6x` ou `8x`. A coluna PERFIL e o editor de preset listam todos os valores do port, em qualquer GPU: o RunnerAuto não limita nada, e a GPU só define os padrões sugeridos dos perfis de desempenho.
-- `frame_generator`: acima de 2x é sempre `dlss`; em 2x, preserva `fsr`, `mvfg` ou `ditto` já gravados.
-- Ligar Frame Generation sem upscaler ativa DLSS ou FSR (Qualidade), conforme a GPU.
-- Um valor gravado que a GPU atual não suporta aparece como “(sem suporte)” até ser trocado.
-- Sherex AMD: somente `off` ou `2x` (FSR).
+O log de inicialização registra os valores solicitados no arquivo de configuração. Procure por `FG requested`. Um exemplo seria:
 
-## Limitações
+```text
+[RunnerAuto] FG requested (settings.ini): frame_generator=fsr frame_generation=4x
+```
 
-- O RunnerAuto grava a opção; quem a executa é o port. **6x e 8x dependem de o port e a versão instalada aceitarem o valor** — a própria descrição do motor cita 2x a 4x.
-- MiniXS, VODKA e JAXE não recebem essa configuração pela integração atual.
-- O editor completo de configurações continua listando todos os valores do motor, sem filtrar por GPU.
-- Com duas GPUs dedicadas (AMD e NVIDIA) o fabricante fica “não identificado” e o DLSS não é oferecido.
+O motor pode limitar a interpolação a 2x, ignorar o pedido ou usar outro gerador conforme a versão instalada, a GPU e os componentes disponíveis. Confira o menu do jogo e o log do motor para verificar o resultado.
 
-A classificação está em `src/gpu_caps.rs`. Regras de hardware conferidas em 14/12/2026
-([NVIDIA DLSS 4.5](https://nvidia.com/en-us/geforce/news/dlss-4-5-dynamic-multi-frame-generation-6x-mode-released)).
+## Teste manual
+
+- Em cada projeto instalado, confirme que Automático bloqueia o multiplicador.
+- Selecione FSR e teste 2x, 3x e 4x. Reinicie o aplicativo e confira o valor salvo.
+- Troque de gerador e confirme que o multiplicador é preservado. Volte a Automático e confira que ambas as chaves foram removidas.
+- Aplique Padrão e depois restaure Personalizado. Confira se o seletor acompanha o gerador restaurado.

@@ -67,24 +67,22 @@ pub fn profile_dir_readonly(record: &Installation) -> PathBuf {
 fn profile_dir_impl(record: &Installation, seed_legacy: bool) -> PathBuf {
     // JAXE recebe JAXE_DATA_DIR=<RunnerAuto>/data/JAXE no lançamento; portanto o perfil
     // 7952987A fica diretamente dentro desse diretório, sem um segundo segmento `data`.
-    for (prefix, slug) in [("cli-jaxe-", "JAXE"), ("cli-minixs-", "MiniXS"), ("cli-vodka-", "VODKA"), ("cli-shadder-", "SHADDER")] {
-        if record.id.starts_with(prefix) {
-            let target = storage_layout::release_dir(&record.install_root, "data", record.gpu, slug, &record.version);
-            let legacy = record.install_root.join("data").join(slug);
-            if seed_legacy {
-                if storage_layout::seed(&legacy, &target).is_err() { return legacy.join(SAVE_PROFILE); }
-            } else if !target.exists() && legacy.is_dir() {
-                return legacy.join(SAVE_PROFILE);
-            }
-            return target.join(SAVE_PROFILE);
+    if let Some(slug) = managed_data_project(record) {
+        let target = storage_layout::release_dir(&record.install_root, "data", record.gpu, slug, &record.version);
+        let legacy = record.install_root.join("Data").join(slug);
+        if seed_legacy {
+            if storage_layout::seed(&legacy, &target).is_err() { return legacy.join(SAVE_PROFILE); }
+        } else if !target.exists() && legacy.is_dir() {
+            return legacy.join(SAVE_PROFILE);
         }
+        return target.join(SAVE_PROFILE);
     }
 
     if record.id.starts_with("cli-project-kovak-") {
         let executable = WalkDir::new(&record.path).max_depth(8).follow_links(false).into_iter()
             .filter_map(|e| e.ok()).find(|e| e.file_type().is_file() && e.file_name().to_string_lossy().eq_ignore_ascii_case("kovak.exe"));
         if let Some(data) = std::env::var_os("KOVAK_DATA_DIR").filter(|v| !v.is_empty()).map(PathBuf::from)
-            .or_else(|| executable.as_ref().and_then(|e| e.path().parent()).map(|p| p.join("data")).filter(|p| p.is_dir()))
+            .or_else(|| executable.as_ref().and_then(|e| e.path().parent()).map(|p| p.join("data")).filter(|p| p.join(SAVE_PROFILE).is_dir()))
             .or_else(|| std::env::var_os("LOCALAPPDATA").filter(|v| !v.is_empty()).map(|v| PathBuf::from(v).join("kovak/data"))) {
             return data.join(SAVE_PROFILE);
         }
@@ -124,12 +122,40 @@ pub fn settings_ini_path(record: &Installation) -> PathBuf {
     profile_dir(record).join("settings.ini")
 }
 
-/// Há algo em `data\7952987A\saves`?
+pub(super) fn managed_data_project(record: &Installation) -> Option<&'static str> {
+    let slug = save_project(record);
+    (record.id.starts_with("cli-") && matches!(slug,"JAXE"|"MiniXS"|"VODKA"|"SHADDER")).then_some(slug)
+}
+
+pub(super) fn save_project(record: &Installation) -> &'static str {
+    project_registry::EXTERNAL_PROJECTS.iter().find(|port| {
+        record.id.strip_prefix("cli-").and_then(|s|s.strip_prefix(&port.install_folder.to_ascii_lowercase())).is_some_and(|s|s.starts_with('-'))
+    }).map(|port|port.install_folder).unwrap_or_else(||record.project.slug())
+}
+
 pub fn has_saves(record: &Installation) -> bool {
-    let profile = profile_dir(record);
-    SAVE_DIRS.iter().any(|name| {
-        fs::read_dir(profile.join(name)).map(|mut directory| directory.next().is_some()).unwrap_or(false)
-    })
+    profile_has_save(&profile_dir_readonly(record)).unwrap_or(false)
+}
+
+/// Inspect the live profile only. Empty slots, settings and placeholder files
+/// do not constitute a save. An unreadable tree must not silently bypass backup.
+pub(super) fn profile_has_save(profile: &Path) -> Result<bool> {
+    if !profile.try_exists()? { return Ok(false); }
+    anyhow::ensure!(is_plain_layout_directory(profile), "RA-BACKUP-001 {}",profile.display());
+    for name in SAVE_DIRS {
+        let folder = profile.join(name);
+        if !folder.try_exists()? { continue; }
+        for item in WalkDir::new(&folder).follow_links(false).follow_root_links(false) {
+            let item = item?;
+            if item.file_type().is_dir() && is_plain_layout_directory(item.path()) { continue; }
+            anyhow::ensure!(item.file_type().is_file(), "RA-BACKUP-001 {}",item.path().display());
+            let leaf = item.file_name().to_string_lossy().to_ascii_lowercase();
+            if matches!(leaf.as_str(), "desktop.ini" | "thumbs.db" | ".ds_store" | ".gitkeep" | "settings.ini")
+                || leaf.ends_with(".tmp") || leaf.ends_with(".lock") { continue; }
+            if item.metadata()?.len() > 0 { return Ok(true); }
+        }
+    }
+    Ok(false)
 }
 
 // ───────────────────────────── identificação ─────────────────────────────
@@ -191,7 +217,7 @@ pub fn ensure_ids(config: &mut UserConfig) {
 pub fn discover_installations(root: &Path) -> Vec<Installation> {
     let mut found = Vec::new();
     let mut candidate_dirs = Vec::new();
-    for parent in [root.to_path_buf(), root.join("ports"), root.join("ports").join("AMD"), root.join("ports").join("NVIDIA")] {
+    for parent in [root.to_path_buf(), root.join("Ports"), root.join("Ports").join("AMD"), root.join("Ports").join("NVIDIA")] {
         let Ok(entries) = fs::read_dir(&parent) else { continue; };
         candidate_dirs.extend(entries.flatten().map(|entry| entry.path()));
     }
@@ -298,11 +324,8 @@ pub fn import_save(record: &Installation, source: &Path) -> Result<String> {
         bail!("Selecione uma cópia externa ao perfil ativo para evitar copiar o save sobre ele mesmo.");
     }
     if has_saves(record) {
-        let native_slug = [("cli-jaxe-", "JAXE"), ("cli-minixs-", "MiniXS"), ("cli-vodka-", "VODKA"),
-            ("cli-shadder-", "SHADDER"), ("cli-sherex-amd-", "Sherex-AMD"), ("cli-project-kovak-", "Project-Kovak")]
-            .iter().find(|(prefix, _)| record.id.starts_with(*prefix)).map(|(_, slug)| *slug);
-        let backup = storage_layout::release_dir(&record.install_root, "Backup-Save", record.gpu,
-            native_slug.unwrap_or_else(|| record.project.slug()), &record.version);
+        let backup = storage_layout::release_dir(&record.install_root, storage_layout::SAVE_BACKUPS, record.gpu,
+            save_project(record), &record.version);
         fs::create_dir_all(&backup)?;
         let backup_path = fs::canonicalize(&backup)?;
         if backup_path.starts_with(&source_path) { bail!("O destino do backup está dentro da origem selecionada."); }
@@ -383,15 +406,14 @@ fn dir_size(path: &Path) -> u64 {
 }
 
 /// Pastas de cache de uma instalação: as do projeto e as do driver da GPU (`%LOCALAPPDATA%`).
-fn cache_targets(record: &Installation) -> Vec<(String, PathBuf, bool)> {
+pub(super) fn cache_targets(record: &Installation) -> Vec<(String, PathBuf, bool)> {
     let mut targets = vec![
         ("Cache do projeto (pipelines e shaders)".to_string(), record.path.join("cache"), false),
         ("Cache de shaders do projeto".to_string(), record.path.join("shader_cache"), false),
     ];
-    if record.id.starts_with("cli-jaxe-") {
-        let root = storage_layout::release_dir(&record.install_root, "cache", record.gpu, "JAXE", &record.version);
-        targets.push(("Cache JAXE (pipelines e shaders)".to_string(), root.clone(), false));
-        targets.push(("Cache de shaders JAXE".to_string(), root.join("shader_cache"), false));
+    if let Some(slug) = managed_data_project(record) {
+        let root = storage_layout::release_dir(&record.install_root, "cache", record.gpu, slug, &record.version);
+        targets.push((format!("Cache {slug}"), root, false));
     } else if record.id.starts_with("cli-sherex-amd-") {
         if let Some(base) = directories::BaseDirs::new() {
             let root = base.data_local_dir().join("sherex-amd");
@@ -564,7 +586,7 @@ pub fn find_launcher(record: &Installation, mode: XboxMode) -> Option<PathBuf> {
 }
 
 pub fn launch_log_path(root: &Path, id: &str) -> PathBuf {
-    root.join("logs").join(format!("{}-launch.log", safe_filename(id)))
+    root.join("Logs").join(format!("{}-launch.log", safe_filename(id)))
 }
 
 /// Últimas `count` linhas de um arquivo, lendo no máximo 2 MiB do final para evitar
@@ -716,6 +738,7 @@ pub fn launch_project(record: &Installation, mode: XboxMode, log_path: &Path, sh
     }
     rotate_log_file(log_path);
     let log = File::create(log_path).with_context(|| format!("Não foi possível criar o log {}", log_path.display()))?;
+    writeln!(&log, "{}", crate::quick_settings::fg_log(&settings_ini_path(record)))?;
     let log_err = log.try_clone()?;
 
     #[cfg(target_os = "windows")]
@@ -814,7 +837,7 @@ pub fn runnerauto_usage_breakdown(root: &Path, installations: &[Installation]) -
         }
     }
     // Recupera uma instalação com runnerauto.json que ainda não esteja no registro local.
-    for parent in [root.to_path_buf(), root.join("ports"), root.join("ports").join("AMD"), root.join("ports").join("NVIDIA")] {
+    for parent in [root.to_path_buf(), root.join("Ports"), root.join("Ports").join("AMD"), root.join("Ports").join("NVIDIA")] {
         if let Ok(entries) = fs::read_dir(&parent) {
             for entry in entries.flatten() {
                 let path = entry.path();
@@ -839,7 +862,7 @@ pub fn runnerauto_usage_breakdown(root: &Path, installations: &[Installation]) -
             .saturating_add(directory_size(&project.join("cache")))
             .saturating_add(directory_size(&project.join("shader_cache")));
     }
-    let shared_cache = directory_size(&root.join("cache"));
+    let shared_cache = directory_size(&root.join("Cache"));
     total = total.saturating_add(shared_cache);
     cache = cache.saturating_add(shared_cache);
     (total, cache)
@@ -1561,10 +1584,10 @@ mod tests {
         fs::write(rec.path.join("cache").join("pipelines.bin"), vec![0u8; 3]).unwrap();
         fs::create_dir_all(rec.path.join("shader_cache")).unwrap();
         fs::write(rec.path.join("shader_cache").join("cache.bin"), vec![0u8; 2]).unwrap();
-        fs::create_dir_all(root.join("cache")).unwrap();
-        fs::write(root.join("cache").join("shared.bin"), vec![0u8; 5]).unwrap();
-        fs::create_dir_all(root.join("logs")).unwrap();
-        fs::write(root.join("logs").join("runnerauto.log"), vec![0u8; 100]).unwrap();
+        fs::create_dir_all(root.join("Cache")).unwrap();
+        fs::write(root.join("Cache").join("shared.bin"), vec![0u8; 5]).unwrap();
+        fs::create_dir_all(root.join("Logs")).unwrap();
+        fs::write(root.join("Logs").join("runnerauto.log"), vec![0u8; 100]).unwrap();
         fs::create_dir_all(root.join(".downloads")).unwrap();
         fs::write(root.join(".downloads").join("temporary.zip"), vec![0u8; 200]).unwrap();
         let breakdown = runnerauto_usage_breakdown(&root, &[rec.clone()]);
@@ -1577,7 +1600,7 @@ mod tests {
     fn usage_counts_cli_engine_ports_in_both_vodka_gpu_groups() {
         let root = temp_dir("usage-cli-ports");
         for (gpu, version, size) in [("NVIDIA", "v0.6.3", 37usize), ("AMD", "v0.7.0", 29usize)] {
-            let engine = root.join("ports").join(gpu).join("VODKA").join(version);
+            let engine = root.join("Ports").join(gpu).join("VODKA").join(version);
             fs::create_dir_all(&engine).unwrap();
             fs::write(engine.join("runnerauto-engine.json"), b"{} ").unwrap();
             fs::write(engine.join("vodka.exe"), vec![0u8; size]).unwrap();
@@ -1595,7 +1618,7 @@ mod tests {
                 let group = crate::project_registry::gpu_group(*gpu).unwrap();
                 let project = integration.project;
                 let exe = integration.executable;
-                let path = root.join("ports").join(group).join(integration.install_folder).join("installed");
+                let path = root.join("Ports").join(group).join(integration.install_folder).join("installed");
             fs::create_dir_all(&path).unwrap();
             let record = ExternalEngineInstallation {
                 project,
@@ -1647,8 +1670,17 @@ mod tests {
         import_save(&rec, &root.join("old")).unwrap();
         assert!(saves_dir(&rec).join("slot1.sav").is_file());
         assert!(profile_dir(&rec).join("storage").join("s.bin").is_file());
-        assert!(!profile_dir(&rec).join("settings.ini").exists(), "settings.ini de outro port não deve ser copiado");
+        assert!(!profile_dir(&rec).join("settings.ini").exists(), "settings.ini de outro projeto não deve ser copiado");
         assert!(has_saves(&rec));
+
+        // Importing again preserves the previous slot under the original GPU and release.
+        fs::write(src.join("saves/slot1.sav"), "new").unwrap();
+        import_save(&rec, &root.join("old")).unwrap();
+        let folder = storage_layout::release_dir(&rec.install_root, storage_layout::SAVE_BACKUPS,
+            rec.gpu, rec.project.slug(), &rec.version);
+        let saved = fs::read_dir(folder).unwrap().next().unwrap().unwrap().path();
+        assert_eq!(fs::read_to_string(saved.join(SAVE_PROFILE).join("saves/slot1.sav")).unwrap(), "a");
+        assert_eq!(fs::read_to_string(saves_dir(&rec).join("slot1.sav")).unwrap(), "new");
 
         // Exportar e reimportar em outra instalação.
         let out = root.join("export");

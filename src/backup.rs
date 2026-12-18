@@ -5,9 +5,14 @@ use std::{fs, path::{Path, PathBuf}};
 
 pub fn dir_for(r: &Installation) -> PathBuf {
     let name = format!("{}-{}", match r.project { crate::ProjectKind::LarpAmd => "larp-amd", crate::ProjectKind::LarpCity => "larpcity", crate::ProjectKind::LarpNeo => "larpcity-neo" }, r.version.trim_start_matches('v'));
-    { let target = crate::storage_layout::release_dir(&r.install_root, "Backup-Preset", r.gpu, r.project.slug(), &r.version);
-    let legacy = r.install_root.join("Backup-Preset").join(ops::safe_filename(&name));
-    if !target.exists() && legacy.exists() { return legacy; }
+    { let target = crate::storage_layout::release_dir(&r.install_root, crate::storage_layout::PRESET_BACKUPS, r.gpu, r.project.slug(), &r.version);
+    let legacy = r.install_root.join(crate::storage_layout::PRESET_BACKUPS).join(ops::safe_filename(&name));
+    if !target.exists() {
+        let previous = crate::storage_layout::release_dir(&r.install_root, "Backup-Preset", r.gpu, r.project.slug(), &r.version);
+        for path in [previous, legacy, r.install_root.join("Backup-Preset").join(ops::safe_filename(&name))] {
+            if crate::is_plain_layout_directory(&path) { return path; }
+        }
+    }
     target }
 }
 

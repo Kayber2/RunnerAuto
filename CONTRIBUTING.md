@@ -24,7 +24,7 @@ No Windows, `cargo check-SHA-256.bat` executa uma verificação focada de compil
 
 - Faça mudanças pequenas e específicas; explique o motivo e o comportamento esperado.
 - Não introduza URLs, checksums, nomes de opções de CLI ou requisitos de hardware sem confirmação na documentação/release do projeto upstream.
-- Não inclua executáveis de jogo nem binários de ports de terceiros no código-fonte do RunnerAuto.
+- Não inclua executáveis de jogo nem binários de projetos de terceiros no código-fonte do RunnerAuto.
 - Preserve os diretórios `LICENSES/`, `assets/` e os avisos de copyright/licença das dependências.
 - Não remova o `LICENSE` principal, notices upstream ou a atribuição ao autor original.
 - Atualize README e os documentos de `docs/` quando alterar comportamento visível ao usuário.
@@ -36,4 +36,4 @@ Forks e versões modificadas devem manter a atribuição **“RunnerAuto — cri
 
 ## Componentes de terceiros
 
-Os ports integrados são projetos independentes. Não altere nem substitua suas licenças, arquivos `NOTICE`, `THIRD-PARTY-NOTICES.md`, checksums ou créditos. Consulte `LICENSES/PORTS-AUTORES.md` antes de alterar uma integração.
+Os projetos integrados são projetos independentes. Não altere nem substitua suas licenças, arquivos `NOTICE`, `THIRD-PARTY-NOTICES.md`, checksums ou créditos. Consulte `LICENSES/PORTS-AUTORES.md` antes de alterar uma integração.

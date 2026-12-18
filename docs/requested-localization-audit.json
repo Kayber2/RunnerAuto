@@ -6,7 +6,7 @@
   ],
   "areas": {
     "storage_page": {
-      "key_count": 30,
+      "key_count": 37,
       "missing": {
         "en-US": [],
         "es-ES": [],
@@ -14,7 +14,7 @@
       }
     },
     "hardware_storage": {
-      "key_count": 4,
+      "key_count": 12,
       "missing": {
         "en-US": [],
         "es-ES": [],
@@ -30,7 +30,7 @@
       }
     },
     "library": {
-      "key_count": 88,
+      "key_count": 21,
       "missing": {
         "en-US": [],
         "es-ES": [],
@@ -38,7 +38,7 @@
       }
     },
     "preset_editor": {
-      "key_count": 57,
+      "key_count": 60,
       "missing": {
         "en-US": [],
         "es-ES": [],
@@ -46,7 +46,7 @@
       }
     },
     "notifications": {
-      "key_count": 38,
+      "key_count": 26,
       "missing": {
         "en-US": [],
         "es-ES": [],
@@ -55,6 +55,78 @@
     },
     "filters": {
       "key_count": 14,
+      "missing": {
+        "en-US": [],
+        "es-ES": [],
+        "pt-BR": []
+      }
+    },
+    "automatic_save_backups": {
+      "key_count": 10,
+      "missing": {
+        "en-US": [],
+        "es-ES": [],
+        "pt-BR": []
+      }
+    },
+    "library_actions": {
+      "key_count": 30,
+      "missing": {
+        "en-US": [],
+        "es-ES": [],
+        "pt-BR": []
+      }
+    },
+    "version_history": {
+      "key_count": 11,
+      "missing": {
+        "en-US": [],
+        "es-ES": [],
+        "pt-BR": []
+      }
+    },
+    "uninstall": {
+      "key_count": 13,
+      "missing": {
+        "en-US": [],
+        "es-ES": [],
+        "pt-BR": []
+      }
+    },
+    "project_links": {
+      "key_count": 3,
+      "missing": {
+        "en-US": [],
+        "es-ES": [],
+        "pt-BR": []
+      }
+    },
+    "library_view": {
+      "key_count": 18,
+      "missing": {
+        "en-US": [],
+        "es-ES": [],
+        "pt-BR": []
+      }
+    },
+    "version_panel": {
+      "key_count": 45,
+      "missing": {
+        "en-US": [],
+        "es-ES": [],
+        "pt-BR": []
+      }
+    },
+    "install_details": {
+      "key_count": 1,
+      "missing": {
+        "en-US": [],
+        "es-ES": [],
+        "pt-BR": []
+      }
+    },
+    "recovery": {
+      "key_count": 16,
       "missing": {
         "en-US": [],
         "es-ES": [],
@@ -141,7 +213,7 @@
           "game_settings.rs",
           "jaxe_catalog.rs"
         ],
-        "Pictures generated between the title's frames (2x, 3x, 4x, 5x, 6x or 8x; FSR makes one). Needs DLSS or FSR upscaling. The port decides which values it runs.": [
+        "Pictures generated between the title's frames (2x, 3x, 4x, 5x, 6x or 8x; FSR makes one). Needs DLSS or FSR upscaling. The project decides which values it runs.": [
           "game_settings.rs"
         ],
         "What generates the pictures between the title's frames: NVIDIA DLSS frame generation, or AMD FSR's. Either works with either upscaler.": [

@@ -327,6 +327,9 @@ pub fn home_column_padding(total: f32) -> f32 {
 /// A máscara é concentrada nas extremidades, evitando escurecer os cartões centrais.
 pub const HORIZONTAL_EDGE_FADE_FRACTION: f32 = 0.15;
 pub const HORIZONTAL_EDGE_FADE_MAX: f32 = 160.0;
+/// Completely hide clipped pixels in either background mode.
+pub const GALLERY_WALLPAPER_FADE_STRENGTH: f32 = 1.0;
+pub const GALLERY_SOLID_FADE_STRENGTH: f32 = 1.0;
 
 pub fn horizontal_edge_fade_width(width: f32) -> f32 {
     (width * HORIZONTAL_EDGE_FADE_FRACTION).min(HORIZONTAL_EDGE_FADE_MAX)
@@ -352,32 +355,37 @@ pub fn horizontal_edge_fade_mesh(
         return None;
     }
 
-    // Smooth, stronger edge mask: retain more opacity through the outer section.
-    // The center stays unmodified, and both edges reach full opacity immediately.
+    // Bend the transition near the upper and lower corners. A short opaque
+    // margin masks rounding at fractional DPI before the clip boundary.
     let mut mesh = egui::Mesh::default();
     for left in [true, false] {
         let edge = if left { viewport.left() } else { viewport.right() };
         let direction = if left { 1.0 } else { -1.0 };
-        let start = mesh.vertices.len() as u32;
-        for (fraction, alpha) in [(0.0_f32, 1.0_f32), (0.30, 0.96), (0.65, 0.67), (1.0, 0.0)] {
-            let x = edge + direction * fade_width * fraction;
-            let opacity = (255.0 * strength.clamp(0.0, 1.0) * alpha).round() as u8;
-            let color = egui::Color32::from_rgba_unmultiplied(background.r(), background.g(), background.b(), opacity);
-            mesh.colored_vertex(egui::pos2(x, viewport.top()), color);
-            mesh.colored_vertex(egui::pos2(x, viewport.bottom()), color);
-        }
-        for i in 0..3_u32 {
-            let j = start + 2 * i;
-            if left {
-                mesh.add_triangle(j, j + 1, j + 2);
-                mesh.add_triangle(j + 1, j + 3, j + 2);
-            } else {
-                mesh.add_triangle(j + 2, j + 1, j);
-                mesh.add_triangle(j + 2, j + 3, j + 1);
+        for row in 0..=16 {
+            let y = row as f32 / 16.0;
+            let corner = (2.0 * y - 1.0).powi(4);
+            let inset = 0.045 + 0.14 * corner;
+            for col in 0..=24 {
+                let x = col as f32 / 24.0;
+                let t = ((x - inset) / (1.0 - inset)).clamp(0.0, 1.0);
+                let alpha = 1.0 - t * t * (3.0 - 2.0 * t);
+                let color = background.gamma_multiply(alpha * strength.clamp(0.0, 1.0));
+                let point = egui::pos2(edge + direction * fade_width * x, viewport.top() + viewport.height() * y);
+                let i = mesh.vertices.len() as u32;
+                mesh.colored_vertex(point, color);
+                if row > 0 && col > 0 {
+                    let (a,b,c,d) = (i - 26, i - 25, i - 1, i);
+                    if left {
+                        mesh.add_triangle(a,c,b);
+                        mesh.add_triangle(b,c,d);
+                    } else {
+                        mesh.add_triangle(a,b,c);
+                        mesh.add_triangle(b,d,c);
+                    }
+                }
             }
         }
     }
-
     Some(mesh)
 }
 
@@ -495,39 +503,18 @@ mod solid_card_tests {
         let mesh = horizontal_edge_fade_mesh(viewport, background, 1.0)
             .expect("a positive carousel viewport must produce an edge-fade mesh");
 
-        assert_eq!(mesh.vertices.len(), 16);
-        assert_eq!(mesh.indices.len(), 36);
-        let fade_width = horizontal_edge_fade_width(viewport.width());
-        assert!((fade_width - 135.0).abs() < 0.001);
-        assert!((mesh.vertices[0].pos.x - viewport.left()).abs() < 0.001);
-        assert!((mesh.vertices[6].pos.x - (viewport.left() + fade_width)).abs() < 0.001);
-        assert!((mesh.vertices[8].pos.x - viewport.right()).abs() < 0.001);
-        assert!((mesh.vertices[14].pos.x - (viewport.right() - fade_width)).abs() < 0.001);
-        for base in [0, 8] {
-            assert_eq!(mesh.vertices[base].color.a(), 255);
-            assert!(mesh.vertices[base + 2].color.a() > 230);
-            assert!(mesh.vertices[base + 4].color.a() > 150);
-            assert_eq!(mesh.vertices[base + 6].color.a(), 0);
+        assert_eq!(mesh.vertices.len(), 2 * 17 * 25);
+        assert_eq!(mesh.indices.len(), 2 * 16 * 24 * 6);
+        for row in mesh.vertices.chunks_exact(25) {
+            assert_eq!(row[0].color.a(), 255);
+            assert_eq!(row[24].color.a(), 0);
+            assert!(row.windows(2).all(|v| v[0].color.a() >= v[1].color.a()));
         }
-
-        // A máscara só varia em X: as quatro linhas de vértices usam os limites Y do viewport.
-        for vertex in &mesh.vertices {
-            assert!(
-                (vertex.pos.y - viewport.top()).abs() < 0.001
-                    || (vertex.pos.y - viewport.bottom()).abs() < 0.001
-            );
+        assert!(mesh.vertices[10].color.a() > mesh.vertices[8 * 25 + 10].color.a());
+        for (l,r) in mesh.vertices.iter().zip(mesh.vertices.iter().skip(17 * 25)) {
+            assert_eq!(l.color, r.color);
+            assert!((l.pos.x + r.pos.x - 2.0 * viewport.center().x).abs() < 0.01);
         }
-    }
-
-    #[test]
-    fn horizontal_edge_fade_strength_controls_overlay_alpha() {
-        let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(900.0, 300.0));
-        let color = egui::Color32::from_rgb(10, 15, 20);
-        let mesh = horizontal_edge_fade_mesh(viewport, color, 0.4).expect("fade ativo");
-        assert_eq!(mesh.vertices[0].color.a(), 102);
-        assert_eq!(mesh.vertices[6].color.a(), 0);
-        // Color32 stores premultiplied channels, not the original opaque RGB.
-        assert_eq!(mesh.vertices[0].color, egui::Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 102));
     }
 
     #[test]

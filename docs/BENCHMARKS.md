@@ -7,7 +7,7 @@ A coluna **HARDWARE → REFERÊNCIAS DO PROJETO** é alimentada por `data/benchm
 Para atualizar os dados manualmente:
 
 1. Edite `data/benchmarks.json` no código-fonte.
-2. Preserve um objeto por port e mantenha o nome igual ao cartão do catálogo (a comparação não diferencia maiúsculas/minúsculas).
+2. Preserve um objeto por projeto e mantenha o nome igual ao cartão do catálogo (a comparação não diferencia maiúsculas/minúsculas).
 3. Preencha os campos com números ou texto. Use `N/A` quando a informação não estiver disponível; faixas, unidades e observações de memória devem permanecer como texto.
 4. Valide o arquivo como JSON e gere uma nova build do RunnerAuto.
 
@@ -43,4 +43,4 @@ Os valores exibidos são referências declaradas para os projetos, não telemetr
 
 ## Atualização do catálogo
 
-Os nove ports foram atualizados conforme o arquivo fornecido. Campos opcionais `playability` (número ou texto) e `version` (texto) são aceitos pelo parser; o HUD existente não foi redesenhado. Os tokens inválidos `93%` e `95%` foram normalizados para números 93 e 95.
+Os nove projetos foram atualizados conforme o arquivo fornecido. Campos opcionais `playability` (número ou texto) e `version` (texto) são aceitos pelo parser; o HUD existente não foi redesenhado. Os tokens inválidos `93%` e `95%` foram normalizados para números 93 e 95.

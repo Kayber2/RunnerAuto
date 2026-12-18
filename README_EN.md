@@ -1,13 +1,13 @@
 <p align="center"><img src="assets/icons/runnerauto.png" width="120" alt="RunnerAuto"></p>
 <h1 align="center">RunnerAuto</h1>
-<p align="center">Open-source manager for game ports and compatibility runtimes</p>
+<p align="center">Open-source manager for game projects and compatibility runtimes</p>
 <p align="center"><img src="https://img.shields.io/github/v/release/Kayber2/RunnerAuto?color=13A984" alt="Latest release"> <img src="https://img.shields.io/badge/Rust-orange" alt="Rust"> <img src="https://img.shields.io/badge/egui%2Feframe-purple" alt="egui/eframe"> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a></p>
 <p align="center"><a href="README.md">Português</a> · <a href="README_EN.md">English</a> · <a href="README_ES.md">Español</a></p>
 <p align="center"><a href="https://github.com/Kayber2/RunnerAuto/releases"><img src="https://img.shields.io/badge/RunnerAuto-Download-13F9C0?style=for-the-badge&amp;logo=github&amp;logoColor=black" alt="Download RunnerAuto"></a></p>
 <p align="center">Windows 10/11 x64 · Linux x86_64 (experimental)</p>
 <p align="center"><a href="#player">Player / End user</a> · <a href="#developer">Developer / Dev</a></p>
 
-**RunnerAuto** is a desktop application built with **Rust** and **egui/eframe**. It brings together release catalogs, downloads, installation, updates, configuration, save management, cache tools and diagnostics for independent game compatibility ports.
+**RunnerAuto** is a desktop application built with **Rust** and **egui/eframe**. It brings together release catalogs, downloads, installation, updates, configuration, save management, cache tools and diagnostics for independent game compatibility projects.
 
 > [!NOTE]
 > **Original attribution**
@@ -16,7 +16,7 @@
 
 ## About the project
 
-RunnerAuto automates repetitive port management tasks. It queries each project’s configured sources and downloads packages on demand. **It does not include or supply original game files.** Use only legitimately obtained content whose use is permitted by applicable licenses and law.
+RunnerAuto automates repetitive project management tasks. It queries each project’s configured sources and downloads packages on demand. **It does not include or supply original game files.** Use only legitimately obtained content whose use is permitted by applicable licenses and law.
 
 - Project and release catalog with operating system and GPU filters.
 - Installation and updates from configured package sources.
@@ -101,11 +101,11 @@ Explore performance profiles and graphics settings available for the selected en
 ### Requirements and compatibility
 
 - **Windows 10/11 x64** is the primary platform; the listed installers are for Windows.
-- **Linux** support is partial. LarpCity has a dedicated path, subject to release and dependencies. Full port, tray and installer parity is not guaranteed.
+- **Linux** support is partial. LarpCity has a dedicated path, subject to release and dependencies. Full project, tray and installer parity is not guaranteed.
 - Internet is required for remote catalogs, downloads and update checks. Installed projects and local settings remain accessible offline where supported.
-- A legitimate copy of the game, disk space and a GPU/CPU compatible with the selected port.
+- A legitimate copy of the game, disk space and a GPU/CPU compatible with the selected project.
 
-### Features and recent 1.0.0 improvements
+### Features and recent 1.0.1 improvements
 
 | Feature | What it offers players |
 | --- | --- |
@@ -119,12 +119,26 @@ Explore performance profiles and graphics settings available for the selected en
 | SHA-256 integrity | Automatic package verification when a usable upstream hash exists. |
 | Offline mode | Access local installations and settings without blocking the interface when offline. |
 | UI | Portuguese, English and Spanish, light/dark themes, notifications and diagnostics. |
-| Rollback (experimental) | Restore valid local snapshots for LarpCity, LarpCity Neo and Larp AMD; unavailable for the other six ports. |
+| Rollback (experimental) | Version history restores local snapshots for the Larp family and activates compatible local versions for the six external projects. |
 | Portable presets | Individual or bundled JSON import and export for compatible adapters. |
 | RunnerAuto updates | Check launcher releases and prepare eligible Windows installers with integrity verification. |
 | Reference benchmarks | FPS, fidelity, memory and playability from available local catalog data; not real-time telemetry. |
 
 Smart modes depend on the engine and platform. Recent changes reflect documentation and implementation history, not certified performance or exhaustive testing.
+
+
+
+### What is new in 1.0.1
+
+- Restore saves across releases by date and time; independently choose to reuse the previous cache or start clean across all nine projects. Existing backups are retained; cross-release compatibility depends on the game.
+- Check save snapshots before launch, every five minutes during play and at session end; skip unchanged data and record results in `save-backup.log`.
+- Separate backups into `Backup/Save` and `Backup/Preset` by GPU, project and release; migrate without merging conflicting snapshots.
+- Sort projects by storage usage and report Cache, Game Cache, Data, Project, Logs, Download and Backup separately.
+- Local Library artwork and wordmarks, name search (Ctrl+F), selections retained across searches, bulk selection of visible matches, portable preset toolbar actions and game path aligned with the folder button.
+- Restore the last custom profile from the header or Profile panel; refine Sport, Normal and Quality. Sport sets draw distance to 50% and pedestrian and traffic density to 25% where supported. Pass the selected render scale to Sherex AMD.
+- Larp frame generator selector; 2x, 3x and 4x after explicit generator selection. Automatic clears the manual multiplier; changing multipliers preserves the generator. Engines may ignore or cap unsupported requests. Log the requested generator and multiplier.
+- Experimental 120 FPS limit for VODKA, Sherex AMD, KOVAK and SHADDER; Default resets managed graphics settings including upscaler and frame generator. Pass Sherex AMD frame generation overrides separately from upscaling.
+- Check stable releases at startup and open the updater from the notification; refine RTX detection, graphics filtering and carousel fading with or without a custom background, using curved gradients through the clipping boundary.
 
 ### Available projects
 
@@ -140,7 +154,7 @@ Smart modes depend on the engine and platform. Recent changes reflect documentat
 | Project-Kovak | Windows x64 · NVIDIA / AMD; experimental Radeon. |
 | SHADDER | Windows x64 · AMD / NVIDIA, depending on release. |
 
-Package availability, upscaling and graphics features depend on the engine release, GPU and drivers. See [Ports and compatibility](docs/PORTS-E-COMPATIBILIDADE.md).
+Package availability, upscaling and graphics features depend on the engine release, GPU and drivers. See [Projects and compatibility](docs/PORTS-E-COMPATIBILIDADE.md).
 
 ### Quick help
 
@@ -160,11 +174,11 @@ Package availability, upscaling and graphics features depend on the engine relea
 
 ### System architecture and engineering
 
-The shared core coordinates project registration, release discovery, installation detection, destination preflight and installation worker dispatch. Downloads, integrity and extraction use common services. Adapters retain engine-specific SDKs, runtimes, configuration and launch; update, rollback and UI unification remains incremental.
+The shared core coordinates project registration, release discovery, installation detection, destination preflight and installation worker dispatch. Downloads, integrity and extraction use common services. Adapters retain engine-specific SDKs, runtimes, configuration and launch. All nine projects share the Versions panel and the installed projects list.
 
 ![RunnerAuto system architecture](assets/SystemArchitectureEngineering-v1.0.webp)
 
-![Port operational flow](assets/workflow-v1.0.webp)
+![Restoring a local version](assets/workflow-v1.0.webp)
 
 These figures are conceptual views of the 1.0.0 architecture; Larp-family rollback and Windows edge docking are experimental.
 
@@ -188,7 +202,7 @@ For Linux x86_64, run `bash build_linux.sh --install-deps` (Ubuntu/Debian) and `
 
 ### Organization and integrity
 
-- Windows installations: `C:\Games\RunnerAuto\ports\AMD` and `C:\Games\RunnerAuto\ports\NVIDIA` where applicable; presets, saves, cache and logs follow engine-specific integrations.
+- Windows installations: `C:\Games\RunnerAuto\Ports\AMD` and `C:\Games\RunnerAuto\Ports\NVIDIA` where applicable; presets, saves, cache and logs follow engine-specific integrations.
 - SHA-256 validation is enabled by default under **Preferences → Behavior**. It compares the published digest before extraction when available. A mismatch blocks installation; a missing hash produces a warning and no badge.
 - A successful comparison creates `runnerauto-integrity.json`. It records validation at installation time, not subsequent file changes. Turning off the preference skips the comparison.
 - Shared core and engine adapters retain upstream SDKs, dependencies and launch requirements. Presets and capabilities are not necessarily equivalent across engines.
@@ -196,7 +210,7 @@ For Linux x86_64, run `bash build_linux.sh --install-deps` (Ubuntu/Debian) and `
 
 ### Documentation, testing and contribution
 
-[FEATURES — English](FEATURES_EN.md) · [Português](FEATURES.md) · [Español](FEATURES_ES.md) · [Contributing](CONTRIBUTING.md) · [SHA-256](docs/INTEGRIDADE-SHA256-E-APOIO.md) · [Port credits](LICENSES/PORTS-AUTORES.md)
+[FEATURES — English](FEATURES_EN.md) · [Português](FEATURES.md) · [Español](FEATURES_ES.md) · [Contributing](CONTRIBUTING.md) · [SHA-256](docs/INTEGRIDADE-SHA256-E-APOIO.md) · [Project credits](LICENSES/PORTS-AUTORES.md)
 
 #### Additional documentation
 
@@ -217,14 +231,14 @@ Original RunnerAuto code is distributed under the **MIT License**. The original 
 >
 > As a voluntary acknowledgment, modified versions are encouraged to retain the statement **“RunnerAuto — originally created by Kayber”**, identify new contributors and describe their changes. This request adds no conditions to the MIT License. The license requires retaining the copyright and permission notices in copies or substantial portions of the software. See `LICENSE`.
 
-The RunnerAuto MIT License applies to its own code released under that license. Third-party components, dependencies, ports, games, trademarks and other materials remain subject to their respective rights, licenses and terms. Catalog inclusion does not imply redistribution permission, approval or partnership. Retain applicable third-party notices.
+The RunnerAuto MIT License applies to its own code released under that license. Third-party components, dependencies, projects, games, trademarks and other materials remain subject to their respective rights, licenses and terms. Catalog inclusion does not imply redistribution permission, approval or partnership. Retain applicable third-party notices.
 
 ### ☕ Support the project
 
 RunnerAuto is an independent open-source project. Voluntary contributions help maintain its code and infrastructure.
 
 <p align="center"><a href="https://ko-fi.com/runnerauto"><img src="https://img.shields.io/badge/Ko--fi-Support%20via%20Ko--fi-FF5E5B?style=for-the-badge&amp;logo=ko-fi&amp;logoColor=white" height="42" alt="Support via Ko-fi"></a></p>
-<p align="center"><sub>Support does not purchase games, ports, exclusive access or guarantees of support, updates or services.</sub></p>
+<p align="center"><sub>Support does not purchase games, projects, exclusive access or guarantees of support, updates or services.</sub></p>
 
 **Legal notice and limitations:** RunnerAuto is an independent project, not affiliated with, sponsored or endorsed by Rockstar Games or Take-Two Interactive. Third-party names and trademarks belong to their respective owners. The software is provided as is under the applicable license, without additional warranties and subject to mandatory statutory rights. Compatibility, availability and performance vary with projects and environments. Check applicable licenses and terms before downloading or running third-party content. SHA-256 comparison does not establish absence of malware, independent authenticity or legal authorization of a package. Substantiated third-party rights concerns may be sent through the repository contact channel without publicly sharing personal information or protected material.
 

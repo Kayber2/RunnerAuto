@@ -16,8 +16,8 @@ The RA monogram is custom RunnerAuto brand artwork. The current wordmark uses Po
 
 ## Language picker flags
 
-The language picker uses local, simplified SVG redraws named with ISO 3166-1 alpha-2 country codes. **Reference and credit:** [hampusborgos/country-flags](https://github.com/hampusborgos/country-flags/tree/main/svg), by Hampus Borgos. The upstream README states that the flag representations are public domain and that the source renders were taken from Wikimedia Commons; it also notes that local restrictions may apply to national symbols. The SVGs in this distribution are simplified project-local redraws, not copies of upstream files. See [`assets/icons/flags/README.md`](assets/icons/flags/README.md).
+The language picker uses local, simplified SVG redraws named with ISO 3166-1 alpha-2 country codes. **Reference and credit:** [hampusborgos/country-flags](https://github.com/hampusborgos/country-flags/tree/main/svg), by Hampus Borgos. The upstream README states that the flag representations are public domain and that the source renders were taken from Wikimedia Commons; it also notes that local restrictions may apply to national symbols. The SVGs in this distribution are simplified project-local redraws, not copies of upstream files. See [`assets/icons/flags/README.md`](../assets/icons/flags/README.md).
 
 ## Scope and non-affiliation
 
-The MIT license for RunnerAuto applies to the application's own code, not to third-party projects, game files, trademarks, external executables or ports managed by the app. RunnerAuto is not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.
+The MIT license for RunnerAuto applies to the application's own code, not to third-party projects, game files, trademarks, external executables or projects managed by the app. RunnerAuto is not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.

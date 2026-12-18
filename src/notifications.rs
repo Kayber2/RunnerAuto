@@ -27,6 +27,7 @@ pub struct AppNotification {
     pub message: String,
     pub kind: NotificationKind,
     pub created_at: Instant,
+    pub app_update_tag: Option<String>,
 }
 
 /// Máximo de eventos guardados; o mais antigo sai quando a lista lota.
@@ -62,10 +63,18 @@ impl NotificationLedger {
             message,
             kind,
             created_at: Instant::now(),
+            app_update_tag: None,
         });
         self.entries.truncate(MAX_ENTRIES);
         self.unread = self.unread.saturating_add(1).min(99);
         true
+    }
+
+    pub fn push_app_update(&mut self, locale: crate::i18n::UiLocale, tag: &str) {
+        let message = crate::i18n::ui_message(locale, "RunnerAuto {version} is available. Click to view the update.", &[("version", tag)]);
+        if self.push(NotificationKind::Info, message) {
+            self.entries[0].app_update_tag = Some(tag.to_owned());
+        }
     }
 
     pub fn entries(&self) -> &[AppNotification] {
@@ -110,6 +119,10 @@ impl NotificationLedger {
         let en = "{updates} installation(s) have a new version available.";
         let es = "{updates} instalación(es) tienen una nueva versión disponible.";
         for entry in &mut self.entries {
+            if let Some(tag) = &entry.app_update_tag {
+                entry.message = crate::i18n::ui_message(locale, "RunnerAuto {version} is available. Click to view the update.", &[("version", tag.as_str())]);
+                continue;
+            }
             if entry.kind != NotificationKind::Info { continue; }
             let current_message = entry.message.clone();
             // Procura o número em qualquer posição da frase.
@@ -133,6 +146,19 @@ impl NotificationLedger {
 mod tests {
     use super::{NotificationKind, NotificationLedger};
     use crate::i18n::UiLocale;
+    #[test]
+    fn app_update_notice_keeps_action_target_when_locale_changes() {
+        let mut ledger = NotificationLedger::default();
+        ledger.push_app_update(UiLocale::En, "v1.0.1");
+        assert_eq!(ledger.unread(), 1);
+        assert_eq!(ledger.entries()[0].app_update_tag.as_deref(), Some("v1.0.1"));
+        ledger.retranslate_update_notice(UiLocale::PtBr);
+        assert_eq!(ledger.entries()[0].message, "RunnerAuto v1.0.1 disponível. Clique para ver a atualização.");
+        ledger.retranslate_update_notice(UiLocale::Es);
+        assert_eq!(ledger.entries()[0].app_update_tag.as_deref(), Some("v1.0.1"));
+        assert_eq!(ledger.entries()[0].message, "RunnerAuto v1.0.1 disponible. Pulsa para ver la actualización.");
+    }
+
     #[test]
     fn update_notice_retranslates_between_three_locales_and_keeps_count() {
         let mut ledger = NotificationLedger::default();

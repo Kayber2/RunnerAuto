@@ -10,11 +10,11 @@ A release não publicou um digest SHA-256 compatível na API nem um arquivo de c
 
 ## SHA-256 divergente
 
-O hash do arquivo não corresponde ao valor publicado. Não force a instalação. Exclua o arquivo e tente baixar novamente a partir da release oficial. Se persistir, reporte o problema ao mantenedor do port.
+O hash do arquivo não corresponde ao valor publicado. Não force a instalação. Exclua o arquivo e tente baixar novamente a partir da release oficial. Se persistir, reporte o problema ao mantenedor do projeto.
 
 ## Jogo não encontrado
 
-Configure **Pasta do Game** na tela Instalados. Selecione a pasta que contém `game_scarlett_master.exe`; não selecione somente a pasta do launcher/port.
+Configure **Pasta do Game** na tela Instalados. Selecione a pasta que contém `game_scarlett_master.exe`; não selecione somente a pasta do launcher ou projeto.
 
 ## GPU ou sistema incompatível
 

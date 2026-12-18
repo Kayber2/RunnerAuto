@@ -226,9 +226,10 @@ pub fn discovery_candidates(root: &Path) -> Vec<DiscoveryCandidate> {
     for integration in EXTERNAL_PROJECTS {
         for gpu in integration.supported_gpus {
             let Some(group) = gpu_group(*gpu) else { continue; };
-            let project_root = root.join("ports").join(group).join(integration.install_folder);
+            let project_root = root.join("Ports").join(group).join(integration.install_folder);
             let Ok(entries) = std::fs::read_dir(&project_root) else { continue; };
             for entry in entries.flatten() {
+                if entry.file_name().to_string_lossy().starts_with(".runnerauto-") { continue; }
                 let path = entry.path();
                 let Ok(metadata) = std::fs::symlink_metadata(&path) else { continue; };
                 if metadata.is_dir() && !metadata.file_type().is_symlink() {
@@ -314,7 +315,7 @@ mod tests {
         for entry in EXTERNAL_PROJECTS {
             for gpu in entry.supported_gpus {
                 let group = gpu_group(*gpu).unwrap();
-                std::fs::create_dir_all(root.join("ports").join(group).join(entry.install_folder).join("v-test")).unwrap();
+                std::fs::create_dir_all(root.join("Ports").join(group).join(entry.install_folder).join("v-test")).unwrap();
             }
         }
         let candidates = discovery_candidates(&root);

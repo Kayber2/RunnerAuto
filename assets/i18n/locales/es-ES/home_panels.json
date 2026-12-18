@@ -1,8 +1,8 @@
 {
-  "6x and 8x also depend on the port version accepting the value.": "6x y 8x también dependen de que la versión del port acepte el valor.",
+  "6x and 8x also depend on the project version accepting the value.": "6x y 8x también dependen de que la versión del proyecto acepte el valor.",
   "ALTERNATE SOURCE": "FUENTE ALTERNATIVA",
   "ALTERNATIVE SOURCE": "FUENTE ALTERNATIVA",
-  "AMD port derived from VODKA; supported profiles and settings are applied by RunnerAuto without opening the graphical launcher.": "Port AMD derivado de VODKA; RunnerAuto aplica los perfiles y opciones compatibles sin abrir el launcher gráfico.",
+  "AMD project derived from VODKA; supported profiles and settings are applied by RunnerAuto without opening the graphical launcher.": "Proyecto AMD derivado de VODKA; RunnerAuto aplica los perfiles y opciones compatibles sin abrir el launcher gráfico.",
   "Automatic": "Automático",
   "Average FPS": "FPS promedio",
   "Average FPS recorded in benchmarks.json. Not real-time FPS on this computer.": "FPS promedio informado en benchmarks.json. No es FPS en tiempo real en este equipo.",
@@ -101,7 +101,6 @@
   "Update": "Actualizar",
   "Upscaling": "Reescalado",
   "Upscaling mode": "Modo de reescalado",
-  "Use local file": "Usar archivo local",
   "VODKA 0.7.6: native maximum 4x; FSR and XeSS on AMD, 2x. 8x is not available in this version.": "VODKA 0.7.6: máximo nativo 4x; FSR y XeSS en AMD, 2x. 8x no está disponible en esta versión.",
   "VODKA on Radeon is experimental: requires RDNA2+ (RX 6000/7000/9000), AVX2, and stable release v0.7.0+.": "VODKA en Radeon es experimental: requiere RDNA2+ (RX 6000/7000/9000), AVX2 y una versión estable v0.7.0 o posterior.",
   "VODKA requires an x64 CPU with AVX2. Installation is blocked on this processor.": "VODKA requiere una CPU x64 con AVX2. La instalación está bloqueada en este procesador.",

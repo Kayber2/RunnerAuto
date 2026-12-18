@@ -1,4 +1,4 @@
-# Ports integrados e compatibilidade
+# Projetos integrados e compatibilidade
 
 A integração e a disponibilidade dependem das releases publicadas pelos mantenedores upstream. Verifique sempre as notas e os requisitos da versão escolhida.
 
@@ -18,4 +18,4 @@ O RunnerAuto não garante que toda release futura continue compatível. O reposi
 
 ## Independência e licenças
 
-Cada port mantém autor, mantenedor, marca e licença próprios. A licença MIT do RunnerAuto não cobre esses projetos. Consulte `LICENSES/PORTS-AUTORES.md` e mantenha os arquivos `LICENSE`, `NOTICE` e `THIRD-PARTY-NOTICES` recebidos no pacote.
+Cada projeto mantém autor, mantenedor, marca e licença próprios. A licença MIT do RunnerAuto não cobre esses projetos. Consulte `LICENSES/PORTS-AUTORES.md` e mantenha os arquivos `LICENSE`, `NOTICE` e `THIRD-PARTY-NOTICES` recebidos no pacote.

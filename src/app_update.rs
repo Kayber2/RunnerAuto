@@ -23,8 +23,20 @@ pub(super) struct State {
     dialog: bool,
     message: String,
     failed: bool,
+    last_notified_tag: Option<String>,
 }
-impl State { pub(super) fn dialog_open(&self) -> bool { self.dialog } }
+impl State {
+    pub(super) fn dialog_open(&self) -> bool { self.dialog }
+    fn can_install(&self) -> bool {
+        cfg!(all(windows, target_arch = "x86_64"))
+            && self.release.as_ref().is_some_and(|r| !r.installers.is_empty())
+    }
+    fn should_notify(&mut self, tag: &str) -> bool {
+        if self.last_notified_tag.as_deref() == Some(tag) { return false; }
+        self.last_notified_tag = Some(tag.to_owned());
+        true
+    }
+}
 fn version(tag: &str) -> Option<[u64; 3]> {
     let tag = tag.strip_prefix('v').unwrap_or(tag);
     let parts: Vec<_> = tag.split('.').collect();
@@ -118,14 +130,17 @@ fn backup(staged: Staged, config: UserConfig) -> Result<Staged> {
     for r in &config.installations {
         roots.push(r.install_root.clone());
         let profile = ops::profile_dir_readonly(r);
-        sources.extend(["saves", "storage", "settings.ini", "settings.ini.bak"].iter().map(|name| profile.join(name)));
+        sources.extend(["saves", "storage", "settings.ini", "settings.ini.bak", "runnerauto-graphics-profile.json", "menu_style.ini"].iter().map(|name| profile.join(name)));
     }
     for r in &config.external_engine_installations {
         roots.push(storage_layout::engine_root(&config.install_root, r).to_path_buf());
         let profile = ops::profile_dir_readonly(&external_engine_as_installation(r, &config.install_root));
-        sources.extend(["saves", "storage", "settings.ini", "settings.ini.bak"].iter().map(|name| profile.join(name)));
+        sources.extend(["saves", "storage", "settings.ini", "settings.ini.bak", "runnerauto-graphics-profile.json", "menu_style.ini"].iter().map(|name| profile.join(name)));
     }
-    for root in roots { sources.push(root.join("Backup-Preset")); }
+    for root in roots {
+        sources.push(root.join(storage_layout::PRESET_BACKUPS));
+        sources.push(root.join("Backup-Preset"));
+    }
     let mut seen = HashSet::new();
     for source in sources {
         if !source.try_exists()? { continue; }
@@ -207,6 +222,37 @@ fn schedule(staged: &Staged) -> Result<()> {
 fn schedule(_: &Staged) -> Result<()> { bail!("A atualização por instalador é exclusiva do Windows.") }
 
 impl RunnerAutoApp {
+    /// Shared startup/manual check. Network failure never blocks the local library.
+    pub(super) fn start_app_update_check(&mut self, ctx: &egui::Context) {
+        if self.app_update.check.is_some() || self.app_update.download.is_some()
+            || self.app_update.snapshot.is_some() || self.app_update.dialog { return; }
+        self.app_update.message = self.tr_source("Checking official releases...");
+        self.app_update.failed = false;
+        self.app_update.release = None;
+        self.app_update.selected = None;
+        self.app_update.staged = None;
+        let (tx, rx) = mpsc::channel();
+        self.app_update.check = Some(rx);
+        let ctx = ctx.clone();
+        thread::spawn(move || {
+            let _ = tx.send(latest().map_err(|e| format!("{e:#}")));
+            ctx.request_repaint();
+        });
+    }
+
+    /// Notification and About use one updater state and the existing installer dialog.
+    pub(super) fn activate_app_update_notice(&mut self, tag: &str) {
+        if self.app_update.release.as_ref().is_some_and(|r| r.tag == tag)
+            && self.app_update.can_install() {
+            self.app_update.dialog = true;
+        } else {
+            self.screen = Screen::Settings;
+            self.preferences_tab = PreferencesTab::About;
+        }
+        self.show_notifications = false;
+        self.notifications.mark_read();
+    }
+
     pub(super) fn poll_app_update(&mut self, ctx: &egui::Context) {
         if let Some(rx) = &self.app_update.check {
             let result = match rx.try_recv() {
@@ -225,6 +271,9 @@ impl RunnerAutoApp {
                         } else {
                             self.tr("{tag} disponível no GitHub oficial.", "{tag} is available on the official GitHub.", "{tag} está disponible en el GitHub oficial.").replace("{tag}", &release.tag)
                         };
+                        if self.app_update.should_notify(&release.tag) {
+                            self.notifications.push_app_update(self.locale, &release.tag);
+                        }
                         self.app_update.release = Some(release);
                     }
                     Ok(None) => self.app_update.message = self.tr_source("You are on the latest stable version.").into(),
@@ -277,8 +326,7 @@ impl RunnerAutoApp {
         let checking = self.app_update.check.is_some();
         let downloading = self.app_update.download.is_some();
         let backing_up = self.app_update.snapshot.is_some();
-        let can_install = cfg!(all(windows, target_arch = "x86_64"))
-            && self.app_update.release.as_ref().is_some_and(|r| !r.installers.is_empty());
+        let can_install = self.app_update.can_install();
         let available = self.app_update.release.is_some();
         let idle = !self.working && !self.game_workload_active();
         let busy = checking || downloading || backing_up;
@@ -320,14 +368,7 @@ impl RunnerAutoApp {
             if install_action {
                 self.app_update.dialog = true;
             } else {
-                self.app_update.message = self.tr_source("Checking official releases...").into();
-                self.app_update.failed = false;
-                // Invalidate any stale selection before querying another release.
-                self.app_update.release = None;
-                self.app_update.selected = None;
-                self.app_update.staged = None;
-                let (tx, rx) = mpsc::channel(); self.app_update.check = Some(rx);
-                thread::spawn(move || { let _ = tx.send(latest().map_err(|e| format!("{e:#}"))); });
+                self.start_app_update_check(ui.ctx());
             }
         }
     }
@@ -341,7 +382,7 @@ impl RunnerAutoApp {
         let closed = style::modal(ctx, &pal, "runnerauto-update", &self.tr_source("RunnerAuto update"), 550.0, |ui| {
             ui.label(RichText::new(format!("v{} → {}", env!("CARGO_PKG_VERSION"), release.tag)).font(style::sans_medium(24.0)).color(pal.text_primary));
             ui.label(style::body(&pal, &self.tr_source("The official installer starts after RunnerAuto closes. Use the same installer type and application folder; do not uninstall the current version.")));
-            ui.label(style::body(&pal, &self.tr_source("Before installation, a copy of registered settings, presets and saves will be created. Ports, caches and game data will not be removed by the updater.")));
+            ui.label(style::body(&pal, &self.tr_source("Before installation, a copy of registered settings, presets and saves will be created. Projects, caches and game data will not be removed by the updater.")));
             if self.app_update.staged.is_none() {
                 ui.label(style::caps(&pal, &self.tr_source("Choose the installer used for your current installation")));
                 ui.add_enabled_ui(!busy, |ui| {
@@ -394,6 +435,15 @@ impl RunnerAutoApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn app_update_notice_is_not_repeated_for_the_same_version() {
+        let mut state = State::default();
+        assert!(state.should_notify("v1.0.1"));
+        assert!(!state.should_notify("v1.0.1"));
+        assert!(state.should_notify("v1.0.2"));
+        assert!(!state.should_notify("v1.0.2"));
+    }
+
     #[test]
     fn stable_versions_only() {
         assert!(version("v1.10.0") > version("v1.9.0"));

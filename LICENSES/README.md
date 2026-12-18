@@ -34,7 +34,7 @@ O script trabalha exclusivamente com o cache local: não acessa a internet e nã
 
 Este documento é uma referência de engenharia e distribuição, não aconselhamento jurídico. Antes de redistribuir um componente ou instalador, confirme os arquivos de licença, avisos e obrigações de código-fonte da versão exata que será distribuída.
 
-Consulte também `../docs/DISTRIBUICAO-OPENSOURCE.md` para a lista de `Cargo.toml`, `Cargo.lock` e demais manifests dos ports gerenciados. para o procedimento de publicação do código-fonte, instaladores e documentação legal que acompanha cada artefato.
+Consulte também `../docs/DISTRIBUICAO-OPENSOURCE.md` para a lista de `Cargo.toml`, `Cargo.lock` e demais manifests dos projetos gerenciados. para o procedimento de publicação do código-fonte, instaladores e documentação legal que acompanha cada artefato.
 
 - **Nanum Gothic** — fallback para coreano (Hangul), Copyright © 2010 NAVER Corporation; SIL Open Font License 1.1. Consulte `assets/fonts/OFL-NanumGothic.txt`.
 - **Noto Sans Regular** — fallback de latim/cirílico; Copyright © 2010–2020 Google, sob SIL Open Font License 1.1. Consulte `assets/fonts/OFL-Noto.txt`.

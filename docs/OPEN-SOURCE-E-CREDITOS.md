@@ -14,7 +14,7 @@ O projeto solicita que qualquer fork, redistribuição ou versão modificada:
 2. preserve o arquivo `LICENSE` original e seu aviso de copyright;
 3. não apresente a versão derivada como se fosse o projeto original;
 4. informe separadamente os autores das alterações e descreva as modificações relevantes;
-5. mantenha intactos os avisos, licenças e créditos dos componentes e ports de terceiros.
+5. mantenha intactos os avisos, licenças e créditos dos componentes e projetos de terceiros.
 
 A licença MIT exige que o aviso de copyright e o texto de permissão acompanhem cópias ou partes substanciais do software. A orientação de crédito visível acima também expressa o pedido de atribuição do projeto.
 
@@ -32,9 +32,9 @@ O seletor de idioma usa SVGs locais simplificados, nomeados pela convenção ISO
 
 ## Escopo da licença
 
-A MIT do RunnerAuto cobre somente o código próprio do aplicativo — interface, lógica de catálogo, automação e integração desenvolvida neste repositório, respeitados os avisos específicos de dependências. Ela não licencia jogos, marcas, executáveis externos, bibliotecas não pertencentes ao projeto ou ports gerenciados.
+A MIT do RunnerAuto cobre somente o código próprio do aplicativo — interface, lógica de catálogo, automação e integração desenvolvida neste repositório, respeitados os avisos específicos de dependências. Ela não licencia jogos, marcas, executáveis externos, bibliotecas não pertencentes ao projeto ou projetos gerenciados.
 
-## Ports de terceiros
+## Projetos de terceiros
 
 LarpCity, LARP AMD, LarpCity Neo, MiniXS, VODKA, Sherex AMD e JAXE são projetos independentes. Seus autores, mantenedores, licenças, avisos e requisitos permanecem próprios. Consulte [`LICENSES/PORTS-AUTORES.md`](../LICENSES/PORTS-AUTORES.md) e preserve notices recebidos nos pacotes.
 

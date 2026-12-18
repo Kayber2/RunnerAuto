@@ -8,7 +8,7 @@ Este documento define como publicar o código-fonte e os instaladores do RunnerA
 ## 1. Licença do RunnerAuto
 
 - Preserve o arquivo `LICENSE` na raiz. Atualmente ele contém a licença MIT do código original do RunnerAuto.
-- Não substitua o `LICENSE` principal pela licença de um port externo.
+- Não substitua o `LICENSE` principal pela licença de um projeto externo.
 - Mantenha `Cargo.toml`, `Cargo.lock`, `README.md`, `CHANGELOG.md`, `LICENSES/`, `docs/`, `assets/` e os scripts de build no repositório público do código-fonte.
 - O número de versão deve ser sincronizado em `Cargo.toml`, no bloco `runnerauto` do `Cargo.lock`, em `packager.json`, no cabeçalho do README e no User-Agent da aplicação.
 
@@ -37,35 +37,35 @@ As fontes e o áudio que já acompanham o repositório têm suas licenças origi
 
 O RunnerAuto é um aplicativo Rust. Os manifestos que controlam seu executável são `Cargo.toml` e `Cargo.lock`; `packager.json` controla o empacotamento NSIS/WiX. Não existem `package.json`, `pyproject.toml`, `requirements.txt` ou `go.mod` na raiz deste projeto. `winresource` está em `[build-dependencies]`, portanto é ferramenta de compilação, não dependência de produção/runtime. `cargo-packager` é uma ferramenta externa de empacotamento instalada no ambiente de release, não uma biblioteca carregada pelo RunnerAuto em execução.
 
-Os ports gerenciados têm cadeias de dependências próprias e não são transitivos do `Cargo.lock` do RunnerAuto. Para cada release distribuída/instalada, audite os manifests no commit/tag efetivamente usado:
+Os projetos gerenciados têm cadeias de dependências próprias e não são transitivos do `Cargo.lock` do RunnerAuto. Para cada release distribuída/instalada, audite os manifests no commit/tag efetivamente usado:
 
-| Projeto/port | Manifestos e arquivos para revisão | Observações |
+| Projeto | Manifestos e arquivos para revisão | Observações |
 |---|---|---|
 | RunnerAuto | [`Cargo.toml`](../Cargo.toml), [`Cargo.lock`](../Cargo.lock), [`packager.json`](../packager.json) | `Cargo.toml` separa `[dependencies]` de `[build-dependencies]`; o inventário Cargo da pasta `LICENSES/` considera o grafo de produção. |
 | LarpCity | [`Cargo.toml` upstream](https://github.com/larpcity/larp/blob/main/Cargo.toml), [`Cargo.lock`](https://github.com/larpcity/larp/blob/main/Cargo.lock), [`LICENSE`](https://github.com/larpcity/larp/blob/main/LICENSE) | Projeto Rust/workspace GPL-3.0-or-later; revisar crates e features no tag exato. |
-| Larp AMD | [`repositório upstream`](https://github.com/iceboerg00/larp-amd), [`Cargo.toml`](https://github.com/iceboerg00/larp-amd/blob/main/Cargo.toml), [`Cargo.lock`](https://github.com/iceboerg00/larp-amd/blob/main/Cargo.lock), [`LICENSE`](https://github.com/iceboerg00/larp-amd/blob/main/LICENSE) | Fork do LarpCity com suas próprias alterações e conjunto de dependências. |
+| Larp AMD | [Repositório do projeto](https://git.gtahub.st/github/iceboerg00--larp-amd) com `Cargo.toml`, `Cargo.lock` e `LICENSE` | Fork do LarpCity com suas próprias alterações e dependências. |
 | MiniXS | [`Cargo.toml`](https://github.com/Androtim/MiniXS/blob/main/Cargo.toml), [`Cargo.lock`](https://github.com/Androtim/MiniXS/blob/main/Cargo.lock), [`LICENSE`](https://github.com/Androtim/MiniXS/blob/main/LICENSE), [`NOTICE`](https://github.com/Androtim/MiniXS/blob/main/NOTICE) | Projeto Rust; preserve o NOTICE do tag usado, inclusive atribuições por PR/commit. |
 | VODKA | [`Cargo.toml`](https://git.gtahub.st/skuza/vodka/blob/main/Cargo.toml), [`Cargo.lock`](https://git.gtahub.st/skuza/vodka/blob/main/Cargo.lock), [`launcher/`](https://git.gtahub.st/skuza/vodka/tree/main/launcher), [`scripts/`](https://git.gtahub.st/skuza/vodka/tree/main/scripts), [`third-party/`](https://git.gtahub.st/skuza/vodka/tree/main/third-party), [`LICENSE`](https://git.gtahub.st/skuza/vodka/blob/main/LICENSE) | Projeto misto (Rust, HLSL e componentes do launcher/scripts); verificar manifests de cada subprojeto e avisos de runtimes baixados. |
 | LarpCity Neo | [`repositório upstream`](https://github.com/larpcity/larpcity-neo), [`README e licença`](https://github.com/larpcity/larpcity-neo#licence-and-credits), [`THIRD-PARTY-NOTICES.md`](https://github.com/larpcity/larpcity-neo/blob/main/THIRD-PARTY-NOTICES.md) | Rewrite experimental em C++23; conferir o sistema de build e notices do commit/tag efetivamente usado. |
 
-O RunnerAuto não clona o código-fonte desses ports no seu checkout, não compila seus binários e não incorpora suas crates ao seu próprio lockfile. Os links acima apontam para os manifests/lockfiles upstream consultados; um link para `main` é apenas um ponto de partida e não substitui o commit fixado na release. A auditoria local em `tools/audit_licenses.py` cobre exclusivamente o grafo Cargo de produção do RunnerAuto. A auditoria de cada port precisa ser repetida no clone do upstream correspondente, com seus caches e ferramentas próprios.
+O RunnerAuto não clona o código-fonte desses projetos no seu checkout, não compila seus binários e não incorpora suas crates ao seu próprio lockfile. Os links acima apontam para os manifests/lockfiles upstream consultados; um link para `main` é apenas um ponto de partida e não substitui o commit fixado na release. A auditoria local em `tools/audit_licenses.py` cobre exclusivamente o grafo Cargo de produção do RunnerAuto. A auditoria de cada projeto precisa ser repetida no clone do upstream correspondente, com seus caches e ferramentas próprios.
 
-## 4. Ports e recomps externos
+## 4. Projetos e recomps externos
 
 LarpCity, Larp AMD, LarpCity Neo, MiniXS e VODKA são projetos independentes. O RunnerAuto os consulta/instala sob demanda e não inclui seus executáveis dentro do binário principal ou do instalador do RunnerAuto. Os créditos públicos e a linhagem técnica estão em `LICENSES/PORTS-AUTORES.md`.
 
 Compatibilidade gerenciada nesta versão:
 
-| Port | Compatibilidade | Pasta
+| Projeto | Compatibilidade | Pasta
 |---|---|---|
-| MiniXS | Windows x64 · AMD e NVIDIA | `ports/AMD/MiniXS/` ou `ports/NVIDIA/MiniXS/` |
-| VODKA | Windows x64 · NVIDIA ou AMD RDNA2+ experimental · AVX2 | `ports/NVIDIA/VODKA/` ou `ports/AMD/VODKA/` |
-| Larp AMD | Conforme pacote AMD publicado pelo upstream | `ports/AMD/` |
-| LarpCity / LarpCity Neo | Conforme release e GPU | `ports/AMD/` ou `ports/NVIDIA/` |
+| MiniXS | Windows x64 · AMD e NVIDIA | `Ports/AMD/MiniXS/` ou `Ports/NVIDIA/MiniXS/` |
+| VODKA | Windows x64 · NVIDIA ou AMD RDNA2+ experimental · AVX2 | `Ports/NVIDIA/VODKA/` ou `Ports/AMD/VODKA/` |
+| Larp AMD | Conforme pacote AMD publicado pelo upstream | `Ports/AMD/` |
+| LarpCity / LarpCity Neo | Conforme release e GPU | `Ports/AMD/` ou `Ports/NVIDIA/` |
 
-Não copie licenças de um port para outro nem trate o MIT do RunnerAuto como licença deles. Preserve qualquer `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES.md`, checksum, texto de runtime ou crédito que venha no pacote upstream. O inventário de `LICENSES/PORTS-AUTORES.md` registra créditos encontrados nos READMEs; não substitui o `NOTICE` específico do commit/release distribuído.
+Não copie licenças de um projeto para outro nem trate o MIT do RunnerAuto como licença deles. Preserve qualquer `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES.md`, checksum, texto de runtime ou crédito que venha no pacote upstream. O inventário de `LICENSES/PORTS-AUTORES.md` registra créditos encontrados nos READMEs; não substitui o `NOTICE` específico do commit/release distribuído.
 
-### Ao distribuir um port externo junto com o RunnerAuto
+### Ao distribuir um projeto externo junto com o RunnerAuto
 
 Esta versão não empacota MiniXS/VODKA/Larp dentro do instalador principal. Caso uma release futura passe a incluir ou redistribuir qualquer um desses binários, a publicação deve ser bloqueada até que a equipe: (1) identifique o tag/commit exato usado; (2) inclua os textos de licença e avisos daquele artefato; (3) forneça acesso ao código-fonte correspondente, incluindo patches, scripts de build e shaders quando exigido pela licença; (4) preserve os avisos e créditos dos componentes integrados; e (5) valide os direitos dos runtimes/DLLs obtidos separadamente. O README atual do VODKA exige acesso equivalente ao código-fonte completo do build exato para cada release binária; não trate a GPL do executável como autorização para omitir esse material.
 
@@ -91,7 +91,7 @@ A configuração `resources` do cargo-packager coloca diretórios e arquivos de 
 2. Execute `python tools/audit_licenses.py`.
 3. Revise `LICENSES/DEPENDENCIAS-NAO-LOCALIZADAS.md`; não publique alegando auditoria concluída se houver pacotes sem licença sem uma decisão documentada.
 4. Revise as bibliotecas de sistema, dependências de build, fontes, áudio, ferramentas empacotadoras e runtimes que não estejam representados pelo grafo normal do Cargo.
-5. Confira os avisos e os créditos das versões exatas dos ports obtidos. Atualize `LICENSES/PORTS-AUTORES.md` quando os upstreams alterarem seus READMEs/NOTICE.
+5. Confira os avisos e os créditos das versões exatas dos projetos obtidos. Atualize `LICENSES/PORTS-AUTORES.md` quando os upstreams alterarem seus READMEs/NOTICE.
 6. Compile e teste com `cargo build --release --locked`, `cargo test --locked` e o script de empacotamento Windows.
 7. Abra cada instalador/artefato gerado e confirme a presença dos documentos indicados na seção anterior.
 8. Publique o código-fonte correspondente ao mesmo tag de versão do RunnerAuto e mantenha os instaladores associados a esse tag.

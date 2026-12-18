@@ -9,6 +9,7 @@ use eframe::egui::{self, Color32, Pos2, Rect, Rounding, Shape, Stroke, Vec2};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Icon {
+    Search,
     None,
     /// Fechar/limpar: duas diagonais em traço.
     Close,
@@ -70,6 +71,12 @@ pub(crate) fn paint_icon(p: &egui::Painter, icon: Icon, c: Rect, color: Color32)
     let s = Stroke::new(1.65_f32, color);
     match icon {
         Icon::None => {}
+        Icon::Search => {
+            let r = c.width().min(c.height()) * 0.28;
+            let center = c.center() - Vec2::splat(r * 0.34);
+            p.circle_stroke(center, r, s);
+            p.line_segment([center + Vec2::splat(r * 0.71), center + Vec2::splat(r * 1.58)], s);
+        }
         Icon::Pin => {
             let x = c.center().x; let y = c.center().y; let r = c.width().min(c.height()) * 0.26;
             p.line_segment([Pos2::new(x-r,y-r),Pos2::new(x+r,y-r)],s);

@@ -1,6 +1,6 @@
 [package]
 name = "runnerauto"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 authors = ["Kayber"]
 description = "Desktop manager for game ports and versions"
@@ -17,6 +17,7 @@ fs2 = "0.4"
 hex = "0.4"
 image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "pnm", "qoi", "tga", "tiff", "webp"] }
 libc = "0.2"
+notify = { version = "8.2", default-features = false }
 png = "0.18"
 rfd = "0.15"
 resvg = { version = "0.45", default-features = false }
@@ -38,3 +39,4 @@ opt-level = 2
 lto = "thin"
 codegen-units = 1
 strip = true
+

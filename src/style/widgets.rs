@@ -93,6 +93,24 @@ pub fn button_dense(ui: &mut Ui, pal: &Palette, label: &str, kind: BtnKind, icon
     button_sized(ui, pal, label, kind, icon, enabled, CONTROL_HEIGHT_DENSE, FS_BUTTON_DENSE, 14.0, None)
 }
 
+pub fn library_toggle(ui: &mut Ui, pal: &Palette, label: &str, open: bool) -> Response {
+    let text = layout(ui, &label.to_uppercase(), mono(FS_BUTTON_DENSE), LS_CAPS);
+    let size = Vec2::new(text.size().x + 72.0, CONTROL_HEIGHT_DENSE);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let active = open || response.hovered() || response.has_focus();
+    let color = if active { pal.success } else { pal.text_primary };
+    let p = ui.painter();
+    p.rect_stroke(rect, Rounding::same(size.y * 0.5), Stroke::new(1.0_f32, if active { color } else { pal.border_visible }));
+    let y = rect.center().y;
+    paint_icon(p, Icon::Sliders, Rect::from_center_size(Pos2::new(rect.left()+20.0, y), Vec2::splat(16.0)), color);
+    p.galley_with_override_text_color(Pos2::new(rect.left()+36.0, y-text.size().y*0.5), text, color);
+    let x = rect.right()-17.0;
+    let d = if open { -2.0 } else { 2.0 };
+    p.add(Shape::line(vec![Pos2::new(x-4.0,y-d), Pos2::new(x,y+d), Pos2::new(x+4.0,y-d)], Stroke::new(1.5_f32,color)));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
 fn button_sized(ui: &mut Ui, pal: &Palette, label: &str, kind: BtnKind, icon: Icon, enabled: bool, height: f32, size: f32, pad: f32, width_override: Option<f32>) -> Response {
     let galley = layout(ui, &label.to_uppercase(), mono(size), LS_CAPS);
     let icon_w = if icon == Icon::None { 0.0 } else { 14.0 + 10.0 };
@@ -421,13 +439,13 @@ pub fn select_menu<T: Clone + PartialEq>(
     let popup_progress = ctx.animate_bool_with_time(popup_id.with("reveal"), open, 0.16);
     if open {
         let row_heights: f32 = options.iter().map(|option| if option.description.as_deref().unwrap_or("").trim().is_empty() { 37.0 } else { 64.0 }).sum();
-        let popup_height = (row_heights + 16.0).min(302.0).max(52.0);
+        let popup_height = (row_heights + 16.0 + options.len() as f32 * ui.spacing().item_spacing.y).min(390.0).max(52.0);
         let screen = ctx.screen_rect();
         // O menu pode ser mais largo que o campo sem alterar a largura/altura do controle fechado.
         let popup_width = width.max(224.0).min((screen.width() - 12.0).max(84.0));
         let below_space = (screen.bottom() - rect.bottom() - 8.0).max(0.0);
         let above_space = (rect.top() - screen.top() - 8.0).max(0.0);
-        let place_above = below_space < popup_height.min(140.0) && above_space > below_space;
+        let place_above = below_space < popup_height && above_space > below_space;
         let available_popup_space = (if place_above { above_space } else { below_space }).max(72.0);
         let shown_height = popup_height.min(available_popup_space);
         let mut pos = Pos2::new(rect.left(), if place_above { rect.top() - shown_height - 5.0 } else { rect.bottom() + 5.0 });
@@ -665,13 +683,14 @@ fn stat_row_div(ui: &mut Ui, pal: &Palette, label: &str, value: &str, value_colo
     job.wrap.break_anywhere = true;
     job.wrap.overflow_character = Some('…');
     let vg = ui.fonts(|f| f.layout_job(job));
+    let truncated=vg.elided;
     let vpos = Pos2::new(rect.right() - vg.size().x, rect.center().y - vg.size().y / 2.0);
     p.galley_with_override_text_color(vpos, vg, value_color);
 
     if divider {
         p.line_segment([rect.left_bottom(), rect.right_bottom()], Stroke::new(1.0_f32, pal.border));
     }
-    if value.chars().count() > 28 {
+    if truncated || value.chars().count() > 28 {
         resp.on_hover_text(value);
     }
 }

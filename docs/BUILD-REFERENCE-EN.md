@@ -2,19 +2,19 @@
 
 ## Windows prerequisites
 
-Run **`instalar_dependencias.bat`** from the repository root. It checks/installs Rust/Cargo (MSVC target), Visual Studio C++ Build Tools/Windows SDK and Python for audit scripts, then runs `cargo fetch --locked`. Internet and Windows Package Manager (`winget`) are required; administrator approval may be needed. Use `instalar_dependencias.bat -WithPackager` to install the optional `cargo-packager` for NSIS/MSI. Logs: `install_dependencies.log`. Build with `build_windows.bat`. Restart Windows and rerun setup if requested. This does not install games, ports or GPU drivers.
+Run **`instalar_dependencias.bat`** from the repository root. It checks/installs Rust/Cargo (MSVC target), Visual Studio C++ Build Tools/Windows SDK and Python for audit scripts, then runs `cargo fetch --locked`. Internet and Windows Package Manager (`winget`) are required; administrator approval may be needed. Use `instalar_dependencias.bat -WithPackager` to install the optional `cargo-packager` for NSIS/MSI. Logs: `install_dependencies.log`. Build with `build_windows.bat`. Restart Windows and rerun setup if requested. This does not install games, projects or GPU drivers.
 
 # RunnerAuto 1.0.0
 
 **Original author:** Kayber  
 **License for original RunnerAuto code:** MIT  
-**Primary platform:** Windows 10/11 x64 · the UI can also be built for Linux, while port integrations vary by project.
+**Primary platform:** Windows 10/11 x64 · the UI can also be built for Linux, with support varying by project.
 
 **Official repository:** [github.com/Kayber2/RunnerAuto](https://github.com/Kayber2/RunnerAuto) · [Releases](https://github.com/Kayber2/RunnerAuto/releases) · [Issues](https://github.com/Kayber2/RunnerAuto/issues)
 
-RunnerAuto is an open-source desktop application for discovering, installing and organizing game compatibility ports and runtimes. Built with **Rust** and **egui/eframe**, it brings release catalogs, downloads, installation, updates, settings, save management, cache tools and diagnostics into one interface.
+RunnerAuto is an open-source desktop application for discovering, installing and organizing game compatibility projects and runtimes. Built with **Rust** and **egui/eframe**, it brings release catalogs, downloads, installation, updates, settings, save management, cache tools and diagnostics into one interface.
 
-RunnerAuto does not include or provide original game files. Managed ports are independent third-party projects downloaded on demand from their official repositories. Their authors, trademarks, notices and licenses remain separate.
+RunnerAuto does not include or provide original game files. Independent developers maintain the projects. RunnerAuto downloads their packages on demand from the official repositories. Their authors, trademarks, notices and licenses remain separate.
 
 > **Attribution:** RunnerAuto was originally created by **Kayber**. Forks and modified versions should retain the original author credit, preserve the `LICENSE` file and clearly describe their changes. See [Open source, credits and forks](OPEN-SOURCE-AND-CREDITS.md).
 
@@ -26,7 +26,7 @@ RunnerAuto does not include or provide original game files. Managed ports are in
 4. Run `RunnerAuto.exe`.
 5. Allow internet access so the app can query official release metadata and download project packages.
 
-The portable build does not require a traditional installation. The default managed-port directory is `C:\Games\RunnerAuto` and can be changed under **Preferences → Installation**.
+The portable build does not require a traditional installation. The default managed-project directory is `C:\Games\RunnerAuto` and can be changed under **Preferences → Installation**.
 
 You must own a legitimate copy of the game. RunnerAuto does not download, install, modify or distribute original game files.
 
@@ -36,7 +36,7 @@ The header, About page and Windows icons share the same emerald RA monogram. The
 
 ## Language picker flags
 
-The language picker includes compact local SVG flags named with ISO 3166-1 alpha-2 codes. **Reference and credit:** [hampusborgos/country-flags](https://github.com/hampusborgos/country-flags/tree/main/svg), by Hampus Borgos. The upstream README states that flag representations are public domain and notes that local restrictions may apply to national symbols. The SVGs distributed in this project are simplified local redraws, not copied upstream files. See [`assets/icons/flags/README.md`](assets/icons/flags/README.md).
+The language picker includes compact local SVG flags named with ISO 3166-1 alpha-2 codes. **Reference and credit:** [hampusborgos/country-flags](https://github.com/hampusborgos/country-flags/tree/main/svg), by Hampus Borgos. The upstream README states that flag representations are public domain and notes that local restrictions may apply to national symbols. The SVGs distributed in this project are simplified local redraws, not copied upstream files. See [`assets/icons/flags/README.md`](../assets/icons/flags/README.md).
 
 ## Build from source
 
@@ -62,11 +62,11 @@ For Linux x86_64, use [the Linux build guide](BUILD-LINUX.md) and `bash build_li
 2. Check the detected operating system and GPU.
 3. Select a project, choose a compatible release and click **Install**.
 4. Follow the progress overlay. A missing official checksum produces a warning and no verification badge; a mismatched published hash blocks installation.
-5. Open **Installed** to manage the port. Configure **Game Directory** when the integration requires it.
+5. Open **Installed** to manage the project. Configure **Game Directory** when the integration requires it.
 6. Configure supported presets and use **PLAY** when the project's launch integration is available.
-7. Use **Uninstall** to remove a port; preserve saves when the option is offered.
+7. Use **Uninstall** to remove a project; preserve saves when the option is offered.
 
-Upscaling and Frame Generation choices in the Profile column are the same on every GPU (2x, 3x, 4x, 5x, 6x, 8x); the port decides what it runs: see [DLSS and Frame Generation](DLSS-E-FRAME-GENERATION.md) (Portuguese).
+Upscaling and Frame Generation choices in the Profile column are the same on every GPU (2x, 3x, 4x, 5x, 6x, 8x); the project decides what it runs: see [DLSS and Frame Generation](DLSS-E-FRAME-GENERATION.md) (Portuguese).
 
 ## Automatic SHA-256 validation
 
@@ -107,13 +107,13 @@ The in-app Help/Diagnostics area contains error details and diagnostic export. S
 
 Original RunnerAuto code is distributed under the **MIT License**. The original author is **Kayber**. Forks and modifications should retain the visible attribution “RunnerAuto — originally created by Kayber”, preserve the original `LICENSE`, and identify changes and later contributors separately.
 
-The MIT license applies only to original RunnerAuto code. It does not grant rights to game files, trademarks or independent third-party ports. Preserve upstream notices, licenses and credits. See `LICENSES/` and [Open-source credits](OPEN-SOURCE-E-CREDITOS.md).
+The MIT license applies only to original RunnerAuto code. It does not grant rights to game files, trademarks or independent third-party projects. Preserve upstream notices, licenses and credits. See `LICENSES/` and [Open-source credits](OPEN-SOURCE-E-CREDITOS.md).
 
 RunnerAuto is not affiliated with, endorsed by or authorized by Rockstar Games or Take-Two Interactive. Users must provide their own legally obtained game files.
 
 ## Support
 
-Voluntary support helps maintain the project and its infrastructure: [Ko-fi](https://ko-fi.com/runnerauto). Contributions do not unlock paid ports, game files or exclusive features.
+Voluntary support helps maintain the project and its infrastructure: [Ko-fi](https://ko-fi.com/runnerauto). Contributions do not unlock paid projects, game files or exclusive features.
 
 
 ## Documentation languages

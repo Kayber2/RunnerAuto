@@ -8,7 +8,7 @@ O JAXE é uma camada de compatibilidade Xbox Series para Windows, otimizada para
 2. Confirme Windows x64 e GPU AMD Radeon.
 3. A coluna **VERSÕES** seleciona por padrão a release estável mais recente; versões anteriores podem ser escolhidas em **Outras versões**.
 4. Clique em **INSTALAR**. O RunnerAuto baixa o pacote oficial, extrai-o com proteção contra path traversal e valida `jaxe.exe`.
-5. O port fica em `ports/AMD/JAXE/<instalação>/`; o ZIP baixado fica em `Download/ports/AMD/JAXE/<tag>/`.
+5. O projeto fica em `Ports/AMD/JAXE/<instalação>/`; o ZIP baixado fica em `Download/ports/AMD/JAXE/<tag>/`.
 6. Em **Instalados**, selecione **Executável do Game** e indique o executável principal do jogo.
 
 O RunnerAuto não inclui nem baixa arquivos do jogo. Ao atualizar uma instalação existente, preserva `jaxe.ini`, `data`, `cache`, `logs` e `ultrawide`, conforme as notas de atualização upstream.
@@ -23,7 +23,7 @@ O RunnerAuto inicia o jogo por meio do CLI:
 
 A coluna **PERFIL** permite selecionar `series-x` ou `series-s`; somente esse modo é enviado como argumento pelo RunnerAuto. As demais opções, inclusive os perfis High end/Low end e switches avançados, permanecem na configuração nativa do JAXE. Use **ABRIR CONFIGURAÇÕES NATIVAS JAXE** para iniciar `jaxe Launcher.cmd`; isso abre a interface de configuração do próprio projeto, sem alterar os valores internos pelo RunnerAuto.
 
-O CLI é executado com a raiz da instalação como diretório de trabalho para manter `jaxe.ini`, `data`, `cache`, `logs`, `ultrawide` e scripts relativos acessíveis. A visibilidade do console pode ser alterada em **Preferências → Comportamento → Janelas CMD dos ports**. Por padrão, o console é mostrado; desativando a opção, o RunnerAuto suprime a janela e continua gravando stdout/stderr nos logs.
+O CLI é executado com a raiz da instalação como diretório de trabalho para manter `jaxe.ini`, `data`, `cache`, `logs`, `ultrawide` e scripts relativos acessíveis. A visibilidade do console pode ser alterada em **Preferências → Comportamento → Janelas CMD dos projetos**. Por padrão, o console é mostrado; desativando a opção, o RunnerAuto suprime a janela e continua gravando stdout/stderr nos logs.
 
 ## Compatibilidade
 

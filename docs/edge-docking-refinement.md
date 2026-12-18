@@ -13,7 +13,7 @@ Base: RunnerAuto 1.0.0 shared core / Smart Edge Docking.
 
 - Ran `python scripts/i18n_sync.py`, `python scripts/i18n_validate.py --strict`, `python scripts/audit_edge_docking_i18n.py`, `python scripts/audit_install_processing_i18n.py`, and `python scripts/audit_requested_localization.py --strict`. All passed. 1,334 keys per active locale, 24 docking keys per locale, zero structural errors. 
 - Added/updated Rust regression tests for defaults, serialized settings and both-edge resized/full work-area geometry; these tests have not been executed.
-- Compared source files against the input ZIP. No changes to engine integration modules, SDK/runtime scripts, dependencies, shared port manager, benchmarks or CHANGELOG.
+- Compared source files against the input ZIP. No changes to engine integration modules, SDK/runtime scripts, dependencies, shared project manager, benchmarks or CHANGELOG.
 
 ## Windows acceptance tests before stable release
 

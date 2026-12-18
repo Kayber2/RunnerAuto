@@ -1,13 +1,13 @@
 <p align="center"><img src="assets/icons/runnerauto.png" width="120" alt="RunnerAuto"></p>
 <h1 align="center">RunnerAuto</h1>
-<p align="center">Gerenciador open-source de ports e motores de compatibilidade</p>
+<p align="center">Gerenciador open-source de projetos e motores de compatibilidade</p>
 <p align="center"><img src="https://img.shields.io/github/v/release/Kayber2/RunnerAuto?color=13A984" alt="Latest release"> <img src="https://img.shields.io/badge/Rust-orange" alt="Rust"> <img src="https://img.shields.io/badge/egui%2Feframe-purple" alt="egui/eframe"> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a></p>
 <p align="center"><a href="README.md">Português</a> · <a href="README_EN.md">English</a> · <a href="README_ES.md">Español</a></p>
 <p align="center"><a href="https://github.com/Kayber2/RunnerAuto/releases"><img src="https://img.shields.io/badge/RunnerAuto-Download-13F9C0?style=for-the-badge&amp;logo=github&amp;logoColor=black" alt="Baixar RunnerAuto"></a></p>
 <p align="center">Windows 10/11 x64 · Linux x86_64 (experimental)</p>
 <p align="center"><a href="#player">Usuário / Player</a> · <a href="#developer">Desenvolvedor / Dev</a></p>
 
-**RunnerAuto** é um aplicativo desktop desenvolvido em **Rust**, com interface **egui/eframe**. Reúne catálogo de versões, downloads, instalação, atualizações, configuração, gerenciamento de saves, cache e diagnóstico de ports independentes.
+**RunnerAuto** é um aplicativo desktop desenvolvido em **Rust**, com interface **egui/eframe**. Reúne catálogo de versões, downloads, instalação, atualizações, configuração, gerenciamento de saves, cache e diagnóstico de projetos independentes.
 
 > [!NOTE]
 > **Crédito original**
@@ -16,18 +16,13 @@
 
 ## Sobre o projeto
 
-O RunnerAuto automatiza tarefas repetitivas de gerenciamento de ports. Consulta as fontes configuradas de cada projeto e baixa pacotes sob demanda. **Não inclui nem fornece arquivos originais do jogo.** Utilize apenas conteúdo obtido legitimamente e cujo uso seja autorizado pelas licenças e pela legislação aplicável.
+O RunnerAuto automatiza tarefas repetitivas de gerenciamento de projetos. Consulta as fontes configuradas de cada projeto e baixa pacotes sob demanda. **Não inclui nem fornece arquivos originais do jogo.** Utilize apenas conteúdo obtido legitimamente e cujo uso seja autorizado pelas licenças e pela legislação aplicável.
 
 - Catálogo de projetos e versões com filtros de sistema operacional e GPU.
 - Instalação e atualização de pacotes a partir das fontes configuradas.
 - Gerenciamento de diretórios, presets e configurações disponíveis por motor.
 - Saves, backups, cache e ferramentas de diagnóstico.
 - Interface em português, inglês e espanhol, temas claro/escuro e notificações.
-
-  ### ☕ Apoie o projeto
-O RunnerAuto é um projeto independente e de código aberto. Contribuições voluntárias ajudam a manter o código e a infraestrutura.
-<p align="center"><a href="https://ko-fi.com/runnerauto"><img src="https://img.shields.io/badge/Ko--fi-Apoiar%20via%20Ko--fi-FF5E5B?style=for-the-badge&amp;logo=ko-fi&amp;logoColor=white" height="42" alt="Apoiar via Ko-fi"></a></p>
-<p align="center"><sub>O apoio não constitui compra de jogos, ports, acesso exclusivo ou garantia de suporte, atualizações ou serviços.</sub></p>
 
 <a id="player"></a>
 
@@ -106,11 +101,11 @@ Explore os perfis de desempenho e os ajustes gráficos disponíveis para o motor
 ### Requisitos e compatibilidade
 
 - **Windows 10/11 x64**: plataforma principal. O instalador mostrado é para Windows.
-- **Linux**: suporte parcial; LarpCity tem caminho específico, sujeito à versão e às dependências. Não há garantia de funcionamento de todos os ports, recursos de bandeja ou instaladores no Linux.
+- **Linux**: suporte parcial; LarpCity tem caminho específico, sujeito à versão e às dependências. Não há garantia de funcionamento de todos os projetos, recursos de bandeja ou instaladores no Linux.
 - Internet para consultar catálogos, baixar pacotes e verificar atualizações; instalações e configurações locais permanecem acessíveis offline, conforme a integração.
-- Cópia legítima do jogo, espaço em disco e GPU/CPU compatíveis com o port escolhido.
+- Cópia legítima do jogo, espaço em disco e GPU/CPU compatíveis com o projeto escolhido.
 
-### Recursos e novidades da versão 1.0.0
+### Recursos e novidades da versão 1.0.1
 
 | Recurso | O que oferece ao jogador |
 | --- | --- |
@@ -124,12 +119,26 @@ Explore os perfis de desempenho e os ajustes gráficos disponíveis para o motor
 | Integridade SHA-256 | Validação automática de pacotes quando a fonte disponibiliza hash verificável. |
 | Modo offline | Acesso a instalações e configurações locais sem bloquear a interface por falta de internet. |
 | Interface | Português, inglês e espanhol; temas claro/escuro, notificações e diagnóstico. |
-| Rollback (experimental) | Restauração de snapshots locais válidos para LarpCity, LarpCity Neo e Larp AMD; não disponível para os outros seis ports. |
+| Rollback (experimental) | Histórico de versões com restauração de cópias locais na família Larp e ativação de versões locais compatíveis nos seis projetos externos. |
 | Presets portáveis | Importação e exportação JSON individual ou em conjunto para adaptadores compatíveis. |
 | Atualização do RunnerAuto | Consulta de versões do próprio aplicativo e preparação de instaladores Windows elegíveis com verificação de integridade. |
 | Benchmarks de referência | FPS, fidelidade, memória e jogabilidade conforme dados disponíveis no catálogo local; não são telemetria em tempo real. |
 
 Os modos inteligentes dependem do motor e da plataforma. Os ajustes recentes são descritos conforme a documentação e o histórico de implementação; não representam certificação de desempenho nem testes completos de todos os ambientes.
+
+
+
+### Novidades da versão 1.0.1
+
+- Recuperação de saves entre releases com seleção por data e hora; escolha independente entre reutilizar o cache anterior e iniciar com cache limpo nos nove projetos. As cópias existentes são preservadas; a compatibilidade entre versões depende do jogo.
+- Verificação de snapshots antes de jogar, a cada cinco minutos durante a sessão e ao terminar; dados inalterados não geram novas cópias. Resultados em `save-backup.log`.
+- Backups separados em `Backup/Save` e `Backup/Preset`, por GPU, projeto e release; migração sem mesclar snapshots conflitantes.
+- Armazenamento ordenado por espaço utilizado, com categorias Cache, Game Cache, Data, Project, Logs, Download e Backup.
+- Biblioteca local com arte e logotipo dos projetos, pesquisa por nome (Ctrl+F), seleção preservada entre pesquisas, seleção coletiva dos resultados visíveis e ações de presets portáveis na barra de ferramentas; caminho do jogo alinhado ao botão de pasta.
+- Restauração do último perfil personalizado pelo cabeçalho ou painel Perfil; refinamento de Sport, Normal e Quality. Sport reduz distância de desenho a 50% e densidade de pedestres e tráfego a 25% onde esses controles existem. Sherex AMD recebe a escala de renderização selecionada.
+- Seletor de gerador de quadros na família Larp; opções 2x, 3x e 4x após seleção explícita do gerador. Automático limpa o multiplicador manual; trocar multiplicador preserva o gerador. Motores podem ignorar ou limitar solicitações não suportadas. Registro do gerador e multiplicador solicitados no log de execução.
+- Limite experimental de 120 FPS em VODKA, Sherex AMD, KOVAK e SHADDER; Padrão redefine ajustes gráficos gerenciados, incluindo upscaler e gerador. Sherex AMD recebe ajustes de geração de quadros separados do upscaling.
+- Verificação de releases estáveis na inicialização e acesso ao atualizador pela notificação; refinamento da detecção RTX, filtragem gráfica e fade do carrossel com ou sem fundo personalizado, usando gradientes curvos até a borda de recorte.
 
 ### Projetos disponíveis
 
@@ -145,7 +154,7 @@ Os modos inteligentes dependem do motor e da plataforma. Os ajustes recentes sã
 | Project-Kovak | Windows x64 · NVIDIA / AMD; Radeon experimental. |
 | SHADDER | Windows x64 · AMD / NVIDIA, conforme release. |
 
-A disponibilidade de cada pacote, tecnologia de upscaling e função gráfica depende da versão do motor, GPU e drivers. Consulte [Ports e compatibilidade](docs/PORTS-E-COMPATIBILIDADE.md).
+A disponibilidade de cada pacote, tecnologia de upscaling e função gráfica depende da versão do motor, GPU e drivers. Consulte [Projetos e compatibilidade](docs/PORTS-E-COMPATIBILIDADE.md).
 
 ### Ajuda rápida
 
@@ -165,11 +174,11 @@ A disponibilidade de cada pacote, tecnologia de upscaling e função gráfica de
 
 ### Arquitetura e engenharia
 
-O núcleo compartilhado coordena registro de projetos, descoberta de releases, detecção de instalações, validação inicial de destino e distribuição de tarefas de instalação. Downloads, integridade e extração utilizam serviços comuns. Os adaptadores preservam SDKs, runtimes, configuração e execução específicos; a unificação de atualização, Rollback e interface ainda é incremental.
+O núcleo compartilhado coordena registro de projetos, descoberta de releases, detecção de instalações, validação inicial de destino e distribuição de tarefas de instalação. Downloads, integridade e extração utilizam serviços comuns. Os adaptadores preservam SDKs, runtimes, configuração e execução específicos. Os nove projetos compartilham a coluna Versões e a lista de instalações.
 
-![Arquitetura do sistema RunnerAuto](assets/SystemArchitectureEngineering-v1.0.webp)
+![Arquitetura do sistema RunnerAuto](assets/SystemArchitectureEngineering-v1.0-pt.webp)
 
-![Fluxo operacional dos ports](assets/workflow-v1.0.webp)
+![Restauração pelo histórico de versões](assets/workflow-v1.0-pt.webp)
 
 As duas figuras são representações conceituais da arquitetura 1.0.0; rollback da família Larp e encaixe lateral Windows são experimentais.
 
@@ -193,7 +202,7 @@ Para Linux x86_64, execute `bash build_linux.sh --install-deps` (Ubuntu/Debian) 
 
 ### Organização e integridade
 
-- Instalações Windows: `C:\Games\RunnerAuto\ports\AMD` e `C:\Games\RunnerAuto\ports\NVIDIA` quando aplicável; presets, saves, cache e logs são mantidos conforme a integração.
+- Instalações Windows: `C:\Games\RunnerAuto\Ports\AMD` e `C:\Games\RunnerAuto\Ports\NVIDIA` quando aplicável; presets, saves, cache e logs são mantidos conforme a integração.
 - Verificação SHA-256 ativada por padrão em **Preferências → Comportamento**: compara o digest publicado antes da extração, quando disponível. Divergência bloqueia a instalação; ausência de hash gera aviso e instalação sem selo.
 - A comparação bem-sucedida gera `runnerauto-integrity.json`. O recibo comprova a comparação no momento da instalação, não monitora alterações posteriores. Desativar a preferência ignora essa comparação.
 - Núcleo compartilhado e adaptadores de motores: SDKs, dependências e execução específica permanecem sujeitos aos requisitos upstream. Presets e recursos não são necessariamente equivalentes entre motores.
@@ -201,7 +210,7 @@ Para Linux x86_64, execute `bash build_linux.sh --install-deps` (Ubuntu/Debian) 
 
 ### Documentação, testes e contribuição
 
-[FEATURES — Português](FEATURES.md) · [English](FEATURES_EN.md) · [Español](FEATURES_ES.md) · [Contribuir](CONTRIBUTING.md) · [SHA-256](docs/INTEGRIDADE-SHA256-E-APOIO.md) · [Créditos dos ports](LICENSES/PORTS-AUTORES.md)
+[FEATURES — Português](FEATURES.md) · [English](FEATURES_EN.md) · [Español](FEATURES_ES.md) · [Contribuir](CONTRIBUTING.md) · [SHA-256](docs/INTEGRIDADE-SHA256-E-APOIO.md) · [Créditos dos projetos](LICENSES/PORTS-AUTORES.md)
 
 #### Documentação complementar
 
@@ -222,14 +231,14 @@ O código próprio do RunnerAuto é distribuído sob a licença **MIT**. O autor
 >
 > Solicita-se, como reconhecimento voluntário, que versões modificadas preservem a frase **“RunnerAuto — criado originalmente por Kayber”**, identifiquem novos contribuidores e descrevam suas alterações. Esse pedido não acrescenta condições à licença MIT. A licença exige a preservação do aviso de copyright e do texto de permissão em cópias ou partes substanciais do software. Consulte o arquivo `LICENSE`.
 
-A licença MIT do RunnerAuto aplica-se ao código próprio disponibilizado sob essa licença. Componentes, dependências, ports, jogos, marcas e outros materiais de terceiros estão sujeitos aos respectivos direitos, licenças e termos. A presença no catálogo não representa autorização de redistribuição, aprovação ou parceria. Preserve os avisos de terceiros aplicáveis.
+A licença MIT do RunnerAuto aplica-se ao código próprio disponibilizado sob essa licença. Componentes, dependências, projetos, jogos, marcas e outros materiais de terceiros estão sujeitos aos respectivos direitos, licenças e termos. A presença no catálogo não representa autorização de redistribuição, aprovação ou parceria. Preserve os avisos de terceiros aplicáveis.
 
 ### ☕ Apoie o projeto
 
 O RunnerAuto é um projeto independente e de código aberto. Contribuições voluntárias ajudam a manter o código e a infraestrutura.
 
 <p align="center"><a href="https://ko-fi.com/runnerauto"><img src="https://img.shields.io/badge/Ko--fi-Apoiar%20via%20Ko--fi-FF5E5B?style=for-the-badge&amp;logo=ko-fi&amp;logoColor=white" height="42" alt="Apoiar via Ko-fi"></a></p>
-<p align="center"><sub>O apoio não constitui compra de jogos, ports, acesso exclusivo ou garantia de suporte, atualizações ou serviços.</sub></p>
+<p align="center"><sub>O apoio não constitui compra de jogos, projetos, acesso exclusivo ou garantia de suporte, atualizações ou serviços.</sub></p>
 
 **Aviso legal e limites de responsabilidade:** RunnerAuto é um projeto independente, sem afiliação, patrocínio ou endosso da Rockstar Games ou Take-Two Interactive. Nomes e marcas de terceiros pertencem aos respectivos titulares. O software é disponibilizado no estado em que se encontra, nos termos da licença aplicável, sem garantias adicionais e respeitados os direitos obrigatórios previstos em lei. A compatibilidade, disponibilidade e desempenho variam conforme os projetos e o ambiente. Verifique as licenças e os termos aplicáveis antes de baixar ou executar conteúdo de terceiros. A verificação SHA-256 não comprova ausência de malware, autenticidade independente ou autorização jurídica do pacote. Relatos fundamentados sobre direitos de terceiros podem ser encaminhados pelo canal de contato do repositório, sem publicar informações pessoais ou material protegido.
 

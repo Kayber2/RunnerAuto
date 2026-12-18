@@ -34,3 +34,10 @@ O README upstream documenta os presets gráficos e as opções rápidas acima, m
 Na Biblioteca Local, o cartão Sherex AMD disponibiliza SAVE (importar/exportar) e Cache. O RunnerAuto procura primeiro um perfil de save existente em `%LOCALAPPDATA%\sherex-amd`, incluindo `data\7952987A` ou `7952987A`; quando ainda não existe um perfil, usa `%LOCALAPPDATA%\sherex-amd\data\7952987A` como destino padrão. O conteúdo `saves` e `storage` é copiado, sem transportar `settings.ini` de outros motores.
 
 A limpeza de cache apresenta apenas diretórios encontrados; inclui cache local do Sherex e caches de shaders do driver quando presentes. Arquivos bloqueados pelo jogo/driver são informados como ignorados.
+
+## Gerador de quadros do painel Perfil
+
+O painel e o lançamento usam o arquivo nativo `%LOCALAPPDATA%\sherex-amd\data\7952987A\settings.ini`.
+O RunnerAuto repassa as escolhas explícitas de `frame_generator` e `frame_generation` pelas variáveis documentadas `LARP_FRAME_GENERATOR` e `LARP_FRAME_GENERATION` ao iniciar o script oficial, sem confundir o gerador com o upscaler. A opção Automático não injeta valor nessas variáveis e remove valores herdados para delegar a decisão ao motor.
+O log `runnerauto-sherex-launch.log` registra os valores explícitos enviados. Se FSR constar no log, mas o menu do jogo mostrar XeSS, confira também a disponibilidade de FSR e as configurações impostas pelo script e motor da release utilizada.
+A integração foi ajustada conforme o contrato Sherex 2.4.28 documentado no projeto; não foi possível confirmar diretamente o código do Sherex 2.5.28 ou executar o jogo neste ambiente.

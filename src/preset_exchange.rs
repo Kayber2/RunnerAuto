@@ -94,13 +94,13 @@ impl PresetDocument {
 
     pub fn validate_target(&self, port_id: &str, port_name: &str, release_version: &str) -> Result<()> {
         if self.port.id != port_id {
-            bail!("O ID do port não corresponde. Arquivo: '{}'; instalado: '{}'.", self.port.id, port_id);
+            bail!("O ID do projeto não corresponde. Arquivo: '{}'; instalado: '{}'.", self.port.id, port_id);
         }
         if self.port.name != port_name {
-            bail!("O nome do port não corresponde. Arquivo: '{}'; instalado: '{}'.", self.port.name, port_name);
+            bail!("O nome do projeto não corresponde. Arquivo: '{}'; instalado: '{}'.", self.port.name, port_name);
         }
         if self.port.release_version != release_version {
-            bail!("A versão da release não corresponde. Arquivo: '{}'; instalada: '{}'. Atualize o port ou use um preset da mesma release.", self.port.release_version, release_version);
+            bail!("A versão da release não corresponde. Arquivo: '{}'; instalada: '{}'. Atualize o projeto ou use um preset da mesma release.", self.port.release_version, release_version);
         }
         Ok(())
     }

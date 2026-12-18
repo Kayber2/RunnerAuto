@@ -5,6 +5,7 @@ pub(super) fn group(gpu: GpuVendor) -> &'static str {
     project_registry::gpu_group(gpu).unwrap_or("Unknown")
 }
 pub(super) fn release_dir(root: &Path, category: &str, gpu: GpuVendor, project: &str, version: &str) -> PathBuf {
+    let category=match category {"data"=>"Data","cache"=>"Cache","logs"=>"Logs",other=>other};
     root.join(category).join(group(gpu)).join(project).join(ops::safe_filename(version.trim()))
 }
 // Managed ports use their own installation root, including secondary drives.
@@ -30,7 +31,7 @@ pub(super) fn seed(source: &Path, target: &Path) -> Result<()> {
 pub(super) fn engine_data(root: &Path, record: &ExternalEngineInstallation, fallback: GpuVendor) -> PathBuf {
     let target = engine_dir(root, "data", record, fallback);
     // Existing legacy data is read in place if copying fails, so the editor and launcher agree.
-    let legacy = engine_root(root, record).join("data").join(record.project.engine_slug().unwrap_or("external-port"));
+    let legacy = engine_root(root, record).join("Data").join(record.project.engine_slug().unwrap_or("external-port"));
     if let Err(error) = seed(&legacy, &target) { eprintln!("RunnerAuto: {error:#}"); return legacy; }
     target
 }
@@ -42,8 +43,103 @@ mod tests {
     fn separates_gpu_and_release() {
         let root = Path::new("root");
         let amd = release_dir(root, "data", GpuVendor::Amd, "VODKA", "v0.7.6");
-        assert_eq!(amd, root.join("data").join("AMD").join("VODKA").join("v0.7.6"));
+        assert_eq!(amd, root.join("Data").join("AMD").join("VODKA").join("v0.7.6"));
         assert_ne!(amd, release_dir(root, "data", GpuVendor::Nvidia, "VODKA", "v0.7.6"));
         assert_ne!(amd, release_dir(root, "data", GpuVendor::Amd, "VODKA", "v0.7.5"));
     }
 }
+
+pub(super) const SAVE_BACKUPS: &str = "Backup/Save";
+pub(super) const PRESET_BACKUPS: &str = "Backup/Preset";
+
+// Move whole release folders. A conflicting release stays intact under a new name.
+// Never merge two snapshots or follow an existing junction.
+fn relocate(old: &Path, dest: &Path, depth: usize) -> Result<()> {
+    if !is_plain_layout_directory(old) { return Ok(()); }
+    if !dest.try_exists()? && fs::symlink_metadata(dest).is_err() {
+        fs::rename(old, dest)?;
+        return Ok(());
+    }
+    if !is_plain_layout_directory(dest) { bail!("Backup: {}", dest.display()); }
+    for entry in fs::read_dir(old)? {
+        let entry = entry?;
+        let source = entry.path();
+        let dir = is_plain_layout_directory(&source);
+        if !dir && !entry.file_type()?.is_file() { continue; }
+        let mut target = dest.join(entry.file_name());
+        if target.try_exists()? {
+            if depth > 0 && dir && is_plain_layout_directory(&target) {
+                relocate(&source, &target, depth - 1)?;
+                continue;
+            }
+            target = unique_migration_destination(dest, &entry.file_name());
+        }
+        if fs::symlink_metadata(&target).is_ok() { bail!("Backup: {}", target.display()); }
+        fs::rename(source, target)?;
+    }
+    // Only remove a directory if it is empty.
+    if fs::read_dir(old)?.next().is_none() { fs::remove_dir(old)?; }
+    Ok(())
+}
+
+pub(super) fn prepare_backups(root: &Path) -> Result<()> {
+    let base = root.join("Backup");
+    fs::create_dir_all(&base)?;
+    if !is_plain_layout_directory(&base) { bail!("Backup: {}", base.display()); }
+    for (old, new) in [("Backup-Save", SAVE_BACKUPS), ("Backup-Preset", PRESET_BACKUPS)] {
+        let dest = root.join(new);
+        relocate(&root.join(old), &dest, 2)?;
+        fs::create_dir_all(&dest)?;
+        if !is_plain_layout_directory(&dest) { bail!("Backup: {}", dest.display()); }
+    }
+    // Older uninstall backups have no reliable GPU metadata. Leave unrelated files alone.
+    let older = root.join("Backups");
+    if is_plain_layout_directory(&older) {
+        for entry in fs::read_dir(&older)? {
+            let entry = entry?;
+            let path = entry.path();
+            if !is_plain_layout_directory(&path) { continue; }
+            if entry.file_name() == "Presets" {
+                relocate(&path, &root.join(PRESET_BACKUPS).join("Legacy"), 0)?;
+            } else if is_plain_layout_directory(&path.join(SAVE_PROFILE)) {
+                let parent = root.join(SAVE_BACKUPS).join("Legacy");
+                fs::create_dir_all(&parent)?;
+                if !is_plain_layout_directory(&parent) { bail!("Backup: {}", parent.display()); }
+                let mut to = parent.join(entry.file_name());
+                if to.try_exists()? { to = unique_migration_destination(&parent, &entry.file_name()); }
+                if fs::symlink_metadata(&to).is_err() { fs::rename(path, to)?; }
+            }
+        }
+        if fs::read_dir(&older)?.next().is_none() { fs::remove_dir(&older)?; }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn backup_migration_keeps_both_versions_and_is_repeatable() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    for (prefix, data) in [("Backup-Preset", "old"), (PRESET_BACKUPS, "new")] {
+        let dir = root.join(prefix).join("AMD/LarpCity/v1");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("settings.ini"), data).unwrap();
+    }
+    fs::create_dir_all(root.join("Backup-Save/Intel/JAXE/v1")).unwrap();
+    fs::write(root.join("Backup-Save/Intel/JAXE/v1/slot"), "save").unwrap();
+    fs::create_dir_all(root.join("Backups/old").join(SAVE_PROFILE)).unwrap();
+    fs::write(root.join("Backups/keep.txt"), "user").unwrap();
+    prepare_backups(root).unwrap();
+    prepare_backups(root).unwrap();
+    assert!(root.join("Backup/Save/Legacy/old").join(SAVE_PROFILE).is_dir());
+    assert!(root.join("Backups/keep.txt").is_file());
+    let project = root.join(PRESET_BACKUPS).join("AMD/LarpCity");
+    assert_eq!(fs::read_to_string(project.join("v1/settings.ini")).unwrap(), "new");
+    assert_eq!(fs::read_to_string(project.join("v1-legacy-1/settings.ini")).unwrap(), "old");
+    assert_eq!(fs::read_to_string(root.join("Backup/Save/Intel/JAXE/v1/slot")).unwrap(), "save");
+    assert!(!root.join("Backup-Save").exists() && !root.join("Backup-Preset").exists());
+}
+
+#[path = "root_names.rs"]
+mod root_names;
+pub(super) use root_names::{capitalize,migrate_roots,remap};

@@ -31,10 +31,47 @@ fn series_x_wrapper(bytes: &[u8]) -> Result<Vec<u8>> {
     Ok(result)
 }
 
+/// Build overrides from the same native INI displayed by the profile panel.
+fn apply_fg_environment(plan: &mut LaunchPlan, ini: &IniFile) {
+    for field in crate::external_quick::fields(HomeProjectCard::SherexAmd).iter()
+        .filter(|f| matches!(f.key, "frame_generator" | "frame_generation"))
+    {
+        let Some(var) = field.env else { continue; };
+        // An explicit native choice takes priority over stale inherited variables.
+        // Automatic (missing/invalid value) delegates the choice to the engine.
+        match ini.get(field.key).filter(|value| field.values.contains(&value.as_str())) {
+            Some(value) => plan.environment.push((var.into(), value.into())),
+            None => plan.clear_environment.push(var.into()),
+        }
+    }
+}
+
+// The environment accepts a render fraction, while settings.ini uses a mode name.
+fn apply_scale(plan: &mut LaunchPlan, ini: &IniFile) {
+    let key = "LARP_UPSCALER_SCALE";
+    let mode = ini.get("upscaler_mode");
+    let scale = crate::sherex_catalog::SETTINGS.iter().find(|s| s.key == "upscaler_mode")
+        .and_then(|s| s.choices.iter().find(|c| Some(c.text) == mode.as_deref()));
+    match (ini.get("upscaler").as_deref(), scale) {
+        (Some("fsr" | "xess"), Some(choice)) => plan.environment.push((key.into(), choice.value.to_string().into())),
+        _ => plan.clear_environment.push(key.into()),
+    }
+}
+
 pub struct SherexAdapter;
 impl PortAdapter for SherexAdapter {
     fn project(&self) -> HomeProjectCard { HomeProjectCard::SherexAmd }
     fn build_launch_plan(&self, c: &LaunchContext<'_>) -> Result<LaunchPlan> {
+        let mut plan = build_wrapper_plan(c)?;
+        let path = crate::sherex_profile::settings_path()?;
+        let native = crate::external_quick::read(&path)?;
+        apply_fg_environment(&mut plan, &native);
+        apply_scale(&mut plan, &native);
+        Ok(plan)
+    }
+}
+
+fn build_wrapper_plan(c: &LaunchContext<'_>) -> Result<LaunchPlan> {
         // Use the very same registered wrapper whose adjacent runtime was prepared.
         let script = &c.record.executable;
         let name = script.file_name().and_then(|name| name.to_str()).unwrap_or_default();
@@ -74,12 +111,46 @@ impl PortAdapter for SherexAdapter {
             clear_environment: vec![], stdin_text: None,
             log_name: "runnerauto-sherex-launch.log", display_name: "Sherex JOGAR-sem-launcher", create_new_console: true,
         })
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn fg_provider_and_multiplier_are_independent_of_upscaler_and_old_environment() {
+        for (upscaler, generator) in [("xess", "fsr"), ("fsr", "xess"), ("fsr", "fsr")] {
+            let mut ini = IniFile::parse(&format!("[picture]\nupscaler = {upscaler}\nframe_generator = xess\nframe_generation = 2x\n"));
+            crate::external_quick::set(&mut ini, "frame_generator", generator, "picture");
+            let mut plan = LaunchPlan {
+                program: "cmd.exe".into(), args: vec![], working_dir: PathBuf::new(),
+                environment: vec![], clear_environment: vec![], stdin_text: None,
+                log_name: "test.log", display_name: "test", create_new_console: false,
+            };
+            let mut scale_plan = LaunchPlan {
+                program: "cmd.exe".into(), args: vec![], working_dir: PathBuf::new(),
+                environment: vec![], clear_environment: vec![], stdin_text: None,
+                log_name: "test.log", display_name: "test", create_new_console: false,
+            };
+            apply_scale(&mut scale_plan, &IniFile::parse("[picture]\nupscaler = fsr\nupscaler_mode = performance\n"));
+            assert!(scale_plan.environment.contains(&("LARP_UPSCALER_SCALE".into(), "0.5".into())));
+            apply_fg_environment(&mut plan, &IniFile::parse(&ini.to_text()));
+            assert!(plan.environment.contains(&("LARP_FRAME_GENERATOR".into(), generator.into())));
+            assert!(plan.environment.contains(&("LARP_FRAME_GENERATION".into(), "2x".into())));
+            assert!(plan.clear_environment.is_empty());
+            assert_eq!(ini.get("upscaler").as_deref(), Some(upscaler));
+            let mut cmd = Command::new("cmd.exe");
+            cmd.env("LARP_FRAME_GENERATOR", "dlss");
+            cmd.envs(plan.environment.iter().map(|(key, value)| (key, value)));
+            for key in &plan.clear_environment { cmd.env_remove(key); }
+            assert_eq!(cmd.get_envs().find(|(key, _)| *key == std::ffi::OsStr::new("LARP_FRAME_GENERATOR")).and_then(|(_, value)| value), Some(std::ffi::OsStr::new(generator)));
+            plan.environment.clear();
+            apply_fg_environment(&mut plan, &IniFile::parse("[picture]\nframe_generator = default\n"));
+            assert!(plan.environment.is_empty());
+            assert!(plan.clear_environment.contains(&OsString::from("LARP_FRAME_GENERATOR")));
+            assert!(plan.clear_environment.contains(&OsString::from("LARP_FRAME_GENERATION")));
+        }
+    }
+
     #[test]
     fn series_x_preserves_other_arguments_and_requires_known_wrapper() {
         let original = b"vodka.exe run game.exe --execute --console series-s --stream-budget 2500 -- -skipToIIS\r\n";
@@ -114,7 +185,7 @@ mod tests {
             data_dir: &root, cache_dir: &root, logs_dir: &root, console: EngineConsoleMode::SeriesS,
             fps_limit: 60, upscaler: EngineUpscalerMode::Auto, frame_generation: EngineFrameGeneration::Off,
             window_mode: EngineWindowMode::Borderless, gpu: GpuVendor::Amd };
-        assert!(SherexAdapter.build_launch_plan(&context).is_err());
+        assert!(build_wrapper_plan(&context).is_err());
         std::fs::write(root.join("vodka.exe"), b"fixture").unwrap();
         for name in ["JOGAR-sem-launcher.cmd", "JOGAR-sem-launcher.bat"] {
             let script = root.join(name);
@@ -124,7 +195,7 @@ mod tests {
                 data_dir: &root, cache_dir: &root, logs_dir: &root, console: EngineConsoleMode::SeriesS,
                 fps_limit: 60, upscaler: EngineUpscalerMode::Auto, frame_generation: EngineFrameGeneration::Off,
                 window_mode: EngineWindowMode::Borderless, gpu: GpuVendor::Amd };
-            let plan = SherexAdapter.build_launch_plan(&context).unwrap();
+            let plan = build_wrapper_plan(&context).unwrap();
             assert_eq!(plan.program, PathBuf::from("cmd.exe"));
             assert_eq!(plan.args, vec![OsString::from("/D"), OsString::from("/S"), OsString::from("/V:OFF"), OsString::from("/C"),
                 OsString::from(format!(r#""".\{}" "%RUNNERAUTO_SHEREX_GAME_DIR%"""#, name))]);
@@ -163,7 +234,7 @@ mod tests {
                 data_dir: &root, cache_dir: &root, logs_dir: &root, console: EngineConsoleMode::SeriesS,
                 fps_limit: 60, upscaler: EngineUpscalerMode::Auto, frame_generation: EngineFrameGeneration::Off,
                 window_mode: EngineWindowMode::Borderless, gpu: GpuVendor::Amd };
-            let plan = SherexAdapter.build_launch_plan(&context).unwrap();
+            let plan = build_wrapper_plan(&context).unwrap();
             let mut command = Command::new(&plan.program);
             configure_launch_args(&mut command, &plan);
             let output = command.current_dir(&plan.working_dir)

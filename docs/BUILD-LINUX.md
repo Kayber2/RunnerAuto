@@ -1,6 +1,6 @@
 # Build Linux x86_64 / Compilação Linux / Compilación Linux
 
-Experimental Linux build support; building the launcher does not validate every port, GPU, desktop feature or distribution. Windows build scripts are unchanged. The output is a Linux ELF executable, not an EXE, AppImage or DEB.
+Experimental Linux build support; building the launcher does not validate every project, GPU, desktop feature or distribution. Windows build scripts are unchanged. The output is a Linux ELF executable, not an EXE, AppImage or DEB.
 
 ## Windows 10/11 (WSL2)
 
@@ -19,7 +19,7 @@ From the source root in Windows CMD or PowerShell:
 .\build_linux.bat
 ```
 
-The first command installs system development packages in the default Linux distribution (Ubuntu/Debian family) and may request its sudo password. It does not install Rust, ports or drivers. The second builds the launcher using WSL. The output appears in `dist/linux/runnerauto` in the project directory; its Cargo intermediate files normally live in the Linux filesystem for faster compilation. `RUNNERAUTO_LINUX_TARGET_DIR` can override the intermediate directory when set in Linux.
+The first command installs system development packages in the default Linux distribution (Ubuntu/Debian family) and may request its sudo password. It does not install Rust, projects or drivers. The second builds the launcher using WSL. The output appears in `dist/linux/runnerauto` in the project directory; its Cargo intermediate files normally live in the Linux filesystem for faster compilation. `RUNNERAUTO_LINUX_TARGET_DIR` can override the intermediate directory when set in Linux.
 
 ## Native Linux
 
@@ -56,7 +56,7 @@ chmod +x RunnerAuto-linux-x86_64
 ./RunnerAuto-linux-x86_64
 ```
 
-The public build uses Ubuntu 24.04 and targets x86_64 GNU/Linux. It checks the ELF architecture and that the maximum required glibc symbol version does not exceed 2.39. The initial user build completed successfully (release mode); graphical operation and ports have not been certified. Other dynamically loaded graphics libraries and compatible drivers are still required.
+The public build uses Ubuntu 24.04 and targets x86_64 GNU/Linux. It checks the ELF architecture and that the maximum required glibc symbol version does not exceed 2.39. The initial user build completed successfully (release mode); graphical operation and projects have not been certified. Other dynamically loaded graphics libraries and compatible drivers are still required.
 
 Expected candidates: Ubuntu 24.04/26.04, Linux Mint 22.x, Debian 13, recent Fedora, updated Bazzite, Arch and CachyOS. SteamOS compatibility depends on its version and installed libraries. Ubuntu 22.04, Mint 21.x and Debian 12 have older glibc versions and are not supported by the initial 2.39 build. ARM64 is not supported. Do not replace the system glibc manually. Bazzite should be tested in desktop mode without modifying its immutable base. AppImage and Flatpak are not provided by this release process.
 

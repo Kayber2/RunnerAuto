@@ -196,7 +196,7 @@ Origem: `src/game_settings.rs:26`, `src/jaxe_catalog.rs:273`, `src/kovak_catalog
 
 Origem: `src/game_settings.rs:19`
 
-## 049. Pictures generated between the title's frames (2x, 3x, 4x, 5x, 6x or 8x; FSR makes one). Needs DLSS or FSR upscaling. The port decides which values it runs.
+## 049. Pictures generated between the title's frames (2x, 3x, 4x, 5x, 6x or 8x; FSR makes one). Needs DLSS or FSR upscaling. The project decides which values it runs.
 
 Origem: `src/game_settings.rs:33`
 

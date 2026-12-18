@@ -19,20 +19,30 @@ for lang in manifest['languages']:
     if merged!=cat[locale]: errors.append(f'{locale}: embedded and modular values differ')
 main=(root/'src/main.rs').read_text(encoding='utf-8')
 quoted=r'"(?:\\.|[^"\\])*"'
-tri=re.compile(r'\b(?:self\.tr|t)\(\s*(?:self\.locale\s*,\s*|locale\s*,\s*)?('+quoted+r')\s*,\s*('+quoted+r')\s*,\s*('+quoted+r')',re.S)
+tri=re.compile(r'\b(?:self\.tr|app\.tr|t)\(\s*(?:self\.locale\s*,\s*|locale\s*,\s*)?('+quoted+r')\s*,\s*('+quoted+r')\s*,\s*('+quoted+r')',re.S)
 simple=re.compile(r'\b(?:self\.tr_source|i18n::ui_text|i18n::ui_message)\(\s*(?:self\.locale\s*,\s*)?('+quoted+r')')
 def keys(s):
     return {json.loads(m.group(2)) for m in tri.finditer(s)} | {json.loads(m.group(1)) for m in simple.finditer(s)}
 def section(a,b):
     return main[main.index(a):main.index(b,main.index(a)+len(a))]
-areas={'storage_page':keys((root/'src/storage_page.rs').read_text(encoding='utf-8'))|{'Ports and SDKs','Downloads','Game data','Caches','Logs','Preset backups','Save backups','AppData'},
-       'hardware_storage':{'Project + cache','Project caches','Free on drive','Required (≈)'},
+areas={'storage_page':keys((root/'src/storage_page.rs').read_text(encoding='utf-8'))|{'Projects and SDKs','Downloads','Game data','Caches','Logs','Preset backups','Save backups','AppData'},
+       'hardware_storage':keys((root/'src/project_usage.rs').read_text(encoding='utf-8')),
        'help':keys(section('    fn draw_help(', '    fn export_diagnostic(')),
-       'library':keys(section('    fn draw_installed_header(', '    fn draw_help(')),
-       'preset_editor':keys((root/'src/settings_page.rs').read_text(encoding='utf-8'))|keys(section('    fn draw_shared_native_settings(', '    fn draw_installed_header(')),
+       'library':keys(section('    fn library_port_heading(', '    fn draw_help(')),
+       'preset_editor':keys((root/'src/settings_page.rs').read_text(encoding='utf-8'))|keys(section('    fn draw_shared_native_settings(', '    fn library_port_heading(')),
        'notifications':{json.loads(m.group(1)) for m in simple.finditer(main) if 'ui_message' in m.group(0) or 'ui_text' in m.group(0)},
        'filters':{'PC PROFILES','Entry-level','Mid-range','Advanced','High-end','YOUR VRAM','YOUR RAM','ANY','ALL','DATA EVIDENCE','DOCUMENTED HARDWARE PROFILE','RESET ALL','CLOSE FILTERS','Documented profile only means the project published a hardware range; it is not independent validation or a compatibility guarantee. Missing data stays visible; potential pressure does not confirm incompatibility.'}}
+# Shared controls and session messages also appear outside the main library view.
+areas['automatic_save_backups'] = keys((root/'src/save_monitor.rs').read_text(encoding='utf-8')) | {
+    'Starting the game…', 'Checking save backup…', 'Automatic save backup failed', 'Backups removed', 'Skipped or locked'}
+areas['library_actions'] = keys((root/'src/library_actions.rs').read_text(encoding='utf-8')) | {
+    'Game executable configured for {project}: {path}', 'Game folder configured for {project}: {path}'} | keys(section('    fn configure_engine_game_path(', '    fn start_clear_cache('))
+areas['version_history'] = keys((root/'src/rollback.rs').read_text(encoding='utf-8')) | {'Confirm restoration', 'Restore version'}
+areas['uninstall'] = keys(section('        if let Some(target) = self.uninstall_dialog', '        // Importação de preset é sempre'))
+areas['project_links'] = keys((root/'src/home_panels.rs').read_text(encoding='utf-8').split('pub(super) fn project_links(',1)[1].split('link\n    }',1)[0])
 # AppData is a Windows directory name and is intentionally unchanged.
+for module in ['library_view','version_panel','install_details','recovery']:
+    areas[module]=keys((root/'src'/f'{module}.rs').read_text(encoding='utf-8'))
 areas['storage_page'].discard('AppData')
 metadata={'description':{},'label':{}}
 for p in sorted(list((root/'src').glob('*_catalog.rs'))+[root/'src/game_settings.rs']):

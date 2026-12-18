@@ -39,7 +39,7 @@ pub(crate) fn prepare(project: HomeProjectCard, executable: &Path, gpu: GpuVendo
         let destination = folder.to_string_lossy();
         let destination = destination.strip_prefix(r"\\?\").unwrap_or(destination.as_ref());
         let cache = if project == HomeProjectCard::Vodka {
-            Some(crate::external_engine_install_parent(root, project, gpu)?.join("SDK"))
+            Some(crate::sdk_cache::location(root, gpu)?)
         } else { None };
         // Serialize cache preparation across RunnerAuto processes; the OS releases the lock on exit.
         let _cache_lock = if let Some(cache) = &cache {
