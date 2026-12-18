@@ -1,7 +1,0 @@
-{
-  "game_mode.section": "DESEMPENHO",
-  "game_mode.title": "SMART GAME MODE",
-  "game_mode.description": "Reduz o uso de recursos do RunnerAuto quando ele está em segundo plano durante um jogo, sem alterar as configurações do motor.",
-  "game_mode.save_failed": "Não foi possível salvar o Smart Game Mode",
-  "game_mode.background_failed": "Não foi possível restaurar a imagem de fundo"
-}
