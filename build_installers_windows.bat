@@ -88,10 +88,6 @@ if exist "LICENSES" (
     xcopy /E /I /Y "LICENSES" "%OUT_DIR%\LICENSES\" >nul
     if errorlevel 1 ( echo [ERRO] Falha ao copiar LICENSES para release. & goto :fail )
 )
-if exist "docs" (
-    xcopy /E /I /Y "docs" "%OUT_DIR%\docs\" >nul
-    if errorlevel 1 ( echo [ERRO] Falha ao copiar docs para release. & goto :fail )
-)
 if "!COUNT!"=="0" ( echo [ERRO] Nenhum instalador encontrado em dist\installers. & goto :fail )
 
 echo.

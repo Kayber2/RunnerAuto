@@ -4065,7 +4065,7 @@ impl RunnerAutoApp {
                         // os cards apresentam o erro individual da fonte que falhou.
                         self.retry_action = None;
                         self.last_error_snapshot = None;
-                        if failures.len() < 3 {
+                        if failures.len() < 3 || failures.iter().any(|e| e.contains("403") || e.contains("429")) {
                             self.connection.apply_probe(true, Instant::now());
                             self.offline_notified = false;
                             self.status = self.tr(

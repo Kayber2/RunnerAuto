@@ -1,1 +1,0 @@
-R3.6 MiniXS: removed circular D3D12 readiness gate; game folder fallback; runtime working directory. Windows build and actual launch not tested (Rust toolchain unavailable). Existing CLI arguments preserved.

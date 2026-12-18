@@ -124,5 +124,4 @@ Project documentation is maintained in Brazilian Portuguese and English. Spanish
 
 RunnerAuto supports Brazilian Portuguese (`pt-BR`), US English (`en-US`) and Spanish from Spain (`es-ES`), plus automatic system display-language detection. Other languages fall back to US English; Portuguese and Spanish variants map to their supported base languages. Localization works offline. Legacy preferences migrate without resetting unrelated settings.
 
-Catalogs are validated at Rust build time. Run `python scripts/i18n_validate.py --strict` and `python scripts/audit_requested_localization.py --strict`. See `AGENTS.md` and `docs/I18N-THREE-LOCALES.md`.
-
+Catalogs are validated at Rust build time. Run `python scripts/i18n_validate.py --strict` and `python scripts/audit_requested_localization.py --strict`. See `AGENTS.md` and `docs/ARCHITECTURE.md`.

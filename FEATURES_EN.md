@@ -2,7 +2,7 @@
 
 [Português (Brasil)](FEATURES.md) · **English (United States)** · [Español (España)](FEATURES_ES.md)
 
-**Version 1.0.1 · Open-source desktop application · Rust · MIT**
+**Version 1.0.0 · Open-source desktop application · Rust · MIT**
 
 RunnerAuto brings together the discovery, installation, updating, configuration and launching of game projects. Its goal is to simplify tasks that would otherwise require manual downloads, editing configuration files and using multiple standalone launchers.
 
@@ -23,7 +23,7 @@ RunnerAuto brings together the discovery, installation, updating, configuration 
 | Diagnostics | Notifications, logs, error classification and built-in help |
 
 
-## What is new in 1.0.1
+## Management and recovery
 
 - Restore saves across releases by date and time; independently choose to reuse the previous cache or start clean across all nine projects. Existing backups are retained; cross-release compatibility depends on the game.
 - Check save snapshots before launch, every five minutes during play and at session end; skip unchanged data and record results in `save-backup.log`.
@@ -225,7 +225,7 @@ Automatic mode detects the system display language. Unsupported languages use US
 
 - Toggle under **Preferences → Behavior → Performance**, enabled by default for new settings and factory reset; explicit saved choices are preserved.
 - Game-start minimization also checks the native Windows window state, preserving the hidden idle policy after the engine exits. Windows CPU validation is still pending.
-- Close-to-tray uses native Windows minimization instead of making the egui window invisible, with controlled removal of the taskbar button and ordinary minimization as a fallback. Addresses the documented eframe 0.29 CPU issue; runtime validation is pending. See [tray diagnosis](docs/TRAY-CPU-DIAGNOSIS.md).
+- Close-to-tray uses native Windows minimization instead of making the egui window invisible, with controlled removal of the taskbar button and ordinary minimization as a fallback. Addresses the documented eframe 0.29 CPU issue; runtime validation is pending. See [tray diagnosis](docs/DIAGNOSTICOS.md).
 - During a running session, reduces effects when unfocused; after 5 seconds continuously hidden, releases recreatable card and background textures. Reloads when visible, preserving settings and page state.
 - Reuses session monitoring and existing power policy; does not terminate CMD/PowerShell or modify SDKs, saves, presets or game priorities.
 - Actual savings depend on the renderer and engine. See [Smart Game Mode](docs/SMART-GAME-MODE.md) for tests and benchmarking.
@@ -271,7 +271,7 @@ There is no guaranteed maximum RAM or CPU consumption. Performance must be measu
 | [Project bundles](docs/PACOTES-PORTS-JSON.md) | Multi-project preset exchange |
 | [Diagnostics](docs/DIAGNOSTICOS.md) | Error codes and investigation |
 | [Performance](docs/DESEMPENHO.md) | Resource behavior and limits |
-| [Localization](docs/I18N-THREE-LOCALES.md) | Maintaining the three languages |
+| [Localization](docs/ARCHITECTURE.md) | Maintaining the three languages |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Code contributions |
 | [SECURITY.md](SECURITY.md) | Reporting security issues |
 | [Legal notice](AVISO-LEGAL.md) | Responsibilities and third-party content |
@@ -279,7 +279,7 @@ There is no guaranteed maximum RAM or CPU consumption. Performance must be measu
 
 ## Scope and release status
 
-This inventory combines the 1.0.0 static review with the 1.0.1 changelog; the new changes were not revalidated against source in this update. Action availability depends on the project, version, hardware and installation state. Experimental features and limitations are identified separately. The review used to produce this document was static; it does not certify compatibility, complete localization, security or Windows functionality.
+This inventory combines the 1.0.0 static review with the 1.0.0 changelog; the new changes were not revalidated against source in this update. Action availability depends on the project, version, hardware and installation state. Experimental features and limitations are identified separately. The review used to produce this document was static; it does not certify compatibility, complete localization, security or Windows functionality.
 
 ---
 

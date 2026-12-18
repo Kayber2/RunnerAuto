@@ -26,7 +26,7 @@ Os executáveis e arquivos de jogo não são incluídos no RunnerAuto. Os pacote
 
 ### Restaurar uma versão ou recuperar dados
 
-Em **Versões**, abra o histórico, escolha uma versão local e confirme a restauração. O painel mostra o projeto, a versão e as etapas concluídas. Consulte [Histórico de versões](rollback-implementation-status.md).
+Em **Versões**, abra o histórico, escolha uma versão local e confirme a restauração. O painel mostra o projeto, a versão e as etapas concluídas. Consulte [Histórico de versões](GUIA-DE-USO.md).
 
 Ao reinstalar depois de uma desinstalação, escolha separadamente se deseja recuperar um save e usar o cache preservado. Confira a data da cópia e mantenha a unidade do backup conectada. Começar do zero preserva a cópia arquivada.
 

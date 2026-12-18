@@ -129,10 +129,6 @@ if exist "LICENSES" (
     xcopy /E /I /Y "LICENSES" "dist\LICENSES\" >nul
     if errorlevel 1 goto :copy_licenses_failed
 )
-if exist "docs" (
-    xcopy /E /I /Y "docs" "dist\docs\" >nul
-    if errorlevel 1 goto :copy_licenses_failed
-)
 rem Audio opcional com qualidade original: se estiver no projeto, acompanha o executavel.
 if exist "assets\audio\runnerauto-done-sound.wave" (
     if not exist "dist\assets\audio" mkdir "dist\assets\audio"

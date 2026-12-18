@@ -56,19 +56,77 @@ fn installer_asset(tag: &str, asset: &GithubAsset) -> Option<Installer> {
     Some(Installer { name: asset.name.clone(), url: expected, size: asset.size,
         sha256: normalize_sha256(asset.digest.as_deref()?)?, msi })
 }
-fn latest() -> Result<Option<Release>> {
-    let response = release_client()?.get(format!("{GITHUB_API}/Kayber2/RunnerAuto/releases/latest"))
-        .header("Accept", "application/vnd.github+json").send()?.error_for_status()?;
-    let release: GithubRelease = response.json()?;
-    if release.prerelease { bail!("A release retornada não é estável."); }
-    let incoming = version(&release.tag_name).context("Tag de versão oficial inválida; esperado vMAJOR.MINOR.PATCH.")?;
-    let installed = version(env!("CARGO_PKG_VERSION")).context("Versão local inválida.")?;
-    if incoming <= installed { return Ok(None); }
+const MANIFESTS: [&str; 2] = [
+    "https://kayber2.github.io/RunnerAuto/update.json",
+    "https://raw.githubusercontent.com/Kayber2/RunnerAuto/main/update.json",
+];
+const MAX_MANIFEST: u64 = 256 * 1024;
+const CHECK_INTERVAL: u64 = 3600;
+#[derive(Serialize, Deserialize)]
+struct UpdateCache { checked: u64, retry_at: u64, payload: Option<String> }
+fn now_seconds() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs()
+}
+fn cache_path() -> Option<PathBuf> { Some(config_file()?.parent()?.join("app-update-cache.json")) }
+fn save_update_cache(path: &Path, cache: &UpdateCache) -> Result<()> {
+    let parent = path.parent().context("Update cache directory unavailable")?;
+    fs::create_dir_all(parent)?;
+    let mut tmp = tempfile::NamedTempFile::new_in(parent)?;
+    serde_json::to_writer(&mut tmp, cache)?;
+    tmp.as_file().sync_all()?;
+    tmp.persist(path)?;
+    Ok(())
+}
+fn parse_update(payload: &str, manifest: bool) -> Result<Release> {
+    let value: serde_json::Value = serde_json::from_str(payload)?;
+    if manifest && value.get("schema_version").and_then(|v| v.as_u64()) != Some(1) { bail!("Unsupported update manifest"); }
+    let release: GithubRelease = serde_json::from_value(value)?;
+    if release.prerelease || version(&release.tag_name).is_none() { bail!("Invalid stable release"); }
     let mut installers: Vec<_> = release.assets.iter().filter_map(|a| installer_asset(&release.tag_name, a)).collect();
     installers.sort_by_key(|a| (a.msi, a.name.clone()));
-    // Prefer the stable build asset when both alias and versioned asset are published.
     installers.dedup_by(|a, b| a.msi == b.msi && a.sha256 == b.sha256);
-    Ok(Some(Release { tag: release.tag_name, installers }))
+    if installers.is_empty() { bail!("No verified installer"); }
+    Ok(Release { tag: release.tag_name, installers })
+}
+fn newer(release: Release) -> Result<Option<Release>> {
+    let installed = version(env!("CARGO_PKG_VERSION")).context("Invalid local version")?;
+    Ok((version(&release.tag).context("Invalid release version")? > installed).then_some(release))
+}
+fn latest() -> Result<Option<Release>> {
+    let now = now_seconds();
+    let path = cache_path();
+    let mut cache = path.as_ref().and_then(|p| File::open(p).ok()).and_then(|f| serde_json::from_reader(f.take(MAX_MANIFEST * 2)).ok()).unwrap_or(UpdateCache { checked: 0, retry_at: 0, payload: None });
+    let cached = cache.payload.as_deref().and_then(|s| parse_update(s, false).ok());
+    if now >= cache.checked && now - cache.checked < CHECK_INTERVAL {
+        if let Some(r) = cached.clone() { return newer(r); }
+    }
+    let client = Client::builder().https_only(true).redirect(reqwest::redirect::Policy::none()).connect_timeout(Duration::from_secs(8)).timeout(Duration::from_secs(15)).user_agent(USER_AGENT).build()?;
+    let api = format!("{GITHUB_API}/Kayber2/RunnerAuto/releases/latest");
+    let mut best: Option<(Release, String)> = None;
+    for (url, manifest) in MANIFESTS.into_iter().map(|u| (u, true)).chain(std::iter::once((api.as_str(), false))) {
+        if !manifest && (best.is_some() || now < cache.retry_at) { continue; }
+        let Ok(response) = client.get(url).header("Accept", "application/json").send() else { continue; };
+        if !manifest && matches!(response.status().as_u16(), 403 | 429) {
+            let header = |name: &str| response.headers().get(name).and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok());
+            cache.retry_at = header("x-ratelimit-reset").unwrap_or(now).max(now.saturating_add(header("retry-after").unwrap_or(3600)));
+            continue;
+        }
+        if !response.status().is_success() { continue; }
+        let mut body = String::new();
+        if response.take(MAX_MANIFEST + 1).read_to_string(&mut body).is_err() || body.len() as u64 > MAX_MANIFEST { continue; }
+        if let Ok(release) = parse_update(&body, manifest) {
+            if best.as_ref().map_or(true, |(old, _)| version(&release.tag) > version(&old.tag)) { best = Some((release, body)); }
+        }
+    }
+    if let Some((release, body)) = best {
+        if cached.as_ref().is_some_and(|old| version(&old.tag) > version(&release.tag)) { bail!("Update sources returned an older version than the cached release"); }
+        cache.checked = now; cache.payload = Some(body);
+        if let Some(p) = &path { let _ = save_update_cache(p, &cache); }
+        return newer(release);
+    }
+    if let Some(p) = &path { let _ = save_update_cache(p, &cache); }
+    if now < cache.retry_at { bail!("HTTP 429 / 403: rate limit; retry after Unix time {}", cache.retry_at); }
+    bail!("Update sources unavailable; cached information may be outdated")
 }
 fn download(asset: Installer, progress: Arc<AtomicU64>) -> Result<Staged> {
     let base = config_file().context("Configuração local indisponível")?.parent().context("Sem pasta de configuração")?.join("updates");

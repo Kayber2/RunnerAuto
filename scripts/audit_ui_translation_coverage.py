@@ -136,7 +136,8 @@ def main() -> int:
     out = ROOT / "assets/i18n/ui-audit-report.json"
     out.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
-    inv = ROOT / "docs/untranslated-description-inventory.md"
+    (ROOT / "target/doc-audits").mkdir(parents=True, exist_ok=True)
+    inv = ROOT / "target/doc-audits/untranslated-description-inventory.md"
     lines = ["# Inventário de descrições longas ainda sem tradução integral", "",
              f"A varredura encontrou **{len(desc_rows)} ocorrências** e **{len(desc_unique)} descrições únicas** em metadados de opções. "
              "Elas são descrições técnicas completas (`about`/`description`) e não rótulos curtos.", "",
@@ -147,7 +148,7 @@ def main() -> int:
         lines.extend([f"## {i:03d}. {text}", "", f"Origem: {refs}", ""])
     inv.write_text("\n".join(lines), encoding="utf-8")
 
-    notif_doc = ROOT / "docs/notification-localization-backlog.md"
+    notif_doc = ROOT / "target/doc-audits/notification-localization-backlog.md"
     nlines = ["# Auditoria das notificações", "",
               "Mensagens resolvidas por `self.tr()` não são listadas. As entradas abaixo ainda são candidatas a localização ou dependem de rastrear a mensagem dinâmica que as produz.", "",
               f"Itens encontrados: **{len(notif)}**.", ""]

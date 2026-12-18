@@ -2,7 +2,7 @@
 
 **Português (Brasil)** · [English (United States)](FEATURES_EN.md) · [Español (España)](FEATURES_ES.md)
 
-**Versão 1.0.1 · Aplicativo desktop open-source · Rust · MIT**
+**Versão 1.0.0 · Aplicativo desktop open-source · Rust · MIT**
 
 O RunnerAuto centraliza a descoberta, instalação, atualização, configuração e execução de projetos de jogos. A proposta é simplificar tarefas que normalmente exigiriam downloads manuais, edição de arquivos de configuração e uso de vários launchers independentes.
 
@@ -23,7 +23,7 @@ O RunnerAuto centraliza a descoberta, instalação, atualização, configuraçã
 | Diagnóstico | Notificações, logs, classificação de erros e ajuda integrada |
 
 
-## Novidades da versão 1.0.1
+## Gerenciamento e recuperação
 
 - Recuperação de saves entre releases com seleção por data e hora; escolha independente entre reutilizar o cache anterior e iniciar com cache limpo nos nove projetos. As cópias existentes são preservadas; a compatibilidade entre versões depende do jogo.
 - Verificação de snapshots antes de jogar, a cada cinco minutos durante a sessão e ao terminar; dados inalterados não geram novas cópias. Resultados em `save-backup.log`.
@@ -223,7 +223,7 @@ O modo Automático detecta o idioma de exibição do sistema. Idiomas não supor
 
 - Switch em **Preferências → Comportamento → Desempenho**, ativado por padrão em novas configurações e ao restaurar padrões; escolhas salvas são preservadas.
 - A minimização ao iniciar um jogo consulta também o estado nativo da janela no Windows, mantendo a economia de CPU após o encerramento do motor. Validação de CPU no Windows ainda pendente.
-- Minimização para a bandeja usa a janela minimizada nativa do Windows, em vez de torná-la invisível no egui, com remoção controlada do botão da barra de tarefas e fallback para minimização normal. Correção do problema de CPU documentado no eframe 0.29; validação de execução pendente. Consulte [diagnóstico da bandeja](docs/TRAY-CPU-DIAGNOSIS.md).
+- Minimização para a bandeja usa a janela minimizada nativa do Windows, em vez de torná-la invisível no egui, com remoção controlada do botão da barra de tarefas e fallback para minimização normal. Correção do problema de CPU documentado no eframe 0.29; validação de execução pendente. Consulte [diagnóstico da bandeja](docs/DIAGNOSTICOS.md).
 - Durante uma sessão ativa, reduz efeitos quando a janela está sem foco; após 5 segundos continuamente oculta, libera texturas recriáveis dos cards, fundo e ícones de cabeçalho/Sobre. Também libera cards fora da página Início após 5 segundos de inatividade da galeria e adia sondagens automáticas de rede quando está sem foco durante o jogo. Recarrega ao voltar, mantendo preferências e estado da página.
 - Reutiliza o monitoramento de sessões e a política de energia existentes; não encerra CMD/PowerShell, não altera SDKs, saves, presets ou prioridades dos jogos.
 - A economia efetiva depende do renderizador e do motor. Consulte [Smart Game Mode](docs/SMART-GAME-MODE.md) para testes e benchmark.
@@ -269,17 +269,12 @@ Não há uma garantia de consumo máximo de RAM ou CPU. O desempenho precisa ser
 | [Pacotes de projetos](docs/PACOTES-PORTS-JSON.md) | Troca de presets de múltiplos projetos |
 | [Diagnósticos](docs/DIAGNOSTICOS.md) | Códigos de erro e investigação |
 | [Desempenho](docs/DESEMPENHO.md) | Comportamento de recursos e limites |
-| [Localização](docs/I18N-THREE-LOCALES.md) | Manutenção dos três idiomas |
+| [Localização](docs/ARCHITECTURE.md) | Manutenção dos três idiomas |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Contribuições ao código |
 | [SECURITY.md](SECURITY.md) | Comunicação de problemas de segurança |
 | [Aviso legal](AVISO-LEGAL.md) | Responsabilidades e conteúdo de terceiros |
 | [Licenças e créditos](LICENSES/README.md) | Avisos de terceiros |
 
-## Escopo e estado da versão
+## Escopo
 
-Este inventário combina a revisão estática da versão 1.0.0 com o changelog 1.0.1; as novidades não foram revalidadas no código nesta atualização. A disponibilidade de uma ação depende do projeto, da versão, do hardware e do estado da instalação. Funcionalidades experimentais e limitações foram identificadas separadamente. A revisão que produziu este documento foi estática; não constitui certificação de compatibilidade, tradução integral, segurança ou funcionamento no Windows.
-
----
-
-**RunnerAuto — criado originalmente por Kayber.**  
-[Repositório](https://github.com/Kayber2/RunnerAuto) · [Releases](https://github.com/Kayber2/RunnerAuto/releases) · [Issues](https://github.com/Kayber2/RunnerAuto/issues) · [Licença MIT](LICENSE)
+A disponibilidade depende do motor, da versão, do hardware e da plataforma. Recursos experimentais não constituem garantia de compatibilidade.

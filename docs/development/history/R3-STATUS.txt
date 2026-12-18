@@ -1,9 +1,0 @@
-R3.2 DEV - VODKA native preset editor
-Source: VODKA v0.7.6 crates/larp-game/src/settings.rs (skuza-oss/vodka).
-121 INI options + 1 launch resolution; six categories; native choices.
-Native edits saved to shared VODKA data settings.ini; marker prevents legacy launch override.
-Resolution passed through LARP_RESOLUTION. Console remains CLI setting.
-Not compiled: cargo unavailable. No Windows executable or runtime tests.
-Remaining: launcher-only preferences, bindings, DualSense, runtime management, full translations, dependency checks, home profile synchronization, version compatibility, GPU testing and visual QA. Shared VODKA data path is unchanged.
-
-R3.3: visual layout uses shared LarpCity widgets; native catalog and automatic persistence retained. No compilation or runtime validation performed.

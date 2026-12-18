@@ -105,7 +105,7 @@ Explore os perfis de desempenho e os ajustes gráficos disponíveis para o motor
 - Internet para consultar catálogos, baixar pacotes e verificar atualizações; instalações e configurações locais permanecem acessíveis offline, conforme a integração.
 - Cópia legítima do jogo, espaço em disco e GPU/CPU compatíveis com o projeto escolhido.
 
-### Recursos e novidades da versão 1.0.1
+### Recursos
 
 | Recurso | O que oferece ao jogador |
 | --- | --- |
@@ -128,7 +128,7 @@ Os modos inteligentes dependem do motor e da plataforma. Os ajustes recentes sã
 
 
 
-### Novidades da versão 1.0.1
+### Gerenciamento e recuperação
 
 - Recuperação de saves entre releases com seleção por data e hora; escolha independente entre reutilizar o cache anterior e iniciar com cache limpo nos nove projetos. As cópias existentes são preservadas; a compatibilidade entre versões depende do jogo.
 - Verificação de snapshots antes de jogar, a cada cinco minutos durante a sessão e ao terminar; dados inalterados não geram novas cópias. Resultados em `save-backup.log`.
@@ -214,9 +214,9 @@ Para Linux x86_64, execute `bash build_linux.sh --install-deps` (Ubuntu/Debian) 
 
 #### Documentação complementar
 
-**Recursos e desempenho** — [Perfis inteligentes](docs/SMART-PERFORMANCE-PROFILES.md) · [Smart Game Mode](docs/SMART-GAME-MODE.md) · [Modo lateral inteligente](docs/edge-docking-refinement.md) · [Rollback experimental](docs/rollback-implementation-status.md) · [Presets portáveis](docs/PRESETS-PORTAVEIS.md) · [Benchmarks](docs/BENCHMARKS.md) · [Desempenho](docs/DESEMPENHO.md) · [Diagnóstico da bandeja](docs/TRAY-CPU-DIAGNOSIS.md)
+**Recursos e desempenho** — [Perfis inteligentes](docs/SMART-PERFORMANCE-PROFILES.md) · [Smart Game Mode](docs/SMART-GAME-MODE.md) · [Modo lateral inteligente](docs/SMART-GAME-MODE.md) · [Rollback experimental](docs/GUIA-DE-USO.md) · [Presets portáveis](docs/PRESETS-PORTAVEIS.md) · [Benchmarks](docs/BENCHMARKS.md) · [Desempenho](docs/DESEMPENHO.md) · [Diagnóstico da bandeja](docs/DIAGNOSTICOS.md)
 
-**Desenvolvimento e publicação** — [Índice de documentação](docs/README.md) · [Arquitetura e integração](docs/port-manager-edge-docking-status.md) · [Idiomas](docs/I18N-THREE-LOCALES.md) · [Instruções para agentes](AGENTS.md) · [Segurança](SECURITY.md) · [Histórico de versões](CHANGELOG.md) · [Licenças de terceiros](LICENSES/README.md) · [Aviso legal completo](AVISO-LEGAL.md) · [Releases](https://github.com/Kayber2/RunnerAuto/releases) · [Issues](https://github.com/Kayber2/RunnerAuto/issues)
+**Desenvolvimento e publicação** — [Índice de documentação](docs/README.md) · [Arquitetura e integração](docs/ARCHITECTURE.md) · [Idiomas](docs/ARCHITECTURE.md) · [Instruções para agentes](AGENTS.md) · [Segurança](SECURITY.md) · [Histórico de versões](CHANGELOG.md) · [Licenças de terceiros](LICENSES/README.md) · [Aviso legal completo](AVISO-LEGAL.md) · [Releases](https://github.com/Kayber2/RunnerAuto/releases) · [Issues](https://github.com/Kayber2/RunnerAuto/issues)
 
 Para contribuir, faça um fork, crie uma branch, execute os testes, descreva as mudanças e abra um pull request. Ao alterar strings, atualize os três idiomas e a documentação correspondente. Preserve a compatibilidade das instalações existentes e teste a seleção por GPU, modo offline, downloads, integridade, presets, saves e ciclo de abertura/minimização/encerramento. Não inclua arquivos originais do jogo, segredos ou binários de terceiros sem autorização.
 

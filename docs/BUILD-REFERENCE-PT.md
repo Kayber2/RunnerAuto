@@ -225,5 +225,4 @@ A documentação do projeto é mantida em português brasileiro e inglês. O esp
 
 RunnerAuto oferece português brasileiro (`pt-BR`), inglês americano (`en-US`) e espanhol da Espanha (`es-ES`), além da seleção automática pelo idioma de exibição do sistema. Outros idiomas usam inglês americano; variantes de português e espanhol usam a respectiva língua-base. A localização funciona offline. Preferências antigas são migradas sem apagar outras configurações.
 
-Os catálogos são validados na compilação Rust. Use `python scripts/i18n_validate.py --strict` e `python scripts/audit_requested_localization.py --strict` para verificar alterações. Consulte `AGENTS.md` e `docs/I18N-THREE-LOCALES.md`.
-
+Os catálogos são validados na compilação Rust. Use `python scripts/i18n_validate.py --strict` e `python scripts/audit_requested_localization.py --strict` para verificar alterações. Consulte `AGENTS.md` e `docs/ARCHITECTURE.md`.

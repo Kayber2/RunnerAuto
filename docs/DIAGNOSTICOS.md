@@ -1,4 +1,4 @@
-# Diagnóstico e códigos de erro — RunnerAuto 0.2.33
+# Diagnóstico e códigos de erro
 
 ## RA-GPU-001 — Dispositivo gráfico DirectX perdido ou redefinido
 

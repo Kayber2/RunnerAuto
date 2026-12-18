@@ -105,7 +105,7 @@ Explore performance profiles and graphics settings available for the selected en
 - Internet is required for remote catalogs, downloads and update checks. Installed projects and local settings remain accessible offline where supported.
 - A legitimate copy of the game, disk space and a GPU/CPU compatible with the selected project.
 
-### Features and recent 1.0.1 improvements
+### Features
 
 | Feature | What it offers players |
 | --- | --- |
@@ -128,7 +128,7 @@ Smart modes depend on the engine and platform. Recent changes reflect documentat
 
 
 
-### What is new in 1.0.1
+### Management and recovery
 
 - Restore saves across releases by date and time; independently choose to reuse the previous cache or start clean across all nine projects. Existing backups are retained; cross-release compatibility depends on the game.
 - Check save snapshots before launch, every five minutes during play and at session end; skip unchanged data and record results in `save-backup.log`.
@@ -214,9 +214,9 @@ For Linux x86_64, run `bash build_linux.sh --install-deps` (Ubuntu/Debian) and `
 
 #### Additional documentation
 
-**Features and performance** — [Smart Performance Profiles](docs/SMART-PERFORMANCE-PROFILES.md) · [Smart Game Mode](docs/SMART-GAME-MODE.md) · [Smart Edge Docking](docs/edge-docking-refinement.md) · [Experimental rollback](docs/rollback-implementation-status.md) · [Portable presets](docs/PRESETS-PORTAVEIS.md) · [Benchmarks](docs/BENCHMARKS.md) · [Performance](docs/DESEMPENHO.md) · [Tray diagnosis](docs/TRAY-CPU-DIAGNOSIS.md)
+**Features and performance** — [Smart Performance Profiles](docs/SMART-PERFORMANCE-PROFILES.md) · [Smart Game Mode](docs/SMART-GAME-MODE.md) · [Smart Edge Docking](docs/SMART-GAME-MODE.md) · [Experimental rollback](docs/GUIA-DE-USO.md) · [Portable presets](docs/PRESETS-PORTAVEIS.md) · [Benchmarks](docs/BENCHMARKS.md) · [Performance](docs/DESEMPENHO.md) · [Tray diagnosis](docs/DIAGNOSTICOS.md)
 
-**Development and publishing** — [Documentation index](docs/README.md) · [Architecture and integration](docs/port-manager-edge-docking-status.md) · [Localization](docs/I18N-THREE-LOCALES.md) · [Agent instructions](AGENTS.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Third-party licenses](LICENSES/README.md) · [Full legal notice](LEGAL.md) · [Releases](https://github.com/Kayber2/RunnerAuto/releases) · [Issues](https://github.com/Kayber2/RunnerAuto/issues)
+**Development and publishing** — [Documentation index](docs/README.md) · [Architecture and integration](docs/ARCHITECTURE.md) · [Localization](docs/ARCHITECTURE.md) · [Agent instructions](AGENTS.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Third-party licenses](LICENSES/README.md) · [Full legal notice](LEGAL.md) · [Releases](https://github.com/Kayber2/RunnerAuto/releases) · [Issues](https://github.com/Kayber2/RunnerAuto/issues)
 
 Fork the repository, create a branch, run tests, describe changes and open a pull request. Update all three locales and relevant documentation when changing strings. Preserve existing installations and test GPU filtering, offline mode, downloads, integrity, presets, saves and window lifecycle. Do not include original game files, secrets or unauthorized third-party binaries.
 

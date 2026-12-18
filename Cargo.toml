@@ -1,6 +1,6 @@
 [package]
 name = "runnerauto"
-version = "1.0.1"
+version = "1.0.0"
 edition = "2021"
 authors = ["Kayber"]
 description = "Desktop manager for game ports and versions"
@@ -39,4 +39,3 @@ opt-level = 2
 lto = "thin"
 codegen-units = 1
 strip = true
-

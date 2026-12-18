@@ -31,7 +31,8 @@ main = (ROOT / 'src/main.rs').read_text(encoding='utf-8')
 for i, line in enumerate(main.splitlines(), 1):
     if ('notify(' in line or 'notification' in line.lower()) and ('format!(' in line or 'to_string()' in line):
         report['untranslated_runtime_strings'].append({'line': i, 'sample': line.strip()[:160]})
-out = ROOT / 'docs/translation-quality-report.json'
+out = ROOT / 'target/doc-audits/translation-quality-report.json'
+out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 print('Audited', len(CAT), 'locales')
 for locale, r in report['locales'].items():

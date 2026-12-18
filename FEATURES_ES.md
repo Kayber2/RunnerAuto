@@ -2,7 +2,7 @@
 
 [Português (Brasil)](FEATURES.md) · [English (United States)](FEATURES_EN.md) · **Español (España)**
 
-**Versión 1.0.1 · Aplicación de escritorio de código abierto · Rust · MIT**
+**Versión 1.0.0 · Aplicación de escritorio de código abierto · Rust · MIT**
 
 RunnerAuto centraliza el descubrimiento, la instalación, la actualización, la configuración y la ejecución de proyectos de juegos. Su objetivo es simplificar tareas que normalmente requieren descargas manuales, edición de archivos de configuración y el uso de varios lanzadores independientes.
 
@@ -23,7 +23,7 @@ RunnerAuto centraliza el descubrimiento, la instalación, la actualización, la 
 | Diagnóstico | Notificaciones, registros, clasificación de errores y ayuda integrada |
 
 
-## Novedades de la versión 1.0.1
+## Gestión y recuperación
 
 - Recuperación de partidas entre versiones por fecha y hora; elección independiente entre reutilizar la caché anterior o empezar con una caché limpia en los nueve proyectos. Se conservan las copias existentes; la compatibilidad depende del juego.
 - Verificación de copias antes de jugar, cada cinco minutos durante la sesión y al finalizar; se omiten datos sin cambios y se registran resultados en `save-backup.log`.
@@ -225,7 +225,7 @@ El modo Automático detecta el idioma de visualización del sistema. Los idiomas
 
 - Interruptor en **Preferencias → Comportamiento → Rendimiento**, activado por defecto en nuevas configuraciones y al restaurar valores predeterminados; se conservan las preferencias guardadas.
 - La minimización al iniciar un juego también consulta el estado nativo de la ventana en Windows, manteniendo la política de ahorro tras cerrar el motor. La validación de CPU en Windows sigue pendiente.
-- La minimización a la bandeja usa la minimización nativa de Windows en lugar de ocultar la ventana de egui, con retirada controlada del botón de la barra de tareas y minimización normal como alternativa. Aborda el problema de CPU documentado en eframe 0.29; la validación en ejecución está pendiente. Véase el [diagnóstico de la bandeja](docs/TRAY-CPU-DIAGNOSIS.md).
+- La minimización a la bandeja usa la minimización nativa de Windows en lugar de ocultar la ventana de egui, con retirada controlada del botón de la barra de tareas y minimización normal como alternativa. Aborda el problema de CPU documentado en eframe 0.29; la validación en ejecución está pendiente. Véase el [diagnóstico de la bandeja](docs/DIAGNOSTICOS.md).
 - Durante una sesión activa, reduce los efectos cuando la ventana pierde el foco; después de 5 segundos de ocultación continua, libera las texturas recuperables de las tarjetas y del fondo. Las recarga al volver, conservando los ajustes y el estado de la página.
 - Reutiliza la supervisión de sesiones y la política de energía existentes; no cierra CMD/PowerShell ni modifica SDK, partidas, preajustes o prioridades del juego.
 - El ahorro real depende del renderizador y del motor. Consulte [Smart Game Mode](docs/SMART-GAME-MODE.md) para las pruebas y mediciones.
@@ -271,7 +271,7 @@ No existe una garantía de consumo máximo de RAM o CPU. El rendimiento debe med
 | [Paquetes de proyectos](docs/PACOTES-PORTS-JSON.md) | Intercambio de perfiles de varios proyectos |
 | [Diagnósticos](docs/DIAGNOSTICOS.md) | Códigos de error e investigación |
 | [Rendimiento](docs/DESEMPENHO.md) | Comportamiento de recursos y límites |
-| [Localización](docs/I18N-THREE-LOCALES.md) | Mantenimiento de los tres idiomas |
+| [Localización](docs/ARCHITECTURE.md) | Mantenimiento de los tres idiomas |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Contribuciones al código |
 | [SECURITY.md](SECURITY.md) | Comunicación de problemas de seguridad |
 | [Aviso legal](AVISO-LEGAL.md) | Responsabilidades y contenido de terceros |
@@ -279,7 +279,7 @@ No existe una garantía de consumo máximo de RAM o CPU. El rendimiento debe med
 
 ## Alcance y estado de la versión
 
-Este inventario combina la revisión estática de 1.0.0 con el changelog 1.0.1; las novedades no se volvieron a validar en el código en esta actualización. La disponibilidad de las acciones depende del proyecto, la versión, el hardware y el estado de la instalación. Las funciones experimentales y sus limitaciones se identifican por separado. La revisión que dio lugar a este documento fue estática; no constituye una certificación de compatibilidad, traducción íntegra, seguridad o funcionamiento en Windows.
+Este inventario combina la revisión estática de 1.0.0 con el changelog 1.0.0; las novedades no se volvieron a validar en el código en esta actualización. La disponibilidad de las acciones depende del proyecto, la versión, el hardware y el estado de la instalación. Las funciones experimentales y sus limitaciones se identifican por separado. La revisión que dio lugar a este documento fue estática; no constituye una certificación de compatibilidad, traducción íntegra, seguridad o funcionamiento en Windows.
 
 ---
 

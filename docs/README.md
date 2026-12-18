@@ -1,29 +1,29 @@
-# Documentação do RunnerAuto
+# Documentação
 
-Repositório oficial: [github.com/Kayber2/RunnerAuto](https://github.com/Kayber2/RunnerAuto). Consulte também [Releases](https://github.com/Kayber2/RunnerAuto/releases) e [Issues](https://github.com/Kayber2/RunnerAuto/issues).
+Referências de uso e manutenção do RunnerAuto. O histórico de releases fica exclusivamente no [CHANGELOG](../CHANGELOG.md).
 
-- [Compilação e distribuição Linux (experimental)](BUILD-LINUX.md)
-- [Instalação e primeiros passos](INSTALACAO-E-PRIMEIROS-PASSOS.md)
-- [Guia de uso](GUIA-DE-USO.md)
-- [DLSS e Frame Generation](DLSS-E-FRAME-GENERATION.md)
-- [Projetos e compatibilidade](PORTS-E-COMPATIBILIDADE.md)
-- [Pacotes JSON de múltiplos projetos e integração de novos projetos](PACOTES-PORTS-JSON.md)
-- [Presets portáveis por projeto](PRESETS-PORTAVEIS.md)
-- [Integridade e SHA-256](INTEGRIDADE-SHA256-E-APOIO.md)
-- [Solução de problemas](SOLUCAO-DE-PROBLEMAS.md)
-- [Open source, créditos e forks](OPEN-SOURCE-E-CREDITOS.md)
-- [Distribuição open-source](DISTRIBUICAO-OPENSOURCE.md)
-- [Diagnósticos](DIAGNOSTICOS.md)
-- [Desempenho](DESEMPENHO.md)
+## Uso
+
 - [Benchmarks](BENCHMARKS.md)
-- [Integração JAXE](JAXE-INTEGRATION.md)
-- [Integração Project-Kovak e SHADDER](PROJECT-KOVAK-SHADDER-INTEGRATION.md)
+- [Desempenho](DESEMPENHO.md)
+- [Diagnosticos](DIAGNOSTICOS.md)
+- [Guia De Uso](GUIA-DE-USO.md)
+- [Instalacao E Primeiros Passos](INSTALACAO-E-PRIMEIROS-PASSOS.md)
+- [Integridade Sha256 E Apoio](INTEGRIDADE-SHA256-E-APOIO.md)
+- [Open Source And Credits](OPEN-SOURCE-AND-CREDITS.md)
+- [Open Source E Creditos](OPEN-SOURCE-E-CREDITOS.md)
+- [Pacotes Ports Json](PACOTES-PORTS-JSON.md)
+- [Ports E Compatibilidade](PORTS-E-COMPATIBILIDADE.md)
+- [Presets Portaveis](PRESETS-PORTAVEIS.md)
+- [Smart Game Mode](SMART-GAME-MODE.md)
+- [Smart Performance Profiles](SMART-PERFORMANCE-PROFILES.md)
+- [Solucao De Problemas](SOLUCAO-DE-PROBLEMAS.md)
 
-Autor original: **Kayber**. O crédito original e o `LICENSE` devem ser preservados em forks e modificações.
+## Código-fonte
 
-## Documentação de desenvolvimento
-
-- [Auditoria UX/UI da Home](development/AUDITORIA-UX-UI-HOME.md)
-- [Refinamento de UI: Apoiar e versões](development/REFINAMENTO-UI-APOIAR-VERSOES.md)
-- [Guia visual do RunnerAuto Style](development/RUNNERAUTO-STYLE.md)
-- [Atualização dos benchmarks](development/INSTRUCOES-ATUALIZACAO-BENCHMARKS.txt)
+- [Arquitetura](ARCHITECTURE.md)
+- [Atualizador](UPDATE-SYSTEM.md)
+- [Compilação Linux](BUILD-LINUX.md)
+- [Compilação e referência PT](BUILD-REFERENCE-PT.md)
+- [Build reference EN](BUILD-REFERENCE-EN.md)
+- [Estilo da interface](development/RUNNERAUTO-STYLE.md)

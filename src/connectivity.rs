@@ -11,7 +11,7 @@ use reqwest::blocking::Client;
 use std::time::{Duration, Instant};
 
 /// Endpoint neutro de conectividade. Não consulta releases nem informações de versão.
-pub const PROBE_URL: &str = "https://api.github.com/zen";
+pub const PROBE_URL: &str = "https://github.com/robots.txt";
 
 /// Sondagem curta: sem rede, responde em segundos em vez de esperar o timeout do catálogo.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(4);
@@ -109,7 +109,7 @@ pub fn probe(user_agent: &str) -> bool {
     let Ok(client) = Client::builder().timeout(PROBE_TIMEOUT).user_agent(user_agent).build() else {
         return false;
     };
-    client.get(PROBE_URL).send().map(|response| response.status().is_success()).unwrap_or(false)
+    client.get(PROBE_URL).send().map(|_| true).unwrap_or(false)
 }
 
 #[cfg(test)]
@@ -119,6 +119,6 @@ mod tests {
     #[test]
     fn connectivity_probe_does_not_query_releases() {
         assert!(!PROBE_URL.contains("/releases"));
-        assert!(PROBE_URL.ends_with("/zen"));
+        assert!(!PROBE_URL.contains("api.github.com"));
     }
 }

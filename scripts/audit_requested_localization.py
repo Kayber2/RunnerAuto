@@ -63,7 +63,8 @@ for kind,items in metadata.items():
 for l,d in cat.items():
     for k in areas['notifications']:
         if k in d and sorted(re.findall(r'\{\w+\}',k))!=sorted(re.findall(r'\{\w+\}',d[k])): errors.append(f'{l}: placeholder mismatch {k}')
-(root/'docs/requested-localization-audit.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+(root/'target/doc-audits').mkdir(parents=True, exist_ok=True)
+(root/'target/doc-audits/requested-localization-audit.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
 print('Catalog errors:',len(errors)); print('\n'.join(errors))
 strict='--strict' in sys.argv
 strict_descriptions=strict or '--strict-descriptions' in sys.argv
