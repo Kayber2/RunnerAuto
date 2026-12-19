@@ -173,9 +173,9 @@ impl RunnerAutoApp {
             && !self.game_workload_active()
             && self.save_jobs.iter().all(|j| j.is_finished());
         let (state, ready) = self.library_action_state(record, active);
-        let compatible = engine.is_none()
-            || record.gpu == GpuVendor::Unknown
-            || project_registry::supports_gpu(project, record.gpu);
+        let compatible = if matches!(project,HomeProjectCard::Clancy | HomeProjectCard::RadeonCity) {
+            record.gpu==self.gpu.vendor && self.external_engine_supported(project) && engine.is_some_and(external_engine_installation_files_exist)
+        } else {engine.is_none() || record.gpu == GpuVendor::Unknown || project_registry::supports_gpu(project, record.gpu)};
         let integrated = engine.is_none() || project.has_play_integration();
         let label = match state {
             _ if !compatible => self.tr("NÃO COMPATÍVEL", "NOT COMPATIBLE", "NO COMPATIBLE"),
@@ -426,6 +426,9 @@ mod tests {
         config.install_root = root.path().to_path_buf();
         let mut app = RunnerAutoApp::new_with_config(&ctx, config, false);
         app.locale = UiLocale::PtBr;
+        app.config.platform=TargetOs::Windows;
+        app.gpu.vendor=GpuVendor::Amd;
+        app.gpu.names=vec!["AMD Radeon RX 7600".into()];
         for project in HomeProjectCard::ALL {
             let path = root.path().join(project.label());
             fs::create_dir_all(&path).unwrap();
@@ -453,7 +456,18 @@ mod tests {
                         project,
                         path: path.clone(),
                         gpu: Some(GpuVendor::Amd),
-                        executable: path.join(info.executable),
+                        executable: match project {
+                            HomeProjectCard::Clancy => {
+                                fs::create_dir_all(path.join("bin/shader-replace")).unwrap();
+                                path.join("bin").join(info.executable)
+                            }
+                            HomeProjectCard::RadeonCity => {
+                                fs::create_dir_all(path.join("RUNTIME")).unwrap();
+                                fs::write(path.join("RadeonCity.exe"),b"MZtest").unwrap();
+                                path.join("RUNTIME").join(info.executable)
+                            }
+                            _=>path.join(info.executable),
+                        },
                         version: "v1".into(),
                         game_dir: None,
                         game_executable: None,

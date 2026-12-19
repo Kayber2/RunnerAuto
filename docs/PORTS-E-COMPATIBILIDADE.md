@@ -14,6 +14,8 @@ A integração e a disponibilidade dependem das releases publicadas pelos manten
 | Sherex AMD (`lyrio4148-code/Sherex-AMD`) | Windows x64, AMD Radeon | Mantém scripts e componentes do pacote upstream. |
 | JAXE (`MrEikka/jaxe`, Forgejo) | Windows, AMD Radeon RX 6000 ou mais recente | Executa por CLI; manter os notices do pacote. |
 | Project-Kovak (`git.gtahub.st/github/wagnur--Project-Kovak`) | Windows x64, NVIDIA; AMD Radeon experimental | RunnerAuto usa o runtime `kovak.exe`; não abre `kovak-launcher.exe`. Não oferece controles gráficos sem formato verificável. |
+| [Radeon City](https://github.com/Motatech2009/RadeonCity/releases) | Windows x64 · AMD Radeon | 0.6.0 · Sherex AMD 2.4.28 · FSR / XeSS |
+| [Clancy](https://github.com/ka1qux/clancy-larp/releases) | Windows x64 · AMD / NVIDIA / Intel Arc | 1.10.0 · Series S/X · Direct3D 12 |
 | SHADDER v10.0 (`shadder6/SHADDER`) | Windows x64, NVIDIA e AMD | RunnerAuto usa `shadder-v10-engine.exe`; não abre `Shadder.exe`. Os presets avançados são ajustados no menu F10 em jogo. Intel Arc não é habilitada sem confirmação explícita do upstream. |
 
 O RunnerAuto não garante que toda release futura continue compatível. O repositório upstream é a fonte de verdade para requisitos, hashes, limitações e notas de versão.
@@ -27,3 +29,15 @@ Cada projeto mantém autor, mantenedor, marca e licença próprios. A licença M
 Escolha AMD e abra VODKA RDNA. Selecione uma [release oficial](https://github.com/VGLALALA/vodka-rdna/releases) com `vodka-rdna-win64.zip`. O RunnerAuto usa `vodka.exe` diretamente. O primeiro preparo requer internet para obter os shaders de substituição do VODKA v0.7.7 e os runtimes com hashes verificados. O SDK fica em `Cache/SDK/AMD/VODKA-RDNA`. O cache de compilação é separado dos shaders de substituição.
 
 A instalação fica em `Ports/AMD/VODKA-RDNA`. O editor usa `Data/AMD/VODKA-RDNA/<versão>/7952987A/settings.ini`. Para começar, experimente FSR em Qualidade e geração de quadros desligada. Para renderização neural em versões compatíveis, extraia manualmente o pacote opcional `vodka-nr-win64.zip` da mesma release ao lado do executável. O editor verifica a presença de `nr/vodka_nr.dll`. O autor indica RX 7000 e RX 9000 para esse recurso.
+
+## Radeon City e Clancy no RunnerAuto 1.3.0
+
+Configure a pasta que contém `game_scarlett_master.exe`, selecione o projeto e escolha Instalar. Aguarde a conclusão da preparação dos componentes. Em Perfil, abra a engrenagem para escolher o console e editar as opções. Os arquivos de jogo e os motores de terceiros são obtidos separadamente.
+
+O pacote Radeon City 0.6.0 inclui o motor `RUNTIME/vodka-radeoncity-0.6.1.exe`. O instalador procura o ZIP oficial do Sherex AMD 2.4.28 em `Download/ports/AMD/Sherex-AMD/2.4.28`. Se necessário, baixa uma cópia temporária de cerca de 127 MB e extrai apenas os shaders. A pasta do Sherex permanece intacta. O RunnerAuto usa pastas de dados próprias por GPU, projeto e versão. Para aproveitar uma partida anterior, exporte o save da origem e importe no destino com o jogo fechado.
+
+Os dois botões Cidade aplicam ajustes gráficos para 1080p com FSR e geração de quadros desligada. A meta de 30 FPS não é uma medição. A aba de qualidade permite remover a substituição de distância de visão de 75%. O motor recebe os campos `rc_*` da seção `[runnerauto]` por variáveis de ambiente na inicialização.
+
+O Clancy usa `bin/clancy.exe`. O catálogo vem de `crates/clancy-game/src/settings.rs` da versão 1.10.0. O instalador prepara Agility SDK 1.620.2, FSR e, em NVIDIA, DLSS. DittoSR e Frame Warp dependem das bibliotecas opcionais correspondentes. A integração cobre o motor Windows. O ZIP Linux fica fora desta versão.
+
+Os dois adaptadores iniciam o motor por linha de comando. Ferramentas exclusivas das interfaces originais, como o teste de direção cronometrado do Radeon City e o painel de suporte do Clancy, continuam nos aplicativos originais.

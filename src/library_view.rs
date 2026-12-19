@@ -56,6 +56,8 @@ impl RunnerAutoApp {
         } else {
             record.game_dir.as_deref()
         };
+        let resolved = engine.filter(|e|matches!(e.project,HomeProjectCard::Clancy|HomeProjectCard::RadeonCity)).and_then(|e|resolve_engine_game_dir(e,self.config.game_root_dir.as_deref())).map(|p|if exe_mode{p.join("game_scarlett_master.exe")}else{p});
+        let game=if matches!(project,HomeProjectCard::Clancy|HomeProjectCard::RadeonCity){resolved.as_deref()}else{game};
         let missing = game.is_none() || (exe_mode && !game.is_some_and(Path::is_file));
         let latest = if engine.is_none() {
             self.latest_for_install(record)
@@ -100,7 +102,7 @@ impl RunnerAutoApp {
                     if let Some(kind)=project.larp_kind(){channel_badge(ui,&pal,app.locale,kind.channel());}
                     else{
                         let kind=match project{
-                            HomeProjectCard::ProjectKovak|HomeProjectCard::Shadder=>app.tr("Runtime nativo","Native runtime","Runtime nativo"),
+                            HomeProjectCard::RadeonCity|HomeProjectCard::Clancy|HomeProjectCard::ProjectKovak|HomeProjectCard::Shadder=>app.tr("Runtime nativo","Native runtime","Runtime nativo"),
                             HomeProjectCard::SherexAmd=>app.tr("Script direto","Direct script","Script directo"),
                             HomeProjectCard::Jaxe=>app.tr("CLI nativo","Native CLI","CLI nativo"),
                             _=>app.tr("Projeto CLI","CLI project","Proyecto CLI")

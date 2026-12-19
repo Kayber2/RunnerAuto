@@ -83,6 +83,13 @@ pub(crate) fn translate_option_value(locale: UiLocale, source: &str) -> String {
         "full" => "Full detail",
         "always" => "Always",
         "boost" => "Boost",
+        "ultra quality" => "Ultra quality",
+        "ultra performance" => "Ultra performance",
+        "dittosr" => return "DittoSR".into(),
+        "ditto" => return "Ditto".into(),
+        "mvfg" => return "MVFG".into(),
+        "xess" => return "XeSS".into(),
+        "fsr"|"dlss"|"cas"|"rcas" => return source.to_ascii_uppercase(),
         _ => source,
     };
     translate_source(locale, canonical).unwrap_or_else(|| source.to_owned())

@@ -10,6 +10,8 @@ pub(crate) fn prepare(project: HomeProjectCard, executable: &Path, gpu: GpuVendo
         let (script, components, repair_only) = match project {
             HomeProjectCard::VodkaRdna => (include_str!("../../scripts/runtime-prep/vodka-0.7.6.ps1"), "D3D12,SDL3,FSR", false),
             HomeProjectCard::Vodka => (include_str!("../../scripts/runtime-prep/vodka-0.7.6.ps1"), recommended(gpu)?, false),
+            HomeProjectCard::RadeonCity => (include_str!("../../scripts/runtime-prep/agility-621.ps1"), "D3D12,FSR,SDL3,XeSS", false),
+            HomeProjectCard::Clancy => (include_str!("../../scripts/runtime-prep/clancy.ps1"), if gpu == GpuVendor::Nvidia { "D3D12,FSR,DLSS" } else { "D3D12,FSR" }, false),
             HomeProjectCard::ProjectKovak => (include_str!("../../scripts/runtime-prep/kovak-0.8.0.ps1"), recommended(gpu)?, false),
             HomeProjectCard::SherexAmd => (include_str!("../../scripts/runtime-prep/agility-621.ps1"), "D3D12,FSR,SDL3,XeSS", false),
             HomeProjectCard::Jaxe => (include_str!("../../scripts/runtime-prep/agility-621.ps1"), "D3D12", true),
@@ -18,7 +20,7 @@ pub(crate) fn prepare(project: HomeProjectCard, executable: &Path, gpu: GpuVendo
         };
         let folder = executable.parent().context("Runtime sem pasta-pai")?;
         let runtime_exe = if project == HomeProjectCard::SherexAmd { folder.join("vodka.exe") } else { executable.to_path_buf() };
-        let expected = if matches!(project, HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe) { 621 } else { 620 };
+        let expected = if matches!(project, HomeProjectCard::RadeonCity | HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe) { 621 } else { 620 };
         if repair_only && folder.join("D3D12").join("D3D12Core.dll").is_file() { return Ok(()); }
         let actual = sdk_version(&fs::read(&runtime_exe)?).context("RA-RUNTIME-001: nao foi possivel confirmar D3D12SDKVersion do executavel")?;
         if actual != expected { bail!("RA-RUNTIME-001: SDK {} solicitado; manifesto integrado suporta {}. Atualize o manifesto antes de instalar DLLs.", actual, expected); }
@@ -98,7 +100,6 @@ fn recommended(gpu: GpuVendor) -> Result<&'static str> {
 }
 
 // Read the PE32+ data export without loading or executing the engine.
-#[cfg(any(windows, test))]
 pub(crate) fn sdk_version(bytes: &[u8]) -> Option<u32> {
     fn u16at(b: &[u8], p: usize) -> Option<u16> { Some(u16::from_le_bytes(b.get(p..p.checked_add(2)?)?.try_into().ok()?)) }
     fn u32at(b: &[u8], p: usize) -> Option<u32> { Some(u32::from_le_bytes(b.get(p..p.checked_add(4)?)?.try_into().ok()?)) }

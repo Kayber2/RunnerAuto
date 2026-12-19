@@ -722,12 +722,13 @@ impl RunnerAutoApp {
         let mut menu_changed = false;
         for (key, title) in [
             ("display_mode", self.tr("Modo janela", "Window mode", "Modo de ventana")),
-            ("upscaler", "Upscaling"),
+            ("upscaler", self.tr("Upscaling", "Upscaling", "Reescalado")),
             ("upscaler_mode", self.tr("Modo de upscaling", "Upscaling mode", "Modo de reescalado")),
             ("frame_generator", self.tr("Gerador de quadros", "Frame generator", "Generador de cuadros")),
-            ("frame_generation", "Frame Generation"),
+            ("frame_generation", self.tr("Geração de quadros", "Frame Generation", "Generación de fotogramas")),
             ("frame_rate", self.tr("Limite de FPS", "FPS limit", "Límite de FPS")),
         ] {
+            let key = if project == HomeProjectCard::Clancy && key == "display_mode" { "borderless" } else { key };
             let Some(field) = native::fields(project).iter().find(|f| f.key == key) else { continue; };
             let in_menu = project == HomeProjectCard::MiniXs && key == "display_mode";
             let current = if in_menu { menu.get(key) } else { ini.get(key) }.unwrap_or_else(|| "default".into());
@@ -736,11 +737,13 @@ impl RunnerAutoApp {
             let mut options = vec![style::SelectOption::new("default".to_string(), self.tr("Automático", "Automatic", "Automático"))];
             let fg = key == "frame_generation";
             let enabled = !fg || native::profile_fg_enabled(project, &generator, caps);
-            let values: &[&str] = if fg { &["off", "2x", "3x", "4x"] } else { field.values };
+            let values: &[&str] = if fg && !matches!(project, HomeProjectCard::Clancy | HomeProjectCard::RadeonCity) { &["off", "2x", "3x", "4x"] } else { field.values };
             for &v in values {
                 let allowed = native::allows(project, key, v, &generator, caps);
-                if !allowed && !fg { continue; }
+                if !allowed && (!fg || matches!(project,HomeProjectCard::Clancy | HomeProjectCard::RadeonCity)) { continue; }
                 let label = match (key, v) {
+                    ("borderless", "on") => self.tr("Tela sem bordas","Borderless","Sin bordes").to_owned(),
+                    ("borderless", "off") => self.tr("Janela","Windowed","Ventana").to_owned(),
                     ("display_mode", "borderless") => self.tr("Tela sem bordas", "Borderless", "Sin bordes").to_string(),
                     ("display_mode", "borderless-windowed") => self.tr("Janela sem bordas", "Borderless window", "Ventana sin bordes").to_string(),
                     ("display_mode", "windowed") => self.tr("Janela", "Windowed", "Ventana").to_string(),

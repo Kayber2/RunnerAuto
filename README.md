@@ -67,7 +67,7 @@ Compatibilidade prevista (não testada): Ubuntu 24.04/26.04, Mint 22.x, Debian 1
 4. Selecione a instalação em **Instalados** ou no catálogo. Caso necessário, revise **Pasta do Game** e o preset gráfico.
 5. Clique em **JOGAR**. Para encerrar uma sessão gerenciada, use **STOP** quando disponível ou feche o jogo normalmente.
 
-**Pronto!** Não é necessário baixar os onze projetos: instale apenas o que for compatível com seu PC.
+**Pronto!** Não é necessário baixar os treze projetos: instale apenas o que for compatível com seu PC.
 
 ### Demonstrações do RunnerAuto
 
@@ -109,7 +109,7 @@ Explore os perfis de desempenho e os ajustes gráficos disponíveis para o motor
 
 | Recurso | O que oferece ao jogador |
 | --- | --- |
-| Catálogo com 11 projetos | Seleção por GPU/SO, releases principais e experimentais. |
+| Catálogo com 13 projetos | Seleção por GPU/SO, releases principais e experimentais. |
 | Smart Filters | Filtros de VRAM, RAM, perfil do PC e requisitos de hardware. |
 | Smart Performance Profiles | Padrão, Sport, Normal e Quality; Personalizado é identificado pelos ajustes gerenciados. Preserva resolução, provedor de upscaling, Frame Generation, limite de FPS e modo de janela. |
 | Smart Game Mode | Ativado por padrão; projetado para reduzir o trabalho do launcher durante o jogo, sem prometer ganho de FPS ou economia fixa de RAM. |
@@ -130,7 +130,7 @@ Os modos inteligentes dependem do motor e da plataforma. Os ajustes recentes sã
 
 ### Gerenciamento e recuperação
 
-- Recuperação de saves entre releases com seleção por data e hora; escolha independente entre reutilizar o cache anterior e iniciar com cache limpo nos onze projetos. As cópias existentes são preservadas; a compatibilidade entre versões depende do jogo.
+- Recuperação de saves entre releases com seleção por data e hora; escolha independente entre reutilizar o cache anterior e iniciar com cache limpo nos treze projetos. As cópias existentes são preservadas; a compatibilidade entre versões depende do jogo.
 - Verificação de snapshots antes de jogar, a cada cinco minutos durante a sessão e ao terminar; dados inalterados não geram novas cópias. Resultados em `save-backup.log`.
 - Backups separados em `Backup/Save` e `Backup/Preset`, por GPU, projeto e release; migração sem mesclar snapshots conflitantes.
 - Armazenamento ordenado por espaço utilizado, com categorias Cache, Game Cache, Data, Project, Logs, Download e Backup.
@@ -154,6 +154,8 @@ Os modos inteligentes dependem do motor e da plataforma. Os ajustes recentes sã
 | Sherex AMD | Windows x64 · AMD Radeon. |
 | JAXE | Windows · AMD Radeon, RDNA2+ conforme requisitos. |
 | Project-Kovak | Windows x64 · NVIDIA / AMD; Radeon experimental. |
+| [Radeon City](https://github.com/Motatech2009/RadeonCity/releases) | Windows x64 · AMD Radeon |
+| [Clancy](https://github.com/ka1qux/clancy-larp/releases) | Windows x64 · AMD / NVIDIA / Intel Arc |
 | SHADDER | Windows x64 · AMD / NVIDIA, conforme release. |
 
 A disponibilidade de cada pacote, tecnologia de upscaling e função gráfica depende da versão do motor, GPU e drivers. Consulte [Projetos e compatibilidade](docs/PORTS-E-COMPATIBILIDADE.md).
@@ -176,7 +178,7 @@ A disponibilidade de cada pacote, tecnologia de upscaling e função gráfica de
 
 ### Arquitetura e engenharia
 
-O núcleo compartilhado coordena registro de projetos, descoberta de releases, detecção de instalações, validação inicial de destino e distribuição de tarefas de instalação. Downloads, integridade e extração utilizam serviços comuns. Os adaptadores preservam SDKs, runtimes, configuração e execução específicos. Os onze projetos compartilham a coluna Versões e a lista de instalações.
+O núcleo compartilhado coordena registro de projetos, descoberta de releases, detecção de instalações, validação inicial de destino e distribuição de tarefas de instalação. Downloads, integridade e extração utilizam serviços comuns. Os adaptadores preservam SDKs, runtimes, configuração e execução específicos. Os treze projetos compartilham a coluna Versões e a lista de instalações.
 
 ![Arquitetura do sistema RunnerAuto](assets/SystemArchitectureEngineering-v1.0-pt.webp)
 

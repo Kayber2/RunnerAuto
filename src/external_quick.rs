@@ -150,19 +150,22 @@ pub fn experimental_cap(project: HomeProjectCard, key: &str, value: &str) -> boo
 pub fn fields(project: HomeProjectCard) -> &'static [Field] {
     match project {
         HomeProjectCard::Jaxe => JAXE, HomeProjectCard::MiniXs => MINIXS,
+        HomeProjectCard::RadeonCity | HomeProjectCard::Clancy => new_ports::quick(project),
         HomeProjectCard::ProjectKovak => PROJECTKOVAK, HomeProjectCard::Shadder => SHADDER,
         HomeProjectCard::SherexAmd => SHEREXAMD, HomeProjectCard::Vodka => VODKA, HomeProjectCard::VodkaRdna => RDNA,
         _ => &[],
     }
 }
 pub fn allows(project: HomeProjectCard, key: &str, value: &str, generator: &str, caps: gpu_caps::GpuCaps) -> bool {
+    if matches!(project,HomeProjectCard::RadeonCity|HomeProjectCard::Clancy) && !new_ports::allowed(project,key,value,generator,caps) {return false;}
     if project == HomeProjectCard::VodkaRdna && value != "default" {
         if let Some(field) = RDNA.iter().find(|f| f.key == key) { return field.values.contains(&value); }
     }
+    if project == HomeProjectCard::Clancy && key=="frame_generation" && generator=="mvfg" { return matches!(value,"default"|"off"|"2x"|"3x"|"4x"|"5x"|"6x"); }
     let bundled_mfg = matches!(project, HomeProjectCard::Vodka | HomeProjectCard::Shadder)
         && caps.vendor == GpuVendor::Nvidia && caps.dlss_upscaling();
     if key == "frame_generation" && matches!(value, "5x" | "6x") {
-        return project == HomeProjectCard::MiniXs && matches!(generator, "default" | "dlss")
+        return matches!(project, HomeProjectCard::MiniXs | HomeProjectCard::Clancy) && matches!(generator, "default" | "dlss")
             && caps.nvidia == Some(gpu_caps::NvidiaClass::Rtx50OrNewer);
     }
     if key == "frame_generation"
@@ -174,8 +177,8 @@ pub fn allows(project: HomeProjectCard, key: &str, value: &str, generator: &str,
         || (key == "upscaler" && !caps.dlss_upscaling())) { return false; }
     if key == "frame_generation" && matches!(value, "3x" | "4x") {
         return match generator {
-            "fsr" => project == HomeProjectCard::SherexAmd && caps.vendor == GpuVendor::Amd,
-            "mvfg" => project == HomeProjectCard::MiniXs,
+            "fsr" => matches!(project, HomeProjectCard::SherexAmd | HomeProjectCard::RadeonCity) && caps.vendor == GpuVendor::Amd,
+            "mvfg" => matches!(project, HomeProjectCard::Clancy | HomeProjectCard::MiniXs),
             "dlss" => bundled_mfg || caps.nvidia == Some(gpu_caps::NvidiaClass::Rtx50OrNewer),
             "xess" => caps.vendor == GpuVendor::Intel,
             "default" => (project == HomeProjectCard::SherexAmd && caps.vendor == GpuVendor::Amd)
@@ -200,6 +203,9 @@ pub fn profile_fg_enabled(project: HomeProjectCard, generator: &str, caps: gpu_c
 }
 
 pub fn normalize(ini: &mut ini::IniFile, project: HomeProjectCard, key: &str, value: &str, caps: gpu_caps::GpuCaps) {
+    if project==HomeProjectCard::RadeonCity && value!="default" {
+        match key { "draw_scale"=>{ini.remove("rc_draw_scale");}, "rc_draw_scale"=>{ini.remove("draw_scale");}, _=>{} }
+    }
     if key == "frame_generator" && value == "default" {
         ini.remove("frame_generation");
         return;
@@ -218,7 +224,11 @@ pub fn normalize(ini: &mut ini::IniFile, project: HomeProjectCard, key: &str, va
     }
     if key == "frame_generator" {
         if let Some(multiplier) = ini.get("frame_generation") {
-            if !matches!(multiplier.as_str(), "default" | "off" | "2x" | "3x" | "4x") {
+            let valid = match project {
+                HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => allows(project, "frame_generation", &multiplier, value, caps),
+                _ => matches!(multiplier.as_str(), "default" | "off" | "2x" | "3x" | "4x"),
+            };
+            if !valid {
                 set(ini, "frame_generation", "off", "picture");
             }
         }
@@ -248,23 +258,24 @@ pub fn set(ini: &mut ini::IniFile, key: &str, value: &str, section: &str) {
     ini.remove(key);
     if value != "default" { ini.set(key, value, section); }
 }
-pub fn preset_value(key: &str, index: usize) -> Option<&'static str> {
+pub fn preset_value(project: HomeProjectCard, key: &str, index: usize) -> Option<&'static str> {
     // RunnerAuto-defined quality presets; only documented native choices.
     match key {
         "texture_detail" => Some(["default", "2 levels down", "1 level down", "full"][index.min(3)]),
         "draw_scale" => Some(["default", "50%", "90%", "100%"][index.min(3)]),
+        "crowd_density" if project == HomeProjectCard::Clancy => Some(["default", "25%", "75%", "100%"][index.min(3)]),
         "crowd_density" => Some(["default", "25%", "85%", "100%"][index.min(3)]),
         "traffic_density" => Some(["default", "25%", "75%", "100%"][index.min(3)]),
         _ => None,
     }
 }
 pub fn preset_index(ini: &ini::IniFile, project: HomeProjectCard) -> Option<usize> {
-    (0..4).find(|&index| fields(project).iter().filter_map(|f| preset_value(f.key, index).map(|v| (f.key,v)))
+    (0..4).find(|&index| fields(project).iter().filter_map(|f| preset_value(project, f.key, index).map(|v| (f.key,v)))
         .all(|(key,v)| ini.get(key).as_deref().unwrap_or("default") == v))
 }
 pub fn apply_preset(ini: &mut ini::IniFile, project: HomeProjectCard, index: usize) {
     for f in fields(project) {
-        if let Some(v) = preset_value(f.key, index) {
+        if let Some(v) = preset_value(project, f.key, index) {
             if v == "default" || f.values.contains(&v) { set(ini, f.key, v, "picture"); }
         }
     }
@@ -272,10 +283,10 @@ pub fn apply_preset(ini: &mut ini::IniFile, project: HomeProjectCard, index: usi
 #[cfg(test)]
 #[test]
 fn all_quick_presets_use_native_values() {
-    for project in [HomeProjectCard::Jaxe, HomeProjectCard::MiniXs, HomeProjectCard::Vodka, HomeProjectCard::SherexAmd, HomeProjectCard::ProjectKovak, HomeProjectCard::Shadder] {
+    for project in [HomeProjectCard::Clancy, HomeProjectCard::RadeonCity, HomeProjectCard::Jaxe, HomeProjectCard::MiniXs, HomeProjectCard::Vodka, HomeProjectCard::SherexAmd, HomeProjectCard::ProjectKovak, HomeProjectCard::Shadder] {
         for index in 0..4 {
             for f in fields(project) {
-                if let Some(v) = preset_value(f.key, index) { assert!(v == "default" || f.values.contains(&v), "{:?}: {} = {}", project, f.key, v); }
+                if let Some(v) = preset_value(project, f.key, index) { assert!(v == "default" || f.values.contains(&v), "{:?}: {} = {}", project, f.key, v); }
             }
         }
         let mut ini = ini::IniFile::parse("[picture]\nunknown = keep\n");

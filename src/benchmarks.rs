@@ -86,7 +86,7 @@ mod tests {
     #[test]
     fn embedded_catalog_contains_all_registered_projects() {
         let entries = catalog().expect("benchmarks.json deve ser válido");
-        assert_eq!(entries.len(), 11);
+        assert_eq!(entries.len(), crate::HomeProjectCard::ALL.len());
         for expected in [
             "LarpCity",
             "LarpCity Neo",
@@ -98,6 +98,7 @@ mod tests {
             "Sherex AMD",
             "Jaxe",
             "Project-Kovak",
+            "Radeon City", "Clancy",
             "SHADDER",
         ] {
             assert!(entries.iter().any(|entry| entry.name.eq_ignore_ascii_case(expected)), "projeto ausente: {expected}");

@@ -4,8 +4,8 @@
   "generated_at": "2026-12-19",
   "language": "pt-BR",
   "scope": {
-    "description": "Inclui exclusivamente os onze projetos suportados no catálogo RunnerAuto.",
-    "project_count": 11,
+    "description": "Inclui exclusivamente os treze projetos suportados no catálogo RunnerAuto.",
+    "project_count": 13,
     "excludes_other_projects": true
   },
   "units_and_semantics": {
@@ -373,6 +373,28 @@
       "declared_ram_profiles_gb": [],
       "profile_evidence_source_id": "shadder_v10_official_release",
       "profile_note": "Perfis upstream: 6 GB Laptop, 8 GB Mid-Range e 12 GB+ High-End. Essa lista representa opções documentadas do launcher, não consumo medido."
+    },
+    {
+      "id": "radeon_city",
+      "name": "Radeon City",
+      "repository_url": "https://github.com/Motatech2009/RadeonCity",
+      "gpu_compatibility": {
+        "amd": "documented",
+        "nvidia": "unsupported",
+        "intel": "unsupported"
+      },
+      "evidence_status": "unverified"
+    },
+    {
+      "id": "clancy",
+      "name": "Clancy",
+      "repository_url": "https://github.com/ka1qux/clancy-larp",
+      "gpu_compatibility": {
+        "amd": "documented",
+        "nvidia": "documented",
+        "intel": "documented"
+      },
+      "evidence_status": "unverified"
     }
   ]
 }

@@ -1,5 +1,21 @@
 # Histórico de alterações
 
+## [1.3.0] - 2026-12-19
+
+### Fixed
+
+- Show supported GPU brands on all 13 Home badges, with project details and experimental status below.
+- Keep Radeon City and Clancy profile controls in sync with the preset editor and validate imported choices.
+- Resolve the edited installation and game path before launch, report the correct project on failure and localize feedback.
+- Pass Radeon City bindings and XeSS frame generation settings to the runtime. Harden Clancy dependency checks.
+
+### Radeon City e Clancy
+
+- O catálogo passa a ter 13 projetos. Os novos cartões incluem consulta de versões, instalação, biblioteca local, seleção de GPU e execução direta no Windows x64.
+- [Radeon City 0.6.0](https://github.com/Motatech2009/RadeonCity/releases/tag/v0.6.0) usa o motor 0.6.1 do pacote e os shaders do Sherex AMD 2.4.28. O instalador verifica o SHA-256 do pacote complementar antes de extrair os shaders. Os perfis Cidade permitem escolher a meta de 30 FPS ou priorizar texturas próximas.
+- [Clancy 1.10.0](https://github.com/ka1qux/clancy-larp/releases/tag/v1.10.0) recebe suporte para AMD, NVIDIA e Intel Arc. O instalador identifica o pacote Windows e ignora o pacote Linux e os arquivos de checksum.
+- Os dois projetos oferecem seleção Series S/X, filtros por aba, presets portáteis, gerenciamento de saves e cache, logs e recuperação por versão. Saves existentes do Sherex podem ser transferidos pela biblioteca.
+
 ## [1.2.1] - 2026-12-19
 
 ### Atualização do RunnerAuto

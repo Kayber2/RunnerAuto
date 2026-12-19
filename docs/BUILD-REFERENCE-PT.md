@@ -4,7 +4,7 @@
 
 Na raiz do projeto, execute **`instalar_dependencias.bat`** (duplo clique). O script verifica/instala Rust + Cargo (target MSVC), Visual Studio Build Tools com C++/Windows SDK e Python para auditorias; depois baixa as crates do `Cargo.lock` com `cargo fetch --locked`. Necessita internet, `winget` (App Installer) e pode solicitar elevacao de administrador. Para instalar tambem o `cargo-packager` usado em NSIS/MSI, execute `instalar_dependencias.bat -WithPackager` em um terminal. O log fica em `install_dependencies.log`. Depois execute `build_windows.bat`. Se o instalador solicitar reinicio, reinicie o Windows e execute novamente. O script nao instala jogos, projetos ou bibliotecas de drivers de GPU.
 
-# RunnerAuto 1.2.1
+# RunnerAuto 1.3.0
 
 **Autor original:** Kayber  
 **Licença do código próprio:** MIT  
@@ -145,6 +145,8 @@ O script `cargo check-SHA-256.bat` é uma ferramenta de desenvolvimento/teste. U
 | Sherex AMD | Windows x64 · AMD Radeon | Mantém os scripts e componentes distribuídos pelo upstream. |
 | JAXE | Windows · AMD Radeon RX 6000 ou mais recente | Release oficial do Forgejo; inicia por CLI. |
 | Project-Kovak | Windows x64 · NVIDIA · AMD Radeon experimental | Instala `kovak-win64.zip` e usa `kovak.exe` pelo adaptador do RunnerAuto; não abre `kovak-launcher.exe`. |
+| [Radeon City](https://github.com/Motatech2009/RadeonCity/releases) | Windows x64 · AMD Radeon |
+| [Clancy](https://github.com/ka1qux/clancy-larp/releases) | Windows x64 · AMD / NVIDIA / Intel Arc |
 | SHADDER v10.0 | Windows x64 · AMD e NVIDIA | Instala `SHADDER-v10.0-Windows.zip` e usa `shadder-v10-engine.exe`; não abre `Shadder.exe`. Os presets avançados continuam no menu F10 em jogo. |
 
 

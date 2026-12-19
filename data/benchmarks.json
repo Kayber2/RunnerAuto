@@ -132,5 +132,31 @@
       "vram": "9.6 GB",
       "ram": "12 GB"
     }
+  },
+  {
+    "name": "Radeon City",
+    "version": "0.6.0",
+    "avgFps": "N/A",
+    "graphics": "N/A",
+    "stability": "N/A",
+    "story": "N/A",
+    "playability": "N/A",
+    "memory": {
+      "vram": "N/A",
+      "ram": "N/A"
+    }
+  },
+  {
+    "name": "Clancy",
+    "version": "1.10.0",
+    "avgFps": "N/A",
+    "graphics": "N/A",
+    "stability": "N/A",
+    "story": "N/A",
+    "playability": "N/A",
+    "memory": {
+      "vram": "N/A",
+      "ram": "N/A"
+    }
   }
 ]

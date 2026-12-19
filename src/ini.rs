@@ -18,6 +18,7 @@ pub struct IniEntry {
 /// Chave e valor de uma linha `key = value`, sem comentário embutido.
 fn entry(line: &str) -> Option<(&str, &str)> {
     let t = line.trim();
+    let t = t.strip_prefix("; RunnerAuto: ").filter(|s|s.starts_with("rc_")).unwrap_or(t);
     if t.is_empty() || t.starts_with([';', '#', '[']) {
         return None;
     }
@@ -142,7 +143,16 @@ impl IniFile {
 
     pub fn to_text(&self) -> String {
         let nl = if self.crlf { "\r\n" } else { "\n" };
-        let mut text = self.lines.join(nl);
+        // Keep launcher-only options out of the native settings parser.
+        let mut reserved=false;
+        let mut text=String::new();
+        for (i,line) in self.lines.iter().enumerate(){
+            if i!=0 {text.push_str(nl);}
+            let t=line.trim();
+            if t.starts_with('[') && t.ends_with(']'){reserved=t.eq_ignore_ascii_case("[runnerauto]");}
+            if reserved && t.starts_with("rc_") && entry(t).is_some(){text.push_str("; RunnerAuto: ");text.push_str(t);}
+            else{text.push_str(line);}
+        }
         text.push_str(nl);
         text
     }

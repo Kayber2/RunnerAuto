@@ -212,7 +212,11 @@ impl RunnerAutoApp {
                 "Paquetes para NVIDIA, AMD y Linux / Proton.",
             ),
             _ => {
-                if project == HomeProjectCard::VodkaRdna {
+                if project == HomeProjectCard::RadeonCity {
+                    self.tr("Motor Radeon City 0.6.1 para AMD Radeon. Usa os shaders do Sherex AMD 2.4.28 e mantém saves separados.", "Radeon City 0.6.1 engine for AMD Radeon. Uses Sherex AMD 2.4.28 shaders and keeps saves separate.", "Motor Radeon City 0.6.1 para AMD Radeon. Usa los shaders de Sherex AMD 2.4.28 y guarda las partidas por separado.")
+                } else if project == HomeProjectCard::Clancy {
+                    self.tr("Execução direta no Windows x64 com Direct3D 12. Suporta AMD, NVIDIA e Intel Arc.", "Direct launch on Windows x64 with Direct3D 12. Supports AMD, NVIDIA and Intel Arc.", "Inicio directo en Windows x64 con Direct3D 12. Compatible con AMD, NVIDIA e Intel Arc.")
+                } else if project == HomeProjectCard::VodkaRdna {
                     self.tr("Fork de VGLALALA para Radeon. Média de 41,6 FPS na RX 7900 XTX em 1080p, Series X, sem upscaling ou geração de quadros.", "Radeon fork by VGLALALA. Average of 41.6 FPS on RX 7900 XTX at 1080p, Series X, without upscaling or frame generation.", "Fork de VGLALALA para Radeon. Media de 41,6 FPS en RX 7900 XTX a 1080p, Series X, sin reescalado ni generación de fotogramas.")
                 } else if project == HomeProjectCard::SherexAmd {
                     self.tr(
@@ -262,6 +266,8 @@ impl RunnerAutoApp {
                 "CLI engine installation is available only on Windows x64 in this version.",
                 "La instalación del motor CLI solo está disponible en Windows x64 en esta versión.",
             )),
+            (HomeProjectCard::Clancy, _, _) => Some(self.tr("Clancy requer Windows x64 e GPU AMD, NVIDIA ou Intel Arc.", "Clancy requires Windows x64 and AMD, NVIDIA or Intel Arc graphics.", "Clancy requiere Windows x64 y GPU AMD, NVIDIA o Intel Arc.")),
+            (HomeProjectCard::RadeonCity, _, _) => Some(self.tr("Radeon City requer Windows x64 e AMD Radeon compatível.", "Radeon City requires Windows x64 and compatible AMD Radeon graphics.", "Radeon City requiere Windows x64 y AMD Radeon compatible.")),
             (HomeProjectCard::VodkaRdna, _, _) => Some(self.tr("VODKA RDNA requer Windows x64, AVX2 e Radeon RDNA2+.", "VODKA RDNA requires Windows x64, AVX2 and Radeon RDNA2+.", "VODKA RDNA requiere Windows x64, AVX2 y Radeon RDNA2+.")),
             (HomeProjectCard::Vodka, _, GpuVendor::Nvidia) => Some(self.tr(
                 "VODKA exige CPU x64 com AVX2. Instalação bloqueada neste processador.",
@@ -765,6 +771,8 @@ mod unified_tests {
         app.vodka_rdna_releases = vec![release("vodka-rdna-win64.zip")];
         app.sherex_releases = vec![release("Sherex-AMD-2.5.28-win64.zip")];
         app.jaxe_releases = vec![release("jaxe-v2026.12.18.6.zip")];
+        app.radeon_city_releases = vec![release("RadeonCity_0.6.0_RX7600.zip")];
+        app.clancy_releases = vec![release("Clancy-1.10.0.zip")];
         app.kovak_releases = vec![release("kovak-win64.zip")];
         app.shadder_releases = vec![release("shadder-v10.0-windows.zip")];
         for card in HomeProjectCard::ALL {

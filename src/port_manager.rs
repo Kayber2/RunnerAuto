@@ -115,7 +115,8 @@ impl InstallJob {
                     WorkerEvent::InstallFinished(result.map_err(|error| format!("{error:#}")))
                 }
                 Self::External { project, release, root, gpu, auto_sha256, previous } => {
-                    let bytes = engine_asset(project, &release).map(|a| a.size.saturating_mul(2)).unwrap_or(0);
+                    let bytes = engine_asset(project, &release).map(|a| a.size.saturating_mul(2)).unwrap_or(0)
+                        .saturating_add(if project==HomeProjectCard::RadeonCity { new_ports::SHEREX_BYTES } else { 0 });
                     let result = prepare(&root, bytes, &tx, || {
                         download_and_install_engine(project, &release, &root, gpu, previous.as_ref(), auto_sha256, &tx)
                     });
@@ -143,7 +144,7 @@ mod tests {
                 Adapter::External(entry) => { assert_eq!(entry.project, card); assert!(integrations::adapter_for(card).is_some()); }
             }
         }
-        assert_eq!(ids.len(), 11);
+        assert_eq!(ids.len(), 13);
         assert!(port(HomeProjectCard::LegacyUnsupported).is_none());
     }
 }

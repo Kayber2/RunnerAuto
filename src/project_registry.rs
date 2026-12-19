@@ -31,6 +31,8 @@ pub enum SettingsAdapter {
     KovakCli,
     /// Execução direta via shadder-v10-engine.exe; os presets são ajustados no menu F10.
     ShadderRuntime,
+    ClancyIni,
+    RadeonCityIni,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -62,6 +64,26 @@ const AMD_ONLY: &[GpuVendor] = &[GpuVendor::Amd];
 /// Intel Arc só deve ser incluída quando o projeto upstream confirmar suporte utilizável,
 /// não apenas por possuir algum backend XeSS disponível.
 pub const EXTERNAL_PROJECTS: &[ProjectIntegration] = &[
+    ProjectIntegration {
+        id: "clancy", upstream_id: "ka1qux/clancy-larp", project: HomeProjectCard::Clancy,
+        install_folder: "Clancy", executable: "clancy.exe",
+        repository: "ka1qux/clancy-larp", repository_url: "https://github.com/ka1qux/clancy-larp",
+        releases_url: "https://github.com/ka1qux/clancy-larp/releases",
+        alternative_releases_url: None, forgejo_sources: &[],
+        supported_gpus: &[GpuVendor::Amd, GpuVendor::Nvidia, GpuVendor::Intel], game_path_mode: GamePathMode::Executable,
+        settings_adapter: SettingsAdapter::ClancyIni,
+        supports_save_management: true, supports_cache_management: true, supports_preset_exchange: true,
+    },
+    ProjectIntegration {
+        id: "radeon-city", upstream_id: "motatech2009/radeoncity", project: HomeProjectCard::RadeonCity,
+        install_folder: "RadeonCity", executable: "vodka-radeoncity-0.6.1.exe",
+        repository: "Motatech2009/RadeonCity", repository_url: "https://github.com/Motatech2009/RadeonCity",
+        releases_url: "https://github.com/Motatech2009/RadeonCity/releases",
+        alternative_releases_url: None, forgejo_sources: &[],
+        supported_gpus: AMD_ONLY, game_path_mode: GamePathMode::Directory,
+        settings_adapter: SettingsAdapter::RadeonCityIni,
+        supports_save_management: true, supports_cache_management: true, supports_preset_exchange: true,
+    },
     ProjectIntegration {
         id: "minixs",
         upstream_id: "androtim/minixs",
@@ -194,6 +216,8 @@ pub const EXTERNAL_PROJECTS: &[ProjectIntegration] = &[
 pub fn package_name_matches(project: HomeProjectCard, name: &str) -> bool {
     let name = name.to_ascii_lowercase();
     match project {
+        HomeProjectCard::RadeonCity => name == "radeoncity_0.6.0_rx7600.zip",
+        HomeProjectCard::Clancy => name.strip_prefix("clancy-").and_then(|s| s.strip_suffix(".zip")).is_some_and(|v| v.split('.').count()==3 && v.split('.').all(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))),
         HomeProjectCard::MiniXs => name == "minixs.exe",
         HomeProjectCard::VodkaRdna => name == "vodka-rdna-win64.zip",
         HomeProjectCard::Vodka => name == "vodka-win64.zip",

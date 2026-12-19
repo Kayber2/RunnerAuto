@@ -2,7 +2,7 @@
 
 [Português (Brasil)](FEATURES.md) · **English (United States)** · [Español (España)](FEATURES_ES.md)
 
-**Version 1.2.1 · Open-source desktop application · Rust · MIT**
+**Version 1.3.0 · Open-source desktop application · Rust · MIT**
 
 RunnerAuto brings together the discovery, installation, updating, configuration and launching of game projects. Its goal is to simplify tasks that would otherwise require manual downloads, editing configuration files and using multiple standalone launchers.
 
@@ -12,7 +12,7 @@ RunnerAuto brings together the discovery, installation, updating, configuration 
 
 | Area | What RunnerAuto offers |
 | --- | --- |
-| Catalog | Eleven integrated projects, release selection and hardware filters |
+| Catalog | Thirteen integrated projects, release selection and hardware filters |
 | Installation | Downloads, extraction, integrity validation and file organization |
 | Local library | Installation management, launching, presets, saves and cache |
 | Graphics settings | Quick profiles and engine-specific editors |
@@ -25,7 +25,7 @@ RunnerAuto brings together the discovery, installation, updating, configuration 
 
 ## Management and recovery
 
-- Restore saves across releases by date and time; independently choose to reuse the previous cache or start clean across all eleven projects. Existing backups are retained; cross-release compatibility depends on the game.
+- Restore saves across releases by date and time; independently choose to reuse the previous cache or start clean across all thirteen projects. Existing backups are retained; cross-release compatibility depends on the game.
 - Check save snapshots before launch, every five minutes during play and at session end; skip unchanged data and record results in `save-backup.log`.
 - Separate backups into `Backup/Save` and `Backup/Preset` by GPU, project and release; migrate without merging conflicting snapshots.
 - Sort projects by storage usage and report Cache, Game Cache, Data, Project, Logs, Download and Backup separately.
@@ -70,6 +70,8 @@ RunnerAuto brings together the discovery, installation, updating, configuration 
 | Sherex AMD | Windows x64 · AMD Radeon | Custom profile and launcher-free execution script |
 | JAXE | Windows · AMD Radeon, with RDNA2+ referenced | Direct `jaxe.exe` engine |
 | Project-Kovak | Windows x64 · NVIDIA / AMD; experimental Radeon | Direct `kovak.exe` engine |
+| [Radeon City](https://github.com/Motatech2009/RadeonCity/releases) | Windows x64 · AMD Radeon | 0.6.0 · Sherex AMD 2.4.28 · FSR / XeSS |
+| [Clancy](https://github.com/ka1qux/clancy-larp/releases) | Windows x64 · AMD / NVIDIA / Intel Arc | 1.10.0 · Series S/X · Direct3D 12 |
 | SHADDER | Windows x64 · AMD / NVIDIA | Direct `shadder-v10-engine.exe` engine in the v10.0 integration |
 
 > Actual package availability and compatibility depend on the release, hardware and drivers. The VODKA catalog has additional installation filters: AMD from v0.7.0 and Intel Arc from v0.7.6, for stable releases. This describes the implemented filter, not certification of Intel Arc compatibility. Linux supports building the application and selecting a platform, but the external integrations listed above target Windows. Refer to the individual project notes. Unsupported external-engine releases can be viewed, but cannot be installed through the incompatible adapter. Remote histories may be incomplete if sources are unavailable.
@@ -249,7 +251,7 @@ Diagnostics use observable application data and do not promise automatic identif
 
 ## 12. Source architecture and maintenance
 
-- `port_manager.rs`: common source and adapter registry for all eleven projects, release queries, installation detection and shared installation worker; retains existing record formats and SDK/runtime preparation. Full update and rollback lifecycle unification remains incremental.
+- `port_manager.rs`: common source and adapter registry for all thirteen projects, release queries, installation detection and shared installation worker; retains existing record formats and SDK/runtime preparation. Full update and rollback lifecycle unification remains incremental.
 - Rust code with modular integrations, a central project registry and engine adapters.
 - Downloads, installation and other heavy tasks run on worker threads in implemented workflows.
 - JSON localization catalogs loaded on demand by language, validated in `build.rs`.

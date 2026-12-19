@@ -2,7 +2,7 @@
 
 [Português (Brasil)](FEATURES.md) · [English (United States)](FEATURES_EN.md) · **Español (España)**
 
-**Versión 1.2.1 · Aplicación de escritorio de código abierto · Rust · MIT**
+**Versión 1.3.0 · Aplicación de escritorio de código abierto · Rust · MIT**
 
 RunnerAuto centraliza el descubrimiento, la instalación, la actualización, la configuración y la ejecución de proyectos de juegos. Su objetivo es simplificar tareas que normalmente requieren descargas manuales, edición de archivos de configuración y el uso de varios lanzadores independientes.
 
@@ -12,7 +12,7 @@ RunnerAuto centraliza el descubrimiento, la instalación, la actualización, la 
 
 | Área | Qué ofrece RunnerAuto |
 | --- | --- |
-| Catálogo | Once proyectos integrados, selección de versiones y filtros de hardware |
+| Catálogo | Trece proyectos integrados, selección de versiones y filtros de hardware |
 | Instalación | Descargas, extracción, validación de integridad y organización de archivos |
 | Biblioteca local | Gestión de instalaciones, ejecución, perfiles, partidas guardadas y caché |
 | Configuración gráfica | Perfiles rápidos y editores específicos de cada motor |
@@ -25,7 +25,7 @@ RunnerAuto centraliza el descubrimiento, la instalación, la actualización, la 
 
 ## Gestión y recuperación
 
-- Recuperación de partidas entre versiones por fecha y hora; elección independiente entre reutilizar la caché anterior o empezar con una caché limpia en los once proyectos. Se conservan las copias existentes; la compatibilidad depende del juego.
+- Recuperación de partidas entre versiones por fecha y hora; elección independiente entre reutilizar la caché anterior o empezar con una caché limpia en los trece proyectos. Se conservan las copias existentes; la compatibilidad depende del juego.
 - Verificación de copias antes de jugar, cada cinco minutos durante la sesión y al finalizar; se omiten datos sin cambios y se registran resultados en `save-backup.log`.
 - Copias separadas en `Backup/Save` y `Backup/Preset` por GPU, proyecto y versión; migración sin fusionar copias en conflicto.
 - Ordenación por espacio utilizado y categorías Cache, Game Cache, Data, Project, Logs, Download y Backup.
@@ -70,6 +70,8 @@ RunnerAuto centraliza el descubrimiento, la instalación, la actualización, la 
 | Sherex AMD | Windows x64 · AMD Radeon | Perfil propio y script de ejecución sin lanzador |
 | JAXE | Windows · AMD Radeon, con referencia a RDNA2+ | Motor directo `jaxe.exe` |
 | Project-Kovak | Windows x64 · NVIDIA / AMD; Radeon experimental | Motor directo `kovak.exe` |
+| [Radeon City](https://github.com/Motatech2009/RadeonCity/releases) | Windows x64 · AMD Radeon | 0.6.0 · Sherex AMD 2.4.28 · FSR / XeSS |
+| [Clancy](https://github.com/ka1qux/clancy-larp/releases) | Windows x64 · AMD / NVIDIA / Intel Arc | 1.10.0 · Series S/X · Direct3D 12 |
 | SHADDER | Windows x64 · AMD / NVIDIA | Motor directo `shadder-v10-engine.exe` en la integración v10.0 |
 
 > La disponibilidad de los paquetes y la compatibilidad real dependen de la versión, el hardware y los controladores. El catálogo de VODKA aplica filtros de instalación adicionales: AMD a partir de v0.7.0 e Intel Arc a partir de v0.7.6, en versiones estables. Esto describe el filtro implementado, no una certificación de compatibilidad con Intel Arc. Linux admite la compilación de la aplicación y la selección de plataforma, pero las integraciones externas de la tabla están orientadas a Windows. Consulta las notas de cada proyecto. Las versiones de motores externos no compatibles pueden consultarse, pero no instalarse mediante el adaptador incompatible. El historial remoto puede estar incompleto si las fuentes no están disponibles.
@@ -249,7 +251,7 @@ El diagnóstico utiliza los datos observables por la aplicación y no promete id
 
 ## 12. Arquitectura y mantenimiento del código fuente
 
-- `port_manager.rs`: registro común de fuentes y adaptadores de los once proyectos, consulta de versiones, detección de instalaciones e hilo de instalación compartido; conserva los formatos de registro y la preparación de SDK y runtimes existentes. La unificación completa del ciclo de actualización y reversión sigue siendo incremental.
+- `port_manager.rs`: registro común de fuentes y adaptadores de los trece proyectos, consulta de versiones, detección de instalaciones e hilo de instalación compartido; conserva los formatos de registro y la preparación de SDK y runtimes existentes. La unificación completa del ciclo de actualización y reversión sigue siendo incremental.
 - Código Rust con integraciones modulares, registro central de proyectos y adaptadores de motores.
 - Descargas, instalaciones y otras tareas pesadas en hilos de trabajo en los flujos implementados.
 - Catálogos JSON de localización cargados por idioma bajo demanda, con validación en `build.rs`.

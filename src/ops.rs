@@ -124,7 +124,7 @@ pub fn settings_ini_path(record: &Installation) -> PathBuf {
 
 pub(super) fn managed_data_project(record: &Installation) -> Option<&'static str> {
     let slug = save_project(record);
-    (record.id.starts_with("cli-") && matches!(slug,"JAXE"|"MiniXS"|"VODKA"|"VODKA-RDNA"|"SHADDER")).then_some(slug)
+    (record.id.starts_with("cli-") && matches!(slug,"JAXE"|"MiniXS"|"VODKA"|"VODKA-RDNA"|"SHADDER"|"Clancy"|"RadeonCity")).then_some(slug)
 }
 
 pub(super) fn save_project(record: &Installation) -> &'static str {

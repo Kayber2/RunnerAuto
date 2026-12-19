@@ -180,3 +180,8 @@ O RunnerAuto usa a interface de linha de comando e baixa os pacotes separadament
 [Gatewayzero](https://github.com/Gatewayzero/larp-zer0-amd) mantém o fork. O motor LARP usa GPL-3.0-or-later, salvo indicações específicas do projeto. Consulte os créditos do README, incluindo LarpCity, SousaTrashBin e VODKA, e os arquivos de licença e NOTICE do pacote para a lista completa. Agility SDK, FidelityFX, XeSS e modelos DLSS possuem termos próprios.
 
 O RunnerAuto baixa o ZIP das [releases oficiais](https://github.com/Gatewayzero/larp-zer0-amd/releases) sob demanda. O código distribuído do RunnerAuto não inclui o motor ou suas DLLs. Ao iniciar, gera uma cópia local adaptada do script com a seleção de console e as opções explícitas do perfil. O arquivo original é preservado.
+
+## Integrações acrescentadas no RunnerAuto 1.3.0
+
+- [Radeon City](https://github.com/Motatech2009/RadeonCity), de Motatech2009. A versão 0.6.0 distribui o código do motor em `RUNTIME/SherexRuntime_Fontes.zip` e o patch 0.6.1. Valores do catálogo extraídos de `crates/larp-game/src/settings.rs`, `src/GraphicsOptions.cs` e `src/Runtime.cs`. Os shaders vêm de [Sherex AMD 2.4.28](https://github.com/lyrio4148-code/Sherex-AMD/releases/tag/2.4.28).
+- [Clancy](https://github.com/ka1qux/clancy-larp), de ka1qux e colaboradores. A versão 1.10.0 documenta a origem e a licença nos arquivos NOTICE e LICENSE. Consulte `crates/clancy-game/src/settings.rs` para as opções do motor e `apps/clancy-launcher/src/deps.rs` para os componentes.

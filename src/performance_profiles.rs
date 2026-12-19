@@ -46,7 +46,7 @@ impl Target {
             // Only legacy MiniXS and VODKA need an initialized INI. RDNA can
             // start empty and commit the first explicit choice without launching.
             else if matches!(project, HomeProjectCard::MiniXs | HomeProjectCard::Vodka) && !path.is_file() { Some("profile.initialize") }
-            else if !external_quick::fields(project).iter().any(|field| external_quick::preset_value(field.key, 1).is_some()) { Some("profile.unsupported") }
+            else if !external_quick::fields(project).iter().any(|field| external_quick::preset_value(project, field.key, 1).is_some()) { Some("profile.unsupported") }
             else { None };
         Ok(Self { backup_dir: storage_layout::engine_dir(root, storage_layout::PRESET_BACKUPS, record, GpuVendor::Unknown), path, adapter: Adapter::External(project), caps, blocked, shared: matches!(project, HomeProjectCard::SherexAmd | HomeProjectCard::ProjectKovak) })
     }
@@ -69,7 +69,7 @@ fn native_value(key: &str, index: usize) -> Option<&'static str> {
             _ => {}
         }
     }
-    if key == "texture_detail" { return external_quick::preset_value(key, index); }
+    if key == "texture_detail" { return Some(["default", "2 levels down", "1 level down", "full"][index.min(3)]); }
     NATIVE_QUALITY.contains(&key).then(|| ["default", "low", "medium", "high"][index])
 }
 
@@ -85,7 +85,8 @@ fn plan(ini: &IniFile, target: &Target, profile: Profile) -> Vec<Change> {
     let provider_ok = match provider.as_str() {
         "fsr" => matches!(target.caps.vendor, GpuVendor::Amd | GpuVendor::Nvidia | GpuVendor::Intel),
         "dlss" => target.caps.dlss_upscaling(),
-        "xess" => target.caps.vendor == GpuVendor::Intel,
+        "xess" => target.caps.vendor == GpuVendor::Intel || target.adapter == Adapter::External(HomeProjectCard::RadeonCity),
+        "dittosr" => target.adapter == Adapter::External(HomeProjectCard::Clancy),
         _ => false,
     };
     let scale = if index == 1 && matches!(target.adapter, Adapter::Native) { "balanced" } else { ["default", "performance", "balanced", "quality"][index] };
@@ -100,10 +101,15 @@ fn plan(ini: &IniFile, target: &Target, profile: Profile) -> Vec<Change> {
             }
         }
         Adapter::External(project) => {
+            if project==HomeProjectCard::RadeonCity {
+                for e in new_ports::entries(project).into_iter().filter(|s| s.section=="runnerauto" && (profile==Profile::Default || s.key=="rc_draw_scale")) {
+                    changes.push(Change{key:e.key,section:e.section,value:None,env:e.environment});
+                }
+            }
             let fields = external_quick::fields(project);
             let can_scale = provider_ok && fields.iter().any(|f| f.key == "upscaler" && f.values.contains(&provider.as_str()));
             for field in fields {
-                let selected = if field.key == "upscaler_mode" && can_scale { Some(scale) } else { external_quick::preset_value(field.key, index) };
+                let selected = if field.key == "upscaler_mode" && can_scale { Some(scale) } else { external_quick::preset_value(project, field.key, index) };
                 if let Some(v) = selected.filter(|v| *v == "default" || field.values.contains(v)) {
                     changes.push(Change { key: field.key, section: "picture", value: value(v), env: field.env });
                 }
@@ -511,7 +517,7 @@ mod tests {
     }
     #[test]
     fn external_custom_survives_reset_and_several_profile_changes() {
-        for project in [HomeProjectCard::MiniXs, HomeProjectCard::SherexAmd, HomeProjectCard::VodkaRdna, HomeProjectCard::Vodka,
+        for project in [HomeProjectCard::RadeonCity, HomeProjectCard::Clancy, HomeProjectCard::MiniXs, HomeProjectCard::SherexAmd, HomeProjectCard::VodkaRdna, HomeProjectCard::Vodka,
                         HomeProjectCard::Jaxe, HomeProjectCard::ProjectKovak, HomeProjectCard::Shadder] {
             let dir = tempfile::tempdir().unwrap();
             let path = dir.path().join("settings.ini");
@@ -560,7 +566,7 @@ mod tests {
         let mut config = UserConfig::default();
         config.game_root_dir = Some(game.clone());
         let restored: UserConfig = serde_json::from_slice(&serde_json::to_vec(&config)?)?;
-        sync_rdna_game_path(&mut record, restored.game_root_dir.as_deref())?;
+        sync_managed_game_path(&mut record, restored.game_root_dir.as_deref())?;
         let saved: ExternalEngineInstallation = serde_json::from_slice(&fs::read(record.path.join("runnerauto-engine.json"))?)?;
         assert_eq!(saved.game_dir, Some(game));
         assert_eq!(saved.game_executable, Some(exe));
@@ -596,11 +602,11 @@ mod tests {
         let original = "[picture]\nframe_rate = 45\nupscaler = fsr\nunknown = keep\n";
         fs::write(&path, original)?;
         record.game_dir = Some(custom.clone());
-        sync_rdna_game_path(&mut record, Some(&global))?;
+        sync_managed_game_path(&mut record, Some(&global))?;
         assert_eq!(record.game_dir.as_ref(), Some(&custom));
         assert_eq!(record.game_executable, Some(custom.join("game_scarlett_master.exe")));
         fs::remove_file(custom.join("game_scarlett_master.exe"))?;
-        sync_rdna_game_path(&mut record, global.parent())?;
+        sync_managed_game_path(&mut record, global.parent())?;
         assert_eq!(record.game_dir, Some(global.clone()));
         assert_eq!(record.game_executable, Some(global.join("game_scarlett_master.exe")));
         assert_eq!(fs::read_to_string(path)?, original);
@@ -612,13 +618,13 @@ mod tests {
         let dir = tempfile::tempdir()?;
         let root = dir.path();
         let mut record = rdna_record(root);
-        sync_rdna_game_path(&mut record, Some(root))?;
+        sync_managed_game_path(&mut record, Some(root))?;
         assert!(record.game_dir.is_none() && record.game_executable.is_none());
         let caps = GpuCaps::detect(GpuVendor::Amd, &[]);
         assert_eq!(Target::external(root, &record, caps)?.blocked, None);
         record.linked = true;
         fs::write(root.join("game_scarlett_master.exe"), b"MZ")?;
-        sync_rdna_game_path(&mut record, Some(root))?;
+        sync_managed_game_path(&mut record, Some(root))?;
         assert!(!record.path.join("runnerauto-engine.json").exists());
         assert_eq!(Target::external(root, &record, caps)?.blocked, Some("profile.linked"));
         Ok(())
