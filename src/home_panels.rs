@@ -475,7 +475,8 @@ impl RunnerAutoApp {
         let windowed_text = self.tr("Janela", "Windowed", "Ventana").to_string();
                 let hint = self.tr("[INSTALE O PROJETO PARA AJUSTAR]", "[INSTALL THE PROJECT TO ADJUST]", "[INSTALE EL PROYECTO PARA AJUSTAR]").to_string();
         let caps = self.gpu.caps();
-        let mut launcher_mode = self.config.launcher_mode;
+        let initial_launcher = self.config.launcher_mode;
+        let mut launcher_mode = initial_launcher;
         let mut changes: Vec<QuickChange> = Vec::new();
         let mut fps_value = quick.frame_rate;
         let mut fps_pending = self.quick_fps_pending;
@@ -499,7 +500,7 @@ impl RunnerAutoApp {
             ui.add_space(style::SP_SM);
 
             // Preset gráfico fica logo depois do preset do motor.
-            let profile_target = record.as_ref().map(|r| performance_profiles::Target::native(r, caps));
+            let profile_target = record.as_ref().map(|r| performance_profiles::Target::native(r, app.caps_for(r.gpu)));
             ui.add_enabled_ui(enabled, |ui| {
                 setting_row(ui, &pal, &preset_title.to_uppercase(), |ui| {
                     app.draw_smart_profile(ui, "native_profile_selector", profile_target, style::SELECT_WIDTH);
@@ -588,7 +589,7 @@ impl RunnerAutoApp {
                 ui.label(RichText::new(&hint).font(style::mono(style::FS_9_5)).extra_letter_spacing(0.5).color(pal.text_disabled));
             }
         });
-        if launcher_mode != self.config.launcher_mode {
+        if launcher_mode != initial_launcher {
             self.config.launcher_mode = launcher_mode;
             save_config(&self.config);
         }

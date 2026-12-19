@@ -797,7 +797,8 @@ pub fn modal(ctx: &Context, pal: &Palette, id: &str, title: &str, width: f32, bo
             ui.painter().rect_filled(rect, Rounding::ZERO, pal.scrim());
         });
 
-    let mut closed = false;
+    let mut closed = !ctx.memory(|m| m.any_popup_open())
+        && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
     egui::Window::new(title)
         .id(Id::new(id))
         .title_bar(false)

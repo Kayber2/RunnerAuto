@@ -9,8 +9,8 @@ const MAX_INSTALLER: u64 = 512 * 1024 * 1024;
 struct Installer { tag: String, name: String, url: String, size: u64, sha256: String, msi: bool }
 #[derive(Clone, Debug)]
 struct Release { tag: String, installers: Vec<Installer> }
-#[derive(Clone, Debug)]
-struct Staged { folder: PathBuf, installer: PathBuf, asset: Installer }
+#[derive(Debug)]
+struct Staged { temporary: Option<tempfile::TempDir>, folder: PathBuf, installer: PathBuf, asset: Installer }
 #[derive(Default)]
 pub(super) struct State {
     release: Option<Release>,
@@ -38,7 +38,7 @@ impl State {
         true
     }
 }
-fn version(tag: &str) -> Option<[u64; 3]> {
+pub(super) fn version(tag: &str) -> Option<[u64; 3]> {
     let tag = tag.strip_prefix('v').unwrap_or(tag);
     let parts: Vec<_> = tag.split('.').collect();
     if parts.len() != 3 || parts.iter().any(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit())) { return None; }
@@ -87,7 +87,7 @@ struct UpdateCache { checked: u64, retry_at: u64, payload: Option<String> }
 fn now_seconds() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs()
 }
-fn cache_path() -> Option<PathBuf> { Some(config_file()?.parent()?.join("app-update-cache.json")) }
+fn cache_path() -> Option<PathBuf> { Some(update_storage::local()?.join("Cache/app-update-cache.json")) }
 fn save_update_cache(path: &Path, cache: &UpdateCache) -> Result<()> {
     let parent = path.parent().context("Update cache directory unavailable")?;
     fs::create_dir_all(parent)?;
@@ -155,7 +155,7 @@ fn latest(mode: Check) -> Result<Option<Release>> {
     bail!("Update sources unavailable; cached information may be outdated")
 }
 fn download(asset: Installer, progress: Arc<AtomicU64>) -> Result<Staged> {
-    let base = config_file().context("Configuração local indisponível")?.parent().context("Sem pasta de configuração")?.join("updates");
+    let base = update_storage::local().context("LocalAppData")?.join("Updates");
     fs::create_dir_all(&base)?;
     if !is_plain_layout_directory(&base) { bail!("A pasta de atualizações não é um diretório comum."); }
     let folder = tempfile::Builder::new().prefix("runnerauto-update-").tempdir_in(&base)?;
@@ -191,80 +191,22 @@ fn download(asset: Installer, progress: Arc<AtomicU64>) -> Result<Staged> {
     if (asset.msi && magic != [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]) || (!asset.msi && &magic[..2] != b"MZ") {
         bail!("Formato do instalador não confere.");
     }
-    let folder = folder.keep();
-    Ok(Staged { installer: folder.join(&asset.name), folder, asset })
+    Ok(Staged { installer:path, folder:folder.path().to_owned(), temporary:Some(folder), asset })
 }
-#[derive(Serialize)]
-struct BackupEntry { original: PathBuf, backup: PathBuf }
-fn backup(staged: Staged, config: UserConfig) -> Result<Staged> {
-    // Backup is kept outside the program directory. Only data known to the app is copied;
-    // cached shaders and port executables are not part of the update or its backup.
-    let backup = staged.folder.join("backup");
-    fs::create_dir(&backup)?;
-    let mut entries = Vec::new();
-    let cfg = config_file().context("Configuração indisponível")?;
-    let cfg_dir = cfg.parent().context("Sem pasta de configuração")?;
-    let mut sources = vec![cfg.clone()];
-    for entry in fs::read_dir(cfg_dir)? {
-        let entry = entry?;
-        if entry.file_name() == "updates" || entry.path() == cfg { continue; }
-        sources.push(entry.path());
+
+// A staged download is temporary until the user explicitly starts the update.
+fn backup(mut staged: Staged) -> Result<Staged> {
+    let cfg=config_file().context("settings.json")?;
+    let base=update_storage::local().context("LocalAppData")?;
+    if sha256_file(&staged.installer)? != staged.asset.sha256 {bail!("SHA-256 mismatch");}
+    if let Some(folder)=staged.temporary.take(){let _=folder.keep();}
+    if let Err(e)=update_storage::snapshot(&base,&staged.folder,&cfg,&staged.asset.tag,&staged.asset.sha256){
+        update_storage::failure(&staged.folder,&format!("SNAPSHOT ERROR {e:#}"));
+        return Err(e);
     }
-    let mut roots = vec![config.install_root.clone()];
-    for r in &config.installations {
-        roots.push(r.install_root.clone());
-        let profile = ops::profile_dir_readonly(r);
-        sources.extend(["saves", "storage", "settings.ini", "settings.ini.bak", "runnerauto-graphics-profile.json", "menu_style.ini"].iter().map(|name| profile.join(name)));
-    }
-    for r in &config.external_engine_installations {
-        roots.push(storage_layout::engine_root(&config.install_root, r).to_path_buf());
-        let profile = ops::profile_dir_readonly(&external_engine_as_installation(r, &config.install_root));
-        sources.extend(["saves", "storage", "settings.ini", "settings.ini.bak", "runnerauto-graphics-profile.json", "menu_style.ini"].iter().map(|name| profile.join(name)));
-    }
-    for root in roots {
-        sources.push(root.join(storage_layout::PRESET_BACKUPS));
-        sources.push(root.join("Backup-Preset"));
-    }
-    let mut seen = HashSet::new();
-    for source in sources {
-        if !source.try_exists()? { continue; }
-        let canonical = fs::canonicalize(&source)?;
-        if !seen.insert(canonical.clone()) { continue; }
-        if fs::canonicalize(&backup)?.starts_with(&canonical) { bail!("A origem contém o diretório de backup: {}", source.display()); }
-        let meta = fs::symlink_metadata(&source)?;
-        if meta.file_type().is_symlink() { bail!("Backup não pode seguir link: {}", source.display()); }
-        let name = source.file_name().context("Origem sem nome")?;
-        let dest = backup.join(format!("{:04}", entries.len())).join(name);
-        if meta.is_dir() { strict_backup_tree(&source, &dest)?; }
-        else if meta.is_file() {
-            fs::create_dir_all(dest.parent().context("Backup sem diretório")?)?;
-            fs::copy(&source, &dest)?;
-            if sha256_file(&source)? != sha256_file(&dest)? { bail!("Falha na conferência do backup: {}", source.display()); }
-        } else { bail!("Tipo de arquivo não suportado: {}", source.display()); }
-        entries.push(BackupEntry { original: source, backup: dest });
-    }
-    let mut map = File::create(backup.join("manifest.json"))?;
-    map.write_all(&serde_json::to_vec_pretty(&entries)?)?;
-    map.sync_all()?;
-    if sha256_file(&staged.installer)? != staged.asset.sha256 { bail!("O instalador mudou após o download."); }
     Ok(staged)
 }
-fn strict_backup_tree(source: &Path, dest: &Path) -> Result<()> {
-    if !is_plain_layout_directory(source) { bail!("Não é possível preservar diretório vinculado: {}", source.display()); }
-    fs::create_dir_all(dest)?;
-    for entry in WalkDir::new(source).follow_links(false) {
-        let entry = entry?;
-        let target = dest.join(entry.path().strip_prefix(source)?);
-        if entry.file_type().is_dir() {
-            if !is_plain_layout_directory(entry.path()) { bail!("Diretório vinculado no backup: {}", entry.path().display()); }
-            fs::create_dir_all(target)?;
-        } else if entry.file_type().is_file() {
-            fs::copy(entry.path(), &target)?;
-            if sha256_file(entry.path())? != sha256_file(&target)? { bail!("Backup divergente: {}", entry.path().display()); }
-        } else { bail!("Link ou arquivo especial no backup: {}", entry.path().display()); }
-    }
-    Ok(())
-}
+
 fn safe_program_location(config: &UserConfig) -> Result<()> {
     let exe = fs::canonicalize(std::env::current_exe()?)?;
     let program = exe.parent().context("Pasta do programa indisponível")?;
@@ -273,6 +215,15 @@ fn safe_program_location(config: &UserConfig) -> Result<()> {
     protected.extend(config.external_engine_installations.iter().map(|r| r.path.clone()));
     protected.extend(config.game_root_dir.clone());
     if let Some(path) = config_file().and_then(|p| p.parent().map(Path::to_path_buf)) { protected.push(path); }
+    // Current-user NSIS can install the app itself in LocalAppData/RunnerAuto.
+    // Only the app binary and packaged resources are installer-owned.
+    if let Some(root)=update_storage::local() {
+        for name in ["Updates","Recovery","Logs","Cache"] {
+            if let Ok(path)=fs::canonicalize(root.join(name)) {
+                if program.starts_with(path) { bail!("Invalid installer location"); }
+            }
+        }
+    }
     for path in protected {
         if let Ok(path) = fs::canonicalize(path) {
             if path.starts_with(program) || program.starts_with(&path) {
@@ -398,7 +349,7 @@ impl RunnerAutoApp {
             if let Some(result) = result {
                 self.app_update.snapshot = None;
                 self.working = false;
-                match result.and_then(|staged| schedule(&staged).map(|_| staged).map_err(|e| format!("{e:#}"))) {
+                match result.and_then(|staged| schedule(&staged).inspect_err(|e| update_storage::failure(&staged.folder,&format!("START ERROR {e:#}"))).map(|_| staged).map_err(|e| format!("{e:#}"))) {
                     Ok(_) => {
                         self.app_update.dialog = false;
                         self.exit_from_tray = true;
@@ -476,7 +427,7 @@ impl RunnerAutoApp {
         let closed = style::modal(ctx, &pal, "runnerauto-update", &self.tr_source("RunnerAuto update"), 550.0, |ui| {
             ui.label(RichText::new(format!("v{} → {}", env!("CARGO_PKG_VERSION"), release.tag)).font(style::sans_medium(24.0)).color(pal.text_primary));
             ui.label(style::body(&pal, &self.tr_source("The official installer starts after RunnerAuto closes. Use the same installer type and application folder; do not uninstall the current version.")));
-            ui.label(style::body(&pal, &self.tr_source("Before installation, a copy of registered settings, presets and saves will be created. Projects, caches and game data will not be removed by the updater.")));
+            ui.label(style::body(&pal, self.tr("Suas configurações e dados serão preservados automaticamente. Saves e presets permanecem nas pastas dos projetos.", "Your settings and data will be preserved automatically. Saves and presets stay in their project folders.", "Tus ajustes y datos se conservarán automáticamente. Las partidas y los presets permanecen en sus carpetas.")));
             if self.app_update.staged.is_none() {
                 ui.label(style::caps(&pal, &self.tr_source("Choose the installer used for your current installation")));
                 ui.add_enabled_ui(!busy, |ui| {
@@ -497,11 +448,11 @@ impl RunnerAutoApp {
                 ui.label(self.tr_source("Preserving and verifying data before opening the installer..."));
             } else if let Some(staged) = &self.app_update.staged {
                 ui.label(RichText::new(self.tr_source("✓ Download and SHA-256 verified")).color(pal.success));
-                ui.label(style::body(&pal, &format!("Backup e logs: {}", staged.folder.display())));
-                if style::button(ui, &pal, &self.tr_source("Back up and start installer"), BtnKind::Success, Icon::Install, idle).clicked() { install_now = true; }
+                ui.label(style::body(&pal, &format!("{} · {}", self.tr("Instalador", "Installer", "Instalador"), staged.installer.display())));
+                if style::button(ui, &pal, self.tr("Atualizar agora", "Update now", "Actualizar ahora"), BtnKind::Success, Icon::Install, idle).clicked() { install_now = true; }
             } else if style::button(ui, &pal, &self.tr_source("Download installer"), BtnKind::Success, Icon::Download, idle && self.app_update.selected.is_some()).clicked() { download_now = true; }
         });
-        if closed && !busy { self.app_update.dialog = false; }
+        if closed && !busy { self.app_update.dialog = false; self.app_update.staged = None; return; }
         if download_now {
             if let Some(asset) = self.app_update.selected.and_then(|i| release.installers.get(i)).cloned() {
                 self.working = true; self.app_update.failed = false;
@@ -514,14 +465,13 @@ impl RunnerAutoApp {
         }
         if install_now {
             match safe_program_location(&self.config).and_then(|_| save_config_checked(&self.config)) {
-                Ok(()) => if let Some(staged) = self.app_update.staged.clone() {
+                Ok(()) => if let Some(staged) = self.app_update.staged.take() {
                     self.working = true; self.app_update.failed = false;
                     self.app_update.message = self.tr_source("Creating a safety backup...").into();
-                    let config = self.config.clone();
                     let (tx, rx) = mpsc::channel(); self.app_update.snapshot = Some(rx);
-                    thread::spawn(move || { let _ = tx.send(backup(staged, config).map_err(|e| format!("{e:#}"))); });
+                    thread::spawn(move || { let _ = tx.send(backup(staged).map_err(|e| format!("{e:#}"))); });
                 },
-                Err(e) => { self.app_update.failed = true; self.app_update.message = format!("Atualização bloqueada: {e:#}"); }
+                Err(e) => { self.app_update.failed = true; self.app_update.message = self.tr("Atualização bloqueada: {error}", "Update blocked: {error}", "Actualización bloqueada: {error}").replace("{error}", &format!("{e:#}")); }
             }
         }
     }

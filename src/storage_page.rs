@@ -19,6 +19,10 @@ pub(super) struct State {
     save_usage: HashMap<PathBuf, (u64, usize)>,
     message: String,
     confirm: Option<PathBuf>,
+    updates: Option<update_storage::Usage>,
+    update_job: Option<Receiver<update_storage::Usage>>,
+    show_history: bool,
+    show_recovery: bool,
 }
 impl State {
     pub(super) fn invalidate(&mut self) {
@@ -197,9 +201,65 @@ impl RunnerAutoApp {
         if let Some(path) = folder_to_open { open(&path, &mut self.error_dialog); }
         ui.add_space(style::SP_MD);
         let ready = idle && self.save_monitor.is_none() && self.save_jobs.iter().all(|job| job.is_finished());
+        self.draw_update_files(ui, ready, refresh);
+        ui.add_space(style::SP_MD);
         self.draw_automatic_backups(ui, ready && !refresh && self.storage_page.worker.is_none());
         ui.add_space(style::SP_MD);
         self.draw_storage_saves(ui, ready && !self.working);
+    }
+    fn draw_update_files(&mut self, ui:&mut egui::Ui, ready:bool, refresh:bool) {
+        let pal=self.pal;
+        if let Some(rx)=&self.storage_page.update_job {
+            match rx.try_recv(){
+                Ok(stats)=>{ self.storage_page.updates=Some(stats); self.storage_page.update_job=None; }
+                Err(mpsc::TryRecvError::Disconnected)=>{self.storage_page.update_job=None; self.storage_page.updates=Some(Default::default());self.storage_page.message=self.tr_source("Storage read failed.").into();}
+                Err(mpsc::TryRecvError::Empty)=>{ui.spinner();ui.ctx().request_repaint_after(Duration::from_millis(120));}
+            }
+        }
+        let mut clean=false;
+        let mut open_path=None;
+        style::row_card_frame(&pal).show(ui,|ui|{
+            ui.set_width(ui.available_width());
+            ui.label(style::caps_accent(&pal,self.tr("Arquivos de atualização","Update files","Archivos de actualización")));
+            let Some(u)=&self.storage_page.updates else{return};
+            for (label,size) in [
+                (self.tr("Instaladores","Installers","Instaladores"),u.installers),
+                (self.tr("Recuperação e backups antigos","Recovery and legacy backups","Recuperación y copias anteriores"),u.recovery),
+                (self.tr("Scripts, logs e outros arquivos","Scripts, logs and other files","Scripts, registros y otros archivos"),u.other),
+                (self.tr("Total","Total","Total"),u.installers+u.recovery+u.other),
+                (self.tr("Instaladores que podem ser removidos","Installers safe to remove","Instaladores que se pueden eliminar"),u.eligible)
+            ]{ui.horizontal_wrapped(|ui|{ui.label(label);ui.label(RichText::new(format_bytes(size)).font(style::mono(12.)).color(pal.success));});}
+            let Some(base)=update_storage::local() else{return};
+            let mut history=self.storage_page.show_history;
+            let mut recovery=self.storage_page.show_recovery;
+            ui.horizontal_wrapped(|ui|{
+                clean=style::button_dense(ui,&pal,self.tr("Limpar arquivos temporários","Clean temporary files","Limpiar archivos temporales"),BtnKind::Secondary,Icon::Trash,ready&&u.eligible>0&&self.storage_page.update_job.is_none()).clicked();
+                if style::button_dense(ui,&pal,self.tr("Gerenciar recuperação","Manage recovery","Gestionar recuperación"),BtnKind::Secondary,Icon::Folder,true).clicked(){recovery=!recovery;}
+                if style::button_dense(ui,&pal,self.tr("Abrir pasta","Open folder","Abrir carpeta"),BtnKind::Ghost,Icon::Folder,true).clicked(){open_path=Some(base.join("Updates"));}
+                if style::button_dense(ui,&pal,self.tr("Ver histórico de atualizações","View update history","Ver historial de actualizaciones"),BtnKind::Ghost,Icon::About,true).clicked(){history=!history;}
+            });
+            if recovery{
+                ui.label(format!("{} · {}",self.tr("Operações sem confirmação","Unconfirmed operations","Operaciones sin confirmar"),u.retained));
+                ui.label(self.tr("Se a configuração estiver ausente ou inválida, o app tenta recuperar a cópia verificada de uma atualização pendente. Confira projetos e preferências. As cópias antigas com saves são preservadas.","If settings are missing or invalid, the app tries a verified pending update snapshot. Review projects and preferences. Older backups containing saves are retained.","Si faltan ajustes o no son válidos, la aplicación intenta recuperar una copia verificada de una actualización pendiente. Revisa proyectos y preferencias. Se conservan las copias antiguas con partidas."));
+                for path in [Some(base.join("Recovery")),update_storage::legacy_updates()].into_iter().flatten(){
+                    if path.is_dir() && ui.link(display_path(&path)).clicked(){open_path=Some(path);}
+                }
+            }
+            if history{
+                if u.history.is_empty(){ui.label(self.tr("Sem registros de atualização.","No update records.","Sin registros de actualización."));}
+                for entry in &u.history{ui.label(entry);}
+                if ui.link(display_path(&base.join("Logs"))).clicked(){open_path=Some(base.join("Logs"));}
+            }
+            self.storage_page.show_history=history;
+            self.storage_page.show_recovery=recovery;
+        });
+        if let Some(path)=open_path{if let Err(e)=create_and_open_folder(&path){self.error_dialog=Some(format!("RA-FOLDER-001\n{e:#}"));}}
+        if (clean||refresh||self.storage_page.updates.is_none())&&self.storage_page.update_job.is_none(){
+            let (tx,rx)=mpsc::channel();
+            self.storage_page.update_job=Some(rx);
+            thread::spawn(move||{if clean{update_storage::run(true);}let _=tx.send(update_storage::run(false));});
+            ui.ctx().request_repaint();
+        }
     }
     fn draw_automatic_backups(&mut self, ui: &mut egui::Ui, ready: bool) {
         let pal = self.pal;

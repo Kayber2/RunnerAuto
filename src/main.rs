@@ -45,6 +45,8 @@ mod storage_page;
 mod project_usage;
 mod app_update;
 mod setup_wizard;
+mod quick_guide;
+mod update_storage;
 mod notifications;
 mod larp_zero;
 pub(crate) mod ops;
@@ -1344,6 +1346,11 @@ struct UserConfig {
     game_root_dir: Option<PathBuf>,
     #[serde(default)]
     setup_completed: bool,
+    #[serde(default)]
+    #[serde(alias = "quick_guide_seen")]
+    welcome_seen: bool,
+    #[serde(default = "default_true")]
+    show_shortcuts_screen: bool,
     platform: TargetOs,
     installations: Vec<Installation>,
     /// Campo antigo (caminho); só lido para migrar para `active_id`.
@@ -1480,6 +1487,8 @@ impl Default for UserConfig {
             install_root: default_install_root(),
             game_root_dir: None,
             setup_completed: false,
+            welcome_seen: false,
+            show_shortcuts_screen: true,
             platform: if cfg!(target_os = "linux") { TargetOs::Linux } else { TargetOs::Windows },
             installations: Vec::new(),
             active_installation: None,
@@ -1780,6 +1789,7 @@ enum PreferencesTab {
     Appearance,
     Notifications,
     Behavior,
+    Shortcuts,
     Install,
     Hardware,
     About,
@@ -1787,8 +1797,8 @@ enum PreferencesTab {
 }
 
 impl PreferencesTab {
-    const ALL: [Self; 8] = [
-        Self::Language, Self::Appearance, Self::Notifications, Self::Behavior,
+    const ALL: [Self; 9] = [
+        Self::Language, Self::Appearance, Self::Notifications, Self::Behavior, Self::Shortcuts,
         Self::Install, Self::Hardware, Self::About, Self::Support,
     ];
 
@@ -1797,6 +1807,7 @@ impl PreferencesTab {
             Self::Language => i18n::tr(locale, "IDIOMA", "LANGUAGE", "IDIOMA"),
             Self::Appearance => i18n::tr(locale, "APARÊNCIA", "APPEARANCE", "APARIENCIA"),
             Self::Notifications => i18n::tr(locale, "NOTIFICAÇÕES", "NOTIFICATIONS", "NOTIFICACIONES"),
+            Self::Shortcuts => i18n::tr(locale, "ATALHOS DO APP", "APP SHORTCUTS", "ATAJOS DE LA APP"),
             Self::Behavior => i18n::tr(locale, "COMPORTAMENTO", "BEHAVIOR", "COMPORTAMIENTO"),
             Self::Install => i18n::tr(locale, "ARMAZENAMENTO", "STORAGE", "ALMACENAMIENTO"),
             Self::Hardware => i18n::tr(locale, "HARDWARE", "HARDWARE", "HARDWARE"),
@@ -1811,6 +1822,7 @@ impl PreferencesTab {
             Self::Appearance => Icon::Appearance,
             Self::Notifications => Icon::Bell,
             Self::Behavior => Icon::Sliders,
+            Self::Shortcuts => Icon::Help,
             Self::Install => Icon::Database,
             Self::Hardware => Icon::Hardware,
             Self::About => Icon::About,
@@ -2533,6 +2545,9 @@ struct RunnerAutoApp {
     storage_page: storage_page::State,
     app_update: app_update::State,
     setup_wizard: Option<setup_wizard::Wizard>,
+    quick_guide_open: bool,
+    guide_manual: bool,
+    guide_visible: bool,
     aurora_background: AuroraBackground,
     card_textures: HashMap<HomeProjectCard, egui::TextureHandle>,
     card_texture_order: VecDeque<HomeProjectCard>,
@@ -2585,6 +2600,7 @@ struct RunnerAutoApp {
     selected_port_keys: HashSet<String>,
     library_query: String,
     library_search_open: bool,
+    pending_focus_library_search: bool,
     library_presets_open: bool,
     library_scan: Option<Instant>,
     play_dialog: Option<PlayDialog>,
@@ -2901,6 +2917,9 @@ impl RunnerAutoApp {
             storage_page: storage_page::State::default(),
             app_update: app_update::State::default(),
             setup_wizard,
+            quick_guide_open: bootstrap && config.show_shortcuts_screen,
+            guide_manual: false,
+            guide_visible: false,
             aurora_background,
             card_textures,
             card_texture_order: VecDeque::new(),
@@ -2956,6 +2975,7 @@ impl RunnerAutoApp {
             selected_port_keys: HashSet::new(),
             library_query: String::new(),
             library_search_open: false,
+            pending_focus_library_search: false,
             library_presets_open: false,
             library_scan: None,
             play_dialog: None,
@@ -4251,6 +4271,10 @@ impl RunnerAutoApp {
                                 let _ = fs::write(record.path.join("game-dir.txt"), format!("{}\r\n", game_dir.display()));
                             }
                             ops::write_marker(&record);
+                            if self.operation==Operation::Install {
+                                let target=performance_profiles::Target::native(&record,self.caps_for(record.gpu));
+                                self.seed_runner(ctx,Ok(target));
+                            }
                             self.config.installations.push(record);
                             save_config(&self.config);
                             self.disk = None;
@@ -4329,6 +4353,11 @@ impl RunnerAutoApp {
                                     if record.project == HomeProjectCard::Jaxe { record.game_executable = Some(game_dir.join("game_scarlett_master.exe")); }
                                     if let Ok(data) = serde_json::to_vec_pretty(&record) { let _ = fs::write(record.path.join("runnerauto-engine.json"), data); }
                                 }
+                            }
+                            if self.operation==Operation::Install && !record.linked {
+                                let caps=self.caps_for(record_gpu.unwrap_or(self.gpu.vendor));
+                                let target=performance_profiles::Target::external_mode(&self.config.install_root,&record,caps,true);
+                                self.seed_runner(ctx,target);
                             }
                             self.config.external_engine_installations.push(record.clone());
                             dedupe_external_engine_installations(&mut self.config.external_engine_installations, Some(&record.path));
@@ -4918,7 +4947,11 @@ impl RunnerAutoApp {
             } else { style::icon_button_sized(ui, &pal, Icon::Pin, &label, true, style::TAB_ICON_SIZE) };
             if response.clicked() { self.edge_dock.pinned = !self.edge_dock.pinned; ui.ctx().request_repaint(); }
         }
-        let help = self.tr("Ajuda", "Help", "Ayuda");
+        let shortcuts = self.tr("Atalhos do app", "App shortcuts", "Atajos de la app");
+        if style::icon_button_sized(ui, &pal, Icon::Help, shortcuts, true, style::TAB_ICON_SIZE).clicked() {
+            self.open_guide();
+        }
+        let help = self.tr("Ajuda & Diagnóstico", "Help & Diagnostics", "Ayuda y diagnóstico");
         if style::icon_button_sized(ui, &pal, Icon::About, help, true, style::TAB_ICON_SIZE).clicked() {
             self.screen = Screen::Help;
         }
@@ -4970,7 +5003,7 @@ impl RunnerAutoApp {
 
     /// Largura dos utilitários: Ajuda, Notificações e atalho de apoio Ko-fi.
     fn utilities_width(&self, _ui: &mut egui::Ui) -> f32 {
-        let count = if self.config.edge_docking.enabled && edge_docking::Controller::supported() { 4.0 } else { 3.0 };
+        let count = if self.config.edge_docking.enabled && edge_docking::Controller::supported() { 5.0 } else { 4.0 };
         style::ICON_BUTTON_SIZE * count + style::SP_SM * (count - 1.0)
     }
 
@@ -5733,6 +5766,10 @@ impl RunnerAutoApp {
                 && !input.modifiers.command
                 && !input.modifiers.alt
         });
+        if self.project_filter_panel_open && ui.is_enabled() && !self.quick_guide_open && !ui.ctx().memory(|m| m.any_popup_open())
+            && !ui.ctx().wants_keyboard_input() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.project_filter_panel_open = false;
+        }
         if filter_hotkey && !ui.ctx().wants_keyboard_input() {
             self.project_filter_panel_open = !self.project_filter_panel_open;
         }
@@ -6578,12 +6615,7 @@ impl RunnerAutoApp {
             .context("O projeto não está mais registrado.")?;
         let folder = storage_layout::engine_dir(&self.config.install_root, storage_layout::PRESET_BACKUPS, record, GpuVendor::Unknown);
         fs::create_dir_all(&folder)?;
-        let safe_id = current.port.id.chars().map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '-' }).collect::<String>();
-        let safe_version = current.port.release_version.chars().map(|ch| if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '.') { ch } else { '-' }).collect::<String>();
-        let file_name = format!("{}-{}-before-import-{}.json", safe_id, safe_version, Local::now().format("%Y%m%d-%H%M%S-%3f"));
-        let destination = folder.join(file_name);
-        let encoded = current.encode()?;
-        fs::File::create_new(&destination)?.write_all(&encoded).with_context(|| format!("Não foi possível salvar o backup do preset em {}", destination.display()))?;
+        let destination = update_storage::preset(&folder, &current.encode()?, true)?;
         Ok(Some(destination))
     }
 
@@ -6612,8 +6644,7 @@ impl RunnerAutoApp {
                 let backup_path = if path.is_file() {
                     let folder = backup::dir_for(&record);
                     fs::create_dir_all(&folder)?;
-                    let backup = folder.join(format!("settings.ini.preset-{}.bak", Local::now().format("%Y%m%d-%H%M%S-%3f")));
-                    fs::File::create_new(&backup)?.write_all(&fs::read(&path)?).with_context(|| format!("Não foi possível criar backup antes de importar: {}", backup.display()))?;
+                    let backup = update_storage::preset(&folder, &fs::read(&path)?, false)?;
                     Some(backup)
                 } else { None };
                 for item in &payload.settings {
@@ -7524,10 +7555,20 @@ impl RunnerAutoApp {
         });
     }
 
+    fn library_shortcut(&mut self, ctx: &egui::Context, blocked: bool) {
+        if blocked || ctx.memory(|m| m.any_popup_open()) { return; }
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
+            self.screen = Screen::Installed;
+            self.library_search_open = true;
+            self.pending_focus_library_search = true;
+            ctx.request_repaint();
+        }
+    }
+
     fn draw_installed_header(&mut self, ui: &mut egui::Ui, count: usize) {
         let pal = self.pal;
         let search = self.tr("Buscar projeto...", "Search projects...", "Buscar proyecto...");
-        let shortcut = ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::F));
+        let shortcut = std::mem::take(&mut self.pending_focus_library_search);
         let wide = ui.available_width() >= 940.0;
         let width = ui.available_width();
         ui.horizontal_wrapped(|ui| {
@@ -7542,6 +7583,13 @@ impl RunnerAutoApp {
                     .id(egui::Id::new("library_port_filter")).hint_text(search)
                     .font(style::mono(12.0)).desired_width((width * 0.15).clamp(105.0, 205.0)));
                 if clicked || shortcut {
+                    if shortcut {
+                        if let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), field.id) {
+                            let end = egui::text::CCursor::new(self.library_query.chars().count());
+                            state.cursor.set_char_range(Some(egui::text::CCursorRange::two(egui::text::CCursor::new(0), end)));
+                            state.store(ui.ctx(), field.id);
+                        }
+                    }
                     field.request_focus();
                     field.scroll_to_me(Some(Align::Min));
                 }
@@ -7601,6 +7649,7 @@ impl RunnerAutoApp {
             }
         }
         if self.config.installations.is_empty() && self.config.external_engine_installations.is_empty() {
+            self.draw_installed_header(ui, 0);
             ui.add_space(96.0);
             ui.vertical_centered(|ui| {
                 ui.label(RichText::new(self.tr("Nenhuma instalação", "No installations", "Ninguna instalación")).font(style::sans(14.0)).color(pal.text_secondary));
@@ -7705,6 +7754,11 @@ impl RunnerAutoApp {
                         .color(pal.text_secondary),
                 ).wrap());
                 ui.add_space(style::SP_XL);
+                if style::button(ui, &pal, self.tr("Rever guia rápido", "Show quick guide", "Ver guía rápida"), BtnKind::Secondary, Icon::Help, true).clicked() {
+                    self.open_guide();
+                    ui.ctx().request_repaint();
+                }
+                ui.add_space(style::SP_MD);
                 self.draw_help_sections(ui);
             });
     }
@@ -7716,11 +7770,15 @@ impl RunnerAutoApp {
             (self.tr("02 · INSTALAR UM PROJETO", "02 · INSTALL A PROJECT", "02 · INSTALAR UN PROYECTO"), self.tr("No Catálogo, escolha LarpCity (principal) ou LarpCity Neo (experimental), selecione uma release compatível com sua GPU e clique em Instalar projeto. O assistente mostra os discos, o espaço disponível e o destino antes de baixar.", "In Catalog, choose LarpCity (main) or LarpCity Neo (experimental), select a release compatible with your GPU, and choose Install project. The wizard shows drives, free space, and destination before downloading.", "En Catálogo, elige LarpCity (principal) o LarpCity Neo (experimental), selecciona una versión compatible con tu GPU y pulsa Instalar proyecto. El asistente muestra las unidades, el espacio disponible y el destino antes de descargar.")),
             (self.tr("03 · ATUALIZAR", "03 · UPDATE", "03 · ACTUALIZAR"), self.tr("Quando houver uma nova release compatível, o RunnerAuto informa a atualização no Catálogo e em Instalados. As atualizações preservam os saves e as configurações conhecidas.", "When a compatible release is available, RunnerAuto reports the update in Catalog and Installed. Updates preserve saves and known settings.", "Cuando hay una nueva versión compatible, RunnerAuto informa de la actualización en Catálogo e Instalados. Las actualizaciones conservan las partidas y la configuración conocida.")),
             (self.tr("04 · CACHE", "04 · CACHE", "04 · CACHÉ"), self.tr("Em Instalados, abra Cache para revisar os caches detectados e remover arquivos de shader/cache selecionados. Feche o jogo antes; arquivos em uso serão ignorados.", "In Installed, open Cache to review detected caches and remove selected shader/cache files. Close the game first; files in use are skipped.", "En Instalados, abre Caché para revisar las cachés detectadas y eliminar archivos de sombreadores/caché seleccionados. Cierra el juego antes; los archivos en uso se omiten.")),
-            (self.tr("05 · PERFIL NORMAL / SPORT / QUALITY", "05 · NORMAL / SPORT / QUALITY PROFILE", "05 · PERFIL NORMAL / SPORT / QUALITY"), i18n::installation_text(self.locale, "profile.help")),
+            (self.tr("05 · PERFIS GRÁFICOS", "05 · GRAPHICS PROFILES", "05 · PERFILES GRÁFICOS"), i18n::installation_text(self.locale, "profile.help")),
             (self.tr("06 · ARMAZENAMENTO", "06 · STORAGE", "06 · ALMACENAMIENTO"), self.tr("O indicador soma as pastas dos projetos registrados e o cache compartilhado do RunnerAuto. Downloads temporários, logs e backups não entram no total.", "The indicator adds registered project folders and RunnerAuto's shared cache. Temporary downloads, logs, and backups are not included.", "El indicador suma las carpetas de los proyectos registrados y la caché compartida de RunnerAuto. Las descargas temporales, los registros y las copias de seguridad no se incluyen.")),
             (self.tr("07 · ERROS E LOGS", "07 · ERRORS AND LOGS", "07 · ERRORES Y REGISTROS"), self.tr("As mensagens incluem códigos RA-* e detalhes técnicos. RA-GPU-001 identifica HRESULTs DirectX de dispositivo gráfico removido ou redefinido, como 0x887A0005 (DXGI_ERROR_DEVICE_REMOVED). O código não prova que shaders ou pipelines causaram a falha; a causa interna depende de GetDeviceRemovedReason. O log do launcher fica em RunnerAuto/Logs e o log do runtime em projeto/logs/play.log ou projeto/bin/logs/play.log.", "Messages include RA-* codes and technical details. RA-GPU-001 identifies DirectX HRESULTs for a removed or reset graphics device, such as 0x887A0005 (DXGI_ERROR_DEVICE_REMOVED). This code does not prove shaders or pipelines caused the failure; the internal reason depends on GetDeviceRemovedReason. The launcher log is in RunnerAuto/Logs; the runtime log is in project/logs/play.log or project/bin/logs/play.log.", "Los mensajes incluyen códigos RA-* y detalles técnicos. RA-GPU-001 identifica HRESULT de DirectX para un dispositivo gráfico eliminado o reiniciado, como 0x887A0005 (DXGI_ERROR_DEVICE_REMOVED). El código no demuestra que los sombreadores o las canalizaciones causaran el fallo; la causa interna depende de GetDeviceRemovedReason. El registro del launcher está en RunnerAuto/Logs y el del runtime en proyecto/logs/play.log o proyecto/bin/logs/play.log.")),
             (self.tr("08 · PASTAS E PROJETOS", "08 · FOLDERS AND PROJECTS", "08 · CARPETAS Y PROYECTOS"), self.tr("As instalações e os downloads ficam em pastas separadas por GPU e projeto. O RunnerAuto organiza as instalações antigas ao iniciar e preserva as pastas em caso de conflito.", "Installations and downloads are grouped by GPU and project. RunnerAuto organizes older installations at startup and preserves folders in case of conflicts.", "Las instalaciones y descargas se agrupan por GPU y proyecto. RunnerAuto organiza las instalaciones antiguas al iniciar y conserva las carpetas en caso de conflicto.")),
             (self.tr("09 · BAIXO CONSUMO DURANTE O JOGO", "09 · LOW RESOURCE USE WHILE PLAYING", "09 · BAJO CONSUMO DURANTE EL JUEGO"), self.tr("Ao detectar o jogo, RunnerAuto pausa consultas remotas e varreduras de saves/disco, reduz a leitura de logs e a repintura da interface e solicita prioridade de segundo plano somente para si. A verificação do processo continua espaçada para manter STOP e detectar o encerramento. O uso residual não é literalmente zero.", "When a game is detected, RunnerAuto pauses remote queries and save/disk scans, reduces log polling and interface repainting, and requests background priority only for itself. Process checks continue at wider intervals so STOP remains available and game exit is detected. Residual use is not literally zero.", "Cuando detecta el juego, RunnerAuto pausa las consultas remotas y los análisis de partidas/disco, reduce la lectura de registros y el repintado de la interfaz y solicita prioridad en segundo plano solo para sí mismo. La comprobación del proceso continúa a intervalos para mantener STOP y detectar el cierre. El consumo residual no es literalmente cero.")),
+            (self.tr("10 · EXPORTAR SAVE", "10 · EXPORT SAVE", "10 · EXPORTAR PARTIDA"), self.tr("Feche o jogo. Em Instalados, localize o projeto e abra o menu de saves. Escolha Exportar save e selecione uma pasta fora do perfil ativo. Aguarde a confirmação e guarde a pasta criada inteira.", "Close the game. Under Installed, find the project, open the save menu and choose Export save. Select a folder outside the active profile. Wait for confirmation and keep the entire exported folder.", "Cierra el juego. En Instalados, busca el proyecto y abre el menú de partidas. Elige Exportar partida y selecciona una carpeta fuera del perfil activo. Espera la confirmación y conserva la carpeta completa.")),
+            (self.tr("11 · IMPORTAR SAVE", "11 · IMPORT SAVE", "11 · IMPORTAR PARTIDA"), self.tr("Com o jogo fechado, exporte primeiro o progresso atual. Em Instalados, abra o menu de saves do projeto de destino e escolha Importar save. Selecione a pasta do save ou do backup, confira o destino e confirme. Teste o progresso antes de descartar a cópia.", "Close the game and export your current progress first. Under Installed, open the target project’s save menu and choose Import save. Select the save or backup folder, check the destination and confirm. Verify your progress before discarding the copy.", "Cierra el juego y exporta primero tu progreso. En Instalados, abre el menú de partidas del proyecto de destino y elige Importar partida. Selecciona la carpeta de la partida o copia, revisa el destino y confirma. Comprueba tu progreso antes de descartar la copia.")),
+            (self.tr("12 · EXPORTAR PRESET", "12 · EXPORT PRESET", "12 · EXPORTAR PRESET"), self.tr("Salve os ajustes e feche o jogo. Em Instalados, no projeto desejado, abra PRESET › Exportar preset JSON. Escolha onde salvar o arquivo. Ele contém ajustes do projeto e a versão compatível, sem o progresso do jogo.", "Save your settings and close the game. Under Installed, open PRESET › Export preset JSON for your project. Choose where to save the file. It includes project settings and the compatible release, without game progress.", "Guarda los ajustes y cierra el juego. En Instalados, abre PRESET › Exportar preset JSON en tu proyecto. Elige dónde guardar el archivo. Contiene los ajustes y la versión compatible, sin el progreso del juego.")),
+            (self.tr("13 · IMPORTAR PRESET", "13 · IMPORT PRESET", "13 · IMPORTAR PRESET"), self.tr("Feche o jogo e exporte o preset atual. Em Instalados, abra PRESET › Importar preset JSON. Selecione o JSON do mesmo projeto e versão. Confira os ajustes e confirme. Se o ID, nome ou versão divergirem, exporte um preset compatível.", "Close the game and export the current preset. Under Installed, choose PRESET › Import preset JSON. Select a JSON file for the same project and release. Review and confirm. If the ID, name or release differs, export a compatible preset.", "Cierra el juego y exporta el preset actual. En Instalados, elige PRESET › Importar preset JSON. Selecciona el JSON del mismo proyecto y versión. Revisa y confirma. Si el identificador, nombre o versión difieren, exporta un preset compatible.")),
         ];
         for (title, body) in sections {
             // Cada seção é um cartão independente, com o mesmo Multi Card Glow Hover de Apoiar.
@@ -8554,6 +8612,7 @@ impl RunnerAutoApp {
                 ui.add_space(style::SP_SM);
                 ui.label(RichText::new(completion_audio_source_label(self.locale)).font(style::mono(10.5)).color(pal.text_disabled));
             }
+            PreferencesTab::Shortcuts => self.draw_shortcut_preferences(ui),
             PreferencesTab::Behavior => {
                 ui.label(style::caps_accent(&pal, self.tr("Comportamento", "Behavior", "Comportamiento")));
                 ui.add_space(style::SP_XS);
@@ -8563,6 +8622,8 @@ impl RunnerAutoApp {
                     "Configura cómo RunnerAuto inicia los proyectos, realiza verificaciones y permanece activo.",
                 )));
                 ui.add_space(style::SP_LG);
+                self.draw_startup_switch(ui);
+                ui.add_space(style::SP_SM);
                 let mut smart_filter = self.config.smart_project_filter_enabled;
                 let mut smart_filter_changed = false;
                 style::row_card_frame(&pal).show(ui, |ui| {
@@ -10526,6 +10587,11 @@ impl eframe::App for RunnerAutoApp {
 
         self.process_events(ctx);
         self.poll_app_update(ctx);
+        #[cfg(windows)]
+        if ctx.cumulative_pass_nr() > 0 && self.setup_wizard.is_none() && !self.game_workload_active() {
+            static MAINTENANCE: std::sync::Once = std::sync::Once::new();
+            MAINTENANCE.call_once(|| { thread::spawn(|| { update_storage::run(true); }); });
+        }
         // Viewport commands are applied after update returns. Do not paint a
         // full frame on the launch-minimize transition before Win32 reflects it.
         let minimizing_this_frame = std::mem::take(&mut self.minimize_after_game_launch);
@@ -10777,7 +10843,7 @@ impl eframe::App for RunnerAutoApp {
             let open = data.get_temp::<bool>(id).unwrap_or(false);
             data.insert_temp(id, false); open
         });
-        let block_hide = modal_active || select_open || ctx.wants_keyboard_input() || ctx.memory(|m| m.any_popup_open())
+        let block_hide = self.quick_guide_open || modal_active || select_open || ctx.wants_keyboard_input() || ctx.memory(|m| m.any_popup_open())
             || ctx.input(|i| i.pointer.any_down());
         let game = self.game_workload_active();
         let dock_hidden = self.edge_dock.tick(&self.config.edge_docking, ctx,
@@ -10806,6 +10872,14 @@ impl eframe::App for RunnerAutoApp {
             self.draw_setup_wizard(ctx);
             return;
         }
+        let guide = self.quick_guide_open && !modal_active && self.recovery.is_none() && !game;
+        if !guide { self.guide_visible = false; }
+        let escape_guide = guide && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        if guide {
+            ctx.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Key {
+                key: egui::Key::F | egui::Key::ArrowLeft | egui::Key::ArrowRight | egui::Key::D, ..
+            } | egui::Event::Text(_))));
+        }
         let custom_background_active = self.aurora_background.has_custom_image();
         let background_overlay = if custom_background_active { background_overlay_color(&self.config) } else { None };
         if custom_background_active {
@@ -10817,6 +10891,7 @@ impl eframe::App for RunnerAutoApp {
         let transparent_panels = custom_background_active;
         let panel_fill = if transparent_panels { egui::Color32::TRANSPARENT } else { pal.bg };
         let viewport_width = ctx.screen_rect().width();
+        self.library_shortcut(ctx, guide || modal_active || select_open || self.recovery.is_some());
         if ctx.input(|i| i.key_pressed(egui::Key::D) && i.modifiers.ctrl) {
             self.layout_debug = !self.layout_debug;
             ctx.request_repaint();
@@ -10827,6 +10902,7 @@ impl eframe::App for RunnerAutoApp {
             .show_separator_line(!transparent_panels)
             .frame(Frame { fill: panel_fill, inner_margin: Margin::symmetric(horizontal_margin, 12.0), ..Default::default() })
             .show(ctx, |ui| {
+                if guide { ui.disable(); }
                 // Não espelhar a hierarquia do cabeçalho em árabe: isso invertia navegação,
                 // controles e espaçamentos. Somente os glifos árabes são preparados em RTL.
                 self.draw_header(ui);
@@ -10835,6 +10911,7 @@ impl eframe::App for RunnerAutoApp {
             .show_separator_line(!transparent_panels)
             .frame(Frame { fill: panel_fill, inner_margin: Margin::symmetric(horizontal_margin, 0.0), ..Default::default() })
             .show(ctx, |ui| {
+                if guide { ui.disable(); }
                 ui.spacing_mut().item_spacing.y = 0.0;
                 ui.spacing_mut().button_padding = egui::vec2(2.0, 0.0);
                 ui.spacing_mut().interact_size.y = 12.0;
@@ -10922,6 +10999,7 @@ impl eframe::App for RunnerAutoApp {
         egui::CentralPanel::default()
             .frame(Frame { fill: panel_fill, inner_margin: Margin { left: content_margin, right: 4.0, top: 8.0, bottom: 0.0 }, ..Default::default() })
             .show(ctx, |ui| {
+                if guide { ui.disable(); }
                 let render_content = |ui: &mut egui::Ui, this: &mut RunnerAutoApp| {
                 // Preferência global do Multi Card Glow Hover (persistida em aparência).
                 style::glow::set_enabled(ui.ctx(), this.config.multi_card_glow_hover_enabled
@@ -10950,6 +11028,11 @@ impl eframe::App for RunnerAutoApp {
                 // completo nesta versão; manter o fluxo da UI evita inversão de colunas/combos.
                 render_content(ui, self);
             });
+        if guide {
+            self.draw_quick_guide(ctx, escape_guide);
+            ctx.request_repaint_after(self.next_repaint_delay(false, focused));
+            return;
+        }
         self.draw_dialogs(ctx);
         self.draw_rollback(ctx);
         self.draw_app_update_dialog(ctx);
@@ -12318,7 +12401,7 @@ fn layout_is_lazy_and_pruning_preserves_content() {
 }
 
 fn config_file() -> Option<PathBuf> {
-    ProjectDirs::from("br", "RunnerAuto", "RunnerAuto").map(|p| p.config_dir().join("settings.json"))
+    update_storage::config_path()
 }
 
 #[cfg(test)]
@@ -12438,21 +12521,7 @@ fn save_config_checked(config: &UserConfig) -> Result<()> {
         }
         return Err(error).with_context(|| format!("Não foi possível publicar {}", destination.display()));
     }
-    // Keep only the two most recent backups. Avoid unbounded growth when sliders
-    // and other frequently edited controls save settings repeatedly.
-    if let Ok(entries) = fs::read_dir(parent) {
-        let mut backups: Vec<PathBuf> = entries.filter_map(|entry| entry.ok().map(|entry| entry.path()))
-            .filter(|candidate| candidate.file_name().and_then(|n| n.to_str())
-                .map(|n| n.starts_with("settings.json.bundle-") && n.ends_with(".bak"))
-                .unwrap_or(false)).collect();
-        backups.sort();
-        let remove_count = backups.len().saturating_sub(2);
-        for obsolete in backups.into_iter().take(remove_count) {
-            if let Err(error) = fs::remove_file(&obsolete) {
-                eprintln!("RunnerAuto: não foi possível remover backup antigo {}: {error}", obsolete.display());
-            }
-        }
-    }
+    update_storage::prune_config(parent);
     Ok(())
 }
 
@@ -15593,7 +15662,7 @@ mod preferences_icon_tests {
     #[test]
     fn every_preferences_tab_has_a_distinct_non_empty_icon() {
         let icons: Vec<Icon> = PreferencesTab::ALL.iter().map(|tab| tab.icon()).collect();
-        assert_eq!(icons.len(), 8);
+        assert_eq!(icons.len(), 9);
         assert!(icons.iter().all(|icon| *icon != Icon::None));
         for (index, icon) in icons.iter().enumerate() {
             assert!(icons[index + 1..].iter().all(|other| other != icon));
@@ -15615,6 +15684,7 @@ mod preferences_icon_tests {
 
 impl Drop for RunnerAutoApp {
     fn drop(&mut self) {
+        if self.guide_visible { self.dismiss_guide(); }
         self.finish_save_monitor();
         for job in self.save_jobs.drain(..) { let _ = job.join(); }
         self.edge_dock.suspend();
@@ -15632,6 +15702,7 @@ fn main() -> eframe::Result<()> {
     if !windows_tray::acquire_single_instance() {
         return Ok(());
     }
+    update_storage::prepare();
     let options = eframe::NativeOptions {
         // Glow é suficiente para a interface 2D e evita inicializar o backend WGPU por padrão.
         renderer: eframe::Renderer::Glow,
@@ -16125,5 +16196,31 @@ mod smart_game_mode_config_tests {
         config.smart_game_mode = true;
         let loaded: UserConfig = serde_json::from_str(&serde_json::to_string(&config).unwrap()).unwrap();
         assert!(loaded.smart_game_mode);
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn global_library_search_is_modal_safe_and_focus_is_consumed_once() {
+    let ctx = egui::Context::default();
+    let mut app = RunnerAutoApp::new_with_config(&ctx, UserConfig::default(), false);
+    app.library_query = "Ação".into();
+    for page in [Screen::Home, Screen::Settings, Screen::Installed] {
+        app.screen = page;
+        let mut input = egui::RawInput::default();
+        input.events.push(egui::Event::Key { key: egui::Key::F, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::COMMAND });
+        let _ = ctx.run(input, |ctx| {
+            app.library_shortcut(ctx, true);
+            assert!(!app.pending_focus_library_search);
+            app.library_shortcut(ctx, false);
+            assert!(app.screen == Screen::Installed && app.library_search_open && app.pending_focus_library_search);
+            egui::CentralPanel::default().show(ctx, |ui| app.draw_installed_header(ui, 0));
+            app.library_shortcut(ctx, false);
+            assert!(!app.pending_focus_library_search);
+            let id = egui::Id::new("library_port_filter");
+            assert!(ctx.memory(|m| m.has_focus(id)));
+            let range = egui::TextEdit::load_state(ctx,id).unwrap().cursor.char_range().unwrap();
+            assert_eq!(range.sorted().map(|cursor| cursor.index), [0,4]);
+        });
     }
 }

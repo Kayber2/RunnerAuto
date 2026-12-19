@@ -1,5 +1,35 @@
 # Histórico de alterações
 
+## [1.3.1] - 2026-12-19
+
+### Perfis gráficos
+
+- **Runner FPS+** substitui Sport e passa a ser o perfil inicial de projetos compatíveis em instalações limpas. Usa upscaling em Desempenho e reduz as densidades de pedestres e tráfego para 50% nos motores com esses controles.
+- **Runner Qualidade** usa upscaling em Qualidade e densidades de 75% quando disponíveis. O perfil Quality anterior continua disponível.
+- Os dois perfis Runner usam Series S, modo janela, limite de 60 FPS, geração de quadros 2x, antisserrilhamento temporal em 0 e desfoque de movimento desligado com limite 8. O gerador é XeSS nos projetos compatíveis ou FSR nos demais com suporte. A resolução de saída é preservada.
+- Em AMD, os perfis Runner selecionam FSR e deixam o Reflex desligado. Em NVIDIA RTX compatível, selecionam DLSS e ativam NVIDIA Reflex sem Boost. Os perfis ficam indisponíveis quando o projeto ou a GPU não oferece o upscaler necessário.
+- **Normal** passa a se chamar **Equilibrado**. O seletor ao lado de **Jogar** e o painel **Perfil** agora oferecem **Performance**, que seleciona o modo Series S do projeto e restaura os padrões gráficos gerenciados pelo motor.
+- Atualizações, reinstalações e restaurações não aplicam Runner FPS+ automaticamente sobre ajustes salvos. O perfil Personalizado continua disponível para recuperar os últimos ajustes manuais.
+
+### Novidades
+
+- O primeiro acesso mostra os atalhos e os quatro passos para jogar. Nas próximas aberturas, aparece apenas a tela de atalhos. Use o botão **?** para revê-la ou altere a exibição em **Preferências › Comportamento**.
+- A aba **Atalhos do app** explica os comandos de teclado. **Ctrl+F** abre a busca em **Instalados** a partir de qualquer página e seleciona o texto existente.
+- **Ajuda & Diagnóstico** explica como importar e exportar saves e presets JSON.
+- **Armazenamento** exibe o espaço usado por atualizações, o volume de instaladores removíveis, a recuperação e o histórico.
+
+### Atualização e recuperação
+
+- No Windows, as configurações migram para `%APPDATA%\RunnerAuto\Config` com conferência da cópia. A origem antiga fica preservada. Cache do atualizador, instaladores, registros e recuperação passam a usar pastas separadas em `%LOCALAPPDATA%\RunnerAuto`.
+- **Atualizar agora** preserva as configurações e o registro de instalações. O atualizador deixa de copiar saves, presets, caches e backups anteriores para cada atualização.
+- A limpeza exige abertura da versão compatível, configurações válidas, sucesso registrado pelo instalador e SHA-256 correspondente. Instalações com falha ou sem confirmação ficam disponíveis para análise.
+- Se as configurações estiverem ausentes ou ilegíveis, o app tenta restaurar uma cópia verificada de atualização pendente. Preserva o arquivo danificado para diagnóstico.
+- Mantém a última cópia válida de configuração, dez registros resumidos de operações e até três cópias automáticas distintas por perfil antes de importar presets. A recuperação de uma atualização confirmada pode ser removida após sete dias. Saves, exportações manuais e backups antigos com conteúdo misto ficam fora da limpeza automática.
+
+### Idiomas
+
+- Novas telas, instruções e controles disponíveis em português do Brasil, inglês e espanhol.
+
 ## [1.3.0] - 2026-12-19
 
 ### Fixed

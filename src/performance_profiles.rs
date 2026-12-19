@@ -4,12 +4,15 @@ use super::*;
 use crate::{gpu_caps::GpuCaps, ini::IniFile};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum Profile { Default, Sport, Normal, Quality, Custom }
+pub(super) enum Profile { Default, RunnerFps, Normal, Quality, RunnerQuality, Original, Custom }
 impl Profile {
-    const SELECTABLE: [Self; 4] = [Self::Default, Self::Sport, Self::Normal, Self::Quality];
-    fn index(self) -> Option<usize> { match self { Self::Default => Some(0), Self::Sport => Some(1), Self::Normal => Some(2), Self::Quality => Some(3), Self::Custom => None } }
-    fn label_key(self) -> &'static str { match self { Self::Default => "profile.default", Self::Sport => "profile.sport", Self::Normal => "profile.normal", Self::Quality => "profile.quality", Self::Custom => "profile.custom" } }
-    fn description_key(self) -> &'static str { match self { Self::Default => "profile.default_desc", Self::Sport => "profile.sport_desc", Self::Normal => "profile.normal_desc", Self::Quality => "profile.quality_desc", Self::Custom => "profile.custom_desc" } }
+    // The first four persisted IDs must remain compatible with older 1.3.1 installs.
+    const SELECTABLE: [Self; 6] = [Self::Default, Self::RunnerFps, Self::Normal, Self::Quality, Self::RunnerQuality, Self::Original];
+    fn runner(self) -> bool { matches!(self, Self::RunnerFps | Self::RunnerQuality) }
+    fn series_s(self) -> bool { self.runner() || self == Self::Original }
+    fn index(self) -> Option<usize> { Self::SELECTABLE.iter().position(|&p|p==self) }
+    fn label_key(self) -> &'static str { match self { Self::Default => "profile.default", Self::RunnerFps => "profile.runner_fps", Self::Normal => "profile.normal", Self::Quality => "profile.quality", Self::RunnerQuality => "profile.runner_quality", Self::Original => "profile.original", Self::Custom => "profile.custom" } }
+    fn description_key(self) -> &'static str { match self { Self::Default => "profile.default_desc", Self::RunnerFps => "profile.runner_fps_desc", Self::Normal => "profile.normal_desc", Self::Quality => "profile.quality_desc", Self::RunnerQuality => "profile.runner_quality_desc", Self::Original => "profile.original_desc", Self::Custom => "profile.custom_desc" } }
     pub(super) fn label(self, locale: UiLocale) -> String { i18n::ui_text(locale, self.label_key()) }
 }
 
@@ -25,10 +28,25 @@ pub(super) struct Target {
     shared: bool,
 }
 impl Target {
+    fn is_series_s(&self,config:&UserConfig)->bool{
+        match self.adapter{
+            Adapter::Native=>config.launcher_mode==XboxMode::SeriesS,
+            Adapter::External(p)=>config.engine_console(p)==EngineConsoleMode::SeriesS,
+        }
+    }
+    fn select_series_s(&self,config:&mut UserConfig){
+        match self.adapter{
+            Adapter::Native=>config.launcher_mode=XboxMode::SeriesS,
+            Adapter::External(p)=>config.set_engine_console(p,EngineConsoleMode::SeriesS),
+        }
+    }
     pub(super) fn native(record: &Installation, caps: GpuCaps) -> Self {
         Self { backup_dir: backup::dir_for(record), path: ops::profile_dir_readonly(record).join("settings.ini"), adapter: Adapter::Native, caps, blocked: None, shared: false }
     }
     pub(super) fn external(root: &Path, record: &ExternalEngineInstallation, caps: GpuCaps) -> Result<Self> {
+        Self::external_mode(root,record,caps,false)
+    }
+    pub(super) fn external_mode(root:&Path,record:&ExternalEngineInstallation,caps:GpuCaps,clean:bool)->Result<Self>{
         let project = record.project;
         // Do not seed legacy directories merely by rendering the header. The existing
         // editor/launch adapter owns migration, and may fall back to the legacy path.
@@ -45,7 +63,7 @@ impl Target {
             else if legacy_pending { Some("profile.initialize") }
             // Only legacy MiniXS and VODKA need an initialized INI. RDNA can
             // start empty and commit the first explicit choice without launching.
-            else if matches!(project, HomeProjectCard::MiniXs | HomeProjectCard::Vodka) && !path.is_file() { Some("profile.initialize") }
+            else if !clean && matches!(project, HomeProjectCard::MiniXs | HomeProjectCard::Vodka) && !path.is_file() { Some("profile.initialize") }
             else if !external_quick::fields(project).iter().any(|field| external_quick::preset_value(project, field.key, 1).is_some()) { Some("profile.unsupported") }
             else { None };
         Ok(Self { backup_dir: storage_layout::engine_dir(root, storage_layout::PRESET_BACKUPS, record, GpuVendor::Unknown), path, adapter: Adapter::External(project), caps, blocked, shared: matches!(project, HomeProjectCard::SherexAmd | HomeProjectCard::ProjectKovak) })
@@ -61,14 +79,6 @@ struct Change { key: &'static str, section: &'static str, value: Option<&'static
 const NATIVE_QUALITY: &[&str] = &["directional_shadow_quality", "global_illumination_quality", "lighting_quality", "local_shadow_quality", "mirror_quality", "particle_quality", "reflection_quality", "subsurface_scatter_quality", "tessellation", "volumetrics_quality", "water_quality", "decal_quality"];
 
 fn native_value(key: &str, index: usize) -> Option<&'static str> {
-    if index == 1 {
-        match key {
-            "texture_detail" => return Some("1 level down"),
-            "directional_shadow_quality" | "local_shadow_quality" | "reflection_quality"
-            | "water_quality" | "global_illumination_quality" => return Some("medium"),
-            _ => {}
-        }
-    }
     if key == "texture_detail" { return Some(["default", "2 levels down", "1 level down", "full"][index.min(3)]); }
     NATIVE_QUALITY.contains(&key).then(|| ["default", "low", "medium", "high"][index])
 }
@@ -78,7 +88,99 @@ fn effective(ini: &IniFile, adapter: Adapter, change: &Change) -> Option<String>
     value.filter(|v| !v.eq_ignore_ascii_case("default"))
 }
 
+// Only expose the overrides actually understood by the selected port.
+fn supports(target: &Target, key: &str, value: &str, generator: &str) -> bool {
+    match target.adapter {
+        Adapter::Native => game_settings::GAME_SETTINGS.iter().any(|f|f.key==key && f.choices.contains(&value)),
+        Adapter::External(p) => external_quick::fields(p).iter().any(|f|f.key==key && f.values.contains(&value))
+            && external_quick::allows(p,key,value,generator,target.caps),
+    }
+}
+fn providers(target:&Target)->Option<(&'static str,&'static str)> {
+    let up = match target.caps.vendor {
+        GpuVendor::Amd => "fsr",
+        GpuVendor::Nvidia if target.caps.dlss_upscaling() => "dlss",
+        _ => return None,
+    };
+    // XeSS here is the frame generator, independent of FSR/DLSS upscaling.
+    let generator = ["xess", "fsr"].into_iter().find(|g|
+        supports(target,"frame_generator",g,g) && supports(target,"frame_generation","2x",g))?;
+    (supports(target,"upscaler",up,generator)
+        && supports(target,"upscaler_mode","performance",generator)
+        && supports(target,"upscaler_mode","quality",generator)
+        && supports(target,"frame_rate","60",generator)).then_some((up,generator))
+}
+
+fn extra_fields(adapter:Adapter)->Vec<Change>{
+    const KEYS:&[(&str,&str)] = &[
+        ("reflex","off"),("taa","0"),("motion_blur","off"),("motion_blur_limit","8"),
+        ("scaling_mode",""),("motion_blur_scale",""),("gamma",""),("sync_interval",""),
+        ("upscaler_sharpening",""),("upscaler_sharpener",""),("ray_reconstruction",""),
+        ("hdr",""),("depth_of_field",""),("first_person",""),("frame_warp",""),
+        ("reflex_warp",""),("dlss_rr",""),("vignette",""),("aim_vignette",""),("dark_edges",""),("heat_haze",""),("panel_scale","")
+    ];
+    let mut result=Vec::new();
+    let mut add=|key:&'static str, section:&'static str, options:&[&str], env| {
+        if section!="picture" {return;}
+        if let Some(&(_,v))=KEYS.iter().find(|(k,_)|*k==key){
+            if (v.is_empty() || options.contains(&v)) && (key!="reflex" || options.contains(&"on")) {
+                result.push(Change{key,section,value:(!v.is_empty()).then_some(v),env});
+            }
+        }
+    };
+    use HomeProjectCard::*;
+    match adapter {
+        Adapter::Native => for f in game_settings::GAME_SETTINGS {add(f.key,f.section,f.choices,None);},
+        Adapter::External(Vodka|VodkaRdna) => for (k,s,v) in vodka_catalog::options(adapter==Adapter::External(VodkaRdna),false){add(k,s,v,None);},
+        Adapter::External(p) => {
+            let entries=match p {
+                Jaxe=>jaxe_catalog::entries(), MiniXs=>minixs_catalog::entries(),
+                ProjectKovak=>kovak_catalog::entries(), Shadder=>shadder_catalog::entries(),
+                SherexAmd=>sherex_catalog::entries(), Clancy|RadeonCity=>new_ports::entries(p),
+                _=>Vec::new(),
+            };
+            for e in entries {add(e.persistence_key,e.section,&e.options,e.environment);}
+        }
+    }
+    result
+}
+fn extras(adapter:Adapter)->&'static [Change]{
+    static CACHE:std::sync::OnceLock<Vec<(Adapter,Vec<Change>)>>=std::sync::OnceLock::new();
+    CACHE.get_or_init(||std::iter::once(Adapter::Native).chain(project_registry::EXTERNAL_PROJECTS.iter()
+        .map(|p|Adapter::External(p.project))).map(|a|(a,extra_fields(a))).collect())
+        .iter().find(|(a,_)|*a==adapter).map_or(&[],|(_,fields)|fields.as_slice())
+}
+
+fn runner_plan(ini:&IniFile,target:&Target,profile:Profile)->Vec<Change>{
+    let Some((provider,generator))=providers(target) else{return Vec::new()};
+    let fast=profile==Profile::RunnerFps;
+    let mut changes=plan(ini,target,Profile::Default);
+    // Keep launch-only SDK and resolution choices outside Runner profiles.
+    changes.retain(|c|c.section!="runnerauto" || c.key=="rc_draw_scale");
+    for c in &mut changes{
+        let v=match c.key{
+            "upscaler"=>provider,
+            "upscaler_mode"=>if fast {"performance"}else{"quality"},
+            "frame_rate"=>"60",
+            "display_mode"=>"windowed",
+            "borderless" if target.adapter!=Adapter::External(HomeProjectCard::Jaxe)=>"off",
+            "frame_generator"=>generator,
+            "frame_generation"=>"2x",
+            "reflex"=>{c.value=Some(if target.caps.vendor==GpuVendor::Nvidia{"on"}else{"off"});continue;}
+            "crowd_density"|"traffic_density"=>if fast {"50%"}else{"75%"},
+            _=>{
+                c.value=extras(target.adapter).iter().find(|e|e.key==c.key).and_then(|e|e.value);
+                continue;
+            }
+        };
+        if supports(target,c.key,v,generator){c.value=Some(v);}
+    }
+    changes
+}
+
 fn plan(ini: &IniFile, target: &Target, profile: Profile) -> Vec<Change> {
+    if profile.runner(){return runner_plan(ini,target,profile);}
+    if profile==Profile::Original {return plan(ini,target,Profile::Default);}
     let Some(index) = profile.index() else { return Vec::new(); };
     let mut changes = Vec::new();
     let provider = ini.get("upscaler").unwrap_or_default().to_ascii_lowercase();
@@ -89,7 +191,7 @@ fn plan(ini: &IniFile, target: &Target, profile: Profile) -> Vec<Change> {
         "dittosr" => target.adapter == Adapter::External(HomeProjectCard::Clancy),
         _ => false,
     };
-    let scale = if index == 1 && matches!(target.adapter, Adapter::Native) { "balanced" } else { ["default", "performance", "balanced", "quality"][index] };
+    let scale = ["default", "performance", "balanced", "quality"][index];
     let value = |v: &'static str| (v != "default").then_some(v);
     match target.adapter {
         Adapter::Native => {
@@ -102,7 +204,7 @@ fn plan(ini: &IniFile, target: &Target, profile: Profile) -> Vec<Change> {
         }
         Adapter::External(project) => {
             if project==HomeProjectCard::RadeonCity {
-                for e in new_ports::entries(project).into_iter().filter(|s| s.section=="runnerauto" && (profile==Profile::Default || s.key=="rc_draw_scale")) {
+                for e in new_ports::entries(project).into_iter().filter(|s| s.section=="runnerauto" && s.key!="rc_resolution" && (profile==Profile::Default || s.key=="rc_draw_scale")) {
                     changes.push(Change{key:e.key,section:e.section,value:None,env:e.environment});
                 }
             }
@@ -118,6 +220,9 @@ fn plan(ini: &IniFile, target: &Target, profile: Profile) -> Vec<Change> {
     }
     // Reset the six graphical controls as well, even if the provider is now off.
     if profile == Profile::Default {
+        for e in extras(target.adapter) {
+            if !changes.iter().any(|c|c.key==e.key){changes.push(Change{value:None,..e.clone()});}
+        }
         for key in ["upscaler", "upscaler_mode", "frame_generator", "frame_generation", "frame_rate", "borderless", "display_mode", "frame_gen"] {
             if changes.iter().any(|c| c.key == key) { continue; }
             let env = match target.adapter {
@@ -196,12 +301,23 @@ fn read_source(path: &Path, locale: UiLocale) -> Result<Option<String>> {
     }
 }
 
+fn seed_clean(t:&Target,locale:UiLocale)->Result<bool>{
+    if t.blocked.is_some() || providers(t).is_none() || memory_path(t).try_exists()? {return Ok(false);}
+    if mini(t) && t.path.with_file_name("menu_style.ini").try_exists()?{return Ok(false);}
+    if read_source(&t.path,locale)?.is_some_and(|s|!IniFile::parse(&s).entries().is_empty()){return Ok(false);}
+    apply_inner(t,Profile::RunnerFps,locale,true)?;
+    Ok(true)
+}
 fn apply(target: &Target, profile: Profile, locale: UiLocale) -> Result<usize> {
+    apply_inner(target,profile,locale,false)
+}
+fn apply_inner(target:&Target,profile:Profile,locale:UiLocale,clean:bool)->Result<usize>{
 
     if let Some(key) = target.blocked { bail!("{}", i18n::ui_text(locale, key)); }
     let source = read_source(&target.path, locale)?;
     // Recheck after selection, as a previously existing settings file may have vanished.
-    if source.is_none() && matches!(target.adapter, Adapter::External(HomeProjectCard::MiniXs | HomeProjectCard::Vodka)) { bail!("{}", i18n::ui_text(locale, "profile.initialize")); }
+    if clean && ((mini(target) && target.path.with_file_name("menu_style.ini").try_exists()?) || memory_path(target).try_exists()? || source.as_ref().is_some_and(|s| !IniFile::parse(s).entries().is_empty())) {bail!("{}",i18n::ui_text(locale,"profile.concurrent_edit"));}
+    if !clean && source.is_none() && matches!(target.adapter, Adapter::External(HomeProjectCard::MiniXs | HomeProjectCard::Vodka)) { bail!("{}", i18n::ui_text(locale, "profile.initialize")); }
     let mut ini = IniFile::parse(source.as_deref().unwrap_or_default());
     if conflicts(&ini, target) { bail!("{}", i18n::ui_text(locale, "profile.environment")); }
     if section_conflict(&ini, target) { bail!("{}", i18n::ui_text(locale, "profile.section_conflict")); }
@@ -212,10 +328,16 @@ fn apply(target: &Target, profile: Profile, locale: UiLocale) -> Result<usize> {
     let before = values(target, &ini, &menu);
     let current = detected(target, &ini, &before, &memory);
     if current == profile { return Ok(0); }
-    if current == Profile::Custom && !(memory.active == Profile::Sport.index() && before == memory.applied) {
+    if current == Profile::Custom && !(memory.active == Profile::RunnerFps.index() && before == memory.applied && memory.custom.is_some()) {
         memory.custom = Some(before.clone());
     }
     let mut count = 0;
+    if current.runner() && matches!(profile,Profile::Normal|Profile::Quality) {
+        // Balanced and Quality should not inherit the Runner frame cap, FG or blur settings.
+        let mut reset=plan(&ini,target,Profile::Default);
+        reset.retain(|c|c.section!="runnerauto" && c.key!="upscaler");
+        count+=apply_plan(&mut ini,target,&reset);
+    }
     if profile == Profile::Custom {
         let saved = memory.custom.as_ref().context(i18n::ui_text(locale, "profile.no_custom"))?;
         // Never accept arbitrary keys from a sidecar, or allow an INI line injection.
@@ -235,10 +357,10 @@ fn apply(target: &Target, profile: Profile, locale: UiLocale) -> Result<usize> {
     } else {
         let changes = plan(&ini, target, profile);
         if changes.is_empty() { bail!("{}", i18n::ui_text(locale, "profile.unsupported")); }
-        count = apply_plan(&mut ini, target, &changes);
+        count += apply_plan(&mut ini, target, &changes);
     }
-    if mini(target) && matches!(profile, Profile::Default | Profile::Custom) {
-        let mode = if profile == Profile::Custom {
+    if mini(target) && (current.runner() || profile.series_s() || matches!(profile, Profile::Default | Profile::Custom)) {
+        let mode = if profile.runner(){Some("windowed")}else if profile == Profile::Custom {
             memory.custom.as_ref().and_then(|m| m.get("display_mode")).map(String::as_str)
         } else { None };
         if mode.is_some_and(|v| !matches!(v, "windowed" | "borderless-windowed" | "borderless")) {
@@ -297,12 +419,14 @@ fn values(target: &Target, ini: &IniFile, menu: &IniFile) -> Values {
     result
 }
 fn detected(target: &Target, ini: &IniFile, now: &Values, memory: &Memory) -> Profile {
-    if now.is_empty() { return Profile::Default; }
+    if now.is_empty() {
+        return if memory.active==Profile::Original.index() && memory.applied.is_empty(){Profile::Original}else{Profile::Default};
+    }
     if memory.active.is_some() || memory.custom.is_some() {
         if now != &memory.applied { return Profile::Custom; }
         let active = memory.active.and_then(|i| Profile::SELECTABLE.get(i).copied()).unwrap_or(Profile::Custom);
-        // Expose the previous Sport tuning as Custom so the revised Sport can be selected.
-        if active == Profile::Sport && identify(ini, target) != active { return Profile::Custom; }
+        // A legacy Sport ID alone does not prove the new Runner FPS+ settings are active.
+        if active.runner() && (identify(ini, target) != active || (mini(target) && now.get("display_mode").map(String::as_str)!=Some("windowed"))) { return Profile::Custom; }
         return active;
     }
     // Older installations may have explicit FG/window overrides worth preserving.
@@ -383,6 +507,26 @@ fn snapshot(ctx: &egui::Context, target: &Target, locale: UiLocale) -> Snapshot 
 }
 
 impl RunnerAutoApp {
+    fn activate_profile(&mut self,t:&Target,p:Profile)->Result<usize>{
+        if !p.series_s() || t.is_series_s(&self.config){return apply(t,p,self.locale);}
+        let mut next=self.config.clone();
+        t.select_series_s(&mut next);
+        save_config_checked(&next)?;
+        match apply(t,p,self.locale){
+            Ok(count)=>{self.config=next; Ok(count+1)}
+            Err(e)=>{save_config_checked(&self.config)?; Err(e)}
+        }
+    }
+
+    pub(super) fn seed_runner(&mut self,ctx:&egui::Context, target:Result<Target>){
+        if self.operation!=Operation::Install {return;}
+        match target.and_then(|t|seed_clean(&t,self.locale).map(|ok|(t,ok))){
+            Ok((t,true))=>{t.select_series_s(&mut self.config);self.quick=None;invalidate(ctx);}
+            Ok((_,false))=>{}
+            Err(e)=>{self.notifications.push(NotificationKind::Warning,format!("Runner FPS+ · {e:#}"));}
+        }
+    }
+
     /// Both UI entry points call this same capability-aware selector. Labels are
     /// inferred from the persisted native settings, never from a global preference.
     pub(super) fn draw_smart_profile(&mut self, ui: &mut egui::Ui, salt: impl std::hash::Hash, target: Option<Target>, width: f32) {
@@ -390,11 +534,22 @@ impl RunnerAutoApp {
         let locale = self.locale;
         let snapshot = target.as_ref().map(|t| snapshot(ui.ctx(), t, locale));
         let mut selected = snapshot.as_ref().map(|s| s.profile).unwrap_or(Profile::Default);
+        if let Some(t)=target.as_ref(){
+            if selected.series_s() && !t.is_series_s(&self.config){selected=Profile::Custom;}
+        }else if self.config.installations.is_empty() && self.config.external_engine_installations.is_empty()
+            && (self.gpu.vendor==GpuVendor::Amd || self.gpu.caps().dlss_upscaling()) {
+            selected=Profile::RunnerFps;
+        }
         let before = selected;
         let reason = snapshot.as_ref().and_then(|s| s.reason).or_else(|| target.is_none().then_some("profile.no_installation"));
         let busy = self.working || self.game_workload_active() || self.screen == Screen::GameSettings;
         let enabled = reason.is_none() && !busy;
-        let mut options: Vec<_> = Profile::SELECTABLE.into_iter().map(|p| style::SelectOption::new(p, p.label(locale)).description(i18n::ui_text(locale, p.description_key()))).collect();
+        let mut options: Vec<_> = [Profile::Default,Profile::Original,Profile::RunnerFps,Profile::Normal,Profile::RunnerQuality,Profile::Quality].into_iter().map(|p| {
+            let option=style::SelectOption::new(p,p.label(locale));
+            if p.runner() && target.as_ref().is_some_and(|t|providers(t).is_none()){
+                option.unavailable(i18n::ui_text(locale,"profile.runner_unavailable"))
+            }else{option.description(i18n::ui_text(locale,p.description_key()))}
+        }).collect();
         let custom = style::SelectOption::new(Profile::Custom, Profile::Custom.label(locale));
         options.push(if selected == Profile::Custom || snapshot.as_ref().is_some_and(|s| s.has_custom) {
             custom.description(i18n::ui_text(locale, "profile.custom_desc"))
@@ -407,9 +562,10 @@ impl RunnerAutoApp {
         });
         if enabled && selected != before {
             if let Some(target) = target.as_ref() {
-                match apply(target, selected, locale) {
+                match self.activate_profile(target, selected) {
                     Ok(count) => {
                         self.quick = None;
+                        self.quick_fps_pending = false;
                         self.status = i18n::ui_message(locale, "profile.applied", &[("profile", &selected.label(locale)), ("count", &count.to_string())]);
                     }
                     Err(error) => {
@@ -433,13 +589,13 @@ mod tests {
             let adapter = match port_manager::port(card).unwrap().adapter { port_manager::Adapter::Native(_) => Adapter::Native, port_manager::Adapter::External(_) => Adapter::External(card) };
             let target = target(PathBuf::from("unused.ini"), adapter);
             let mut ini = IniFile::parse("[picture]\nresolution = 3840x2160\nupscaler = fsr\nframe_generation = off\nframe_rate = 120\nunknown = keep\nrt_dynamic_shadows = on\n");
-            for profile in [Profile::Sport, Profile::Normal, Profile::Quality, Profile::Default] {
+            for profile in [Profile::Normal, Profile::Quality, Profile::RunnerFps, Profile::RunnerQuality, Profile::Default] {
                 let changes = plan(&ini, &target, profile);
                 assert!(!changes.is_empty(), "{:?}", card);
                 apply_plan(&mut ini, &target, &changes);
                 assert_eq!(identify(&ini, &target), profile, "{:?}", card);
                 if profile != Profile::Default {
-                    assert_eq!(ini.get("frame_rate").as_deref(), Some("120"));
+                    assert_eq!(ini.get("frame_rate").as_deref(), Some(if profile.runner(){"60"}else{"120"}));
                     assert_eq!(ini.get("upscaler").as_deref(), Some("fsr"));
                 } else {
                     for key in ["upscaler", "frame_generator", "frame_generation", "frame_rate"] { assert!(ini.get(key).is_none()); }
@@ -450,36 +606,31 @@ mod tests {
         }
     }
     #[test]
-    fn native_sport_preserves_distance_and_balances_reflections() {
+    fn native_runner_uses_performance_without_experimental_overrides() {
         let native = target(PathBuf::from("test.ini"), Adapter::Native);
         let mut ini = IniFile::parse("[picture]\nupscaler = fsr\nframe_rate = 60\nresolution = 3840x2160\n[untested]\ndraw_scale = 90%\ntex_lod_scale_global = 1.0\n");
-        let changes = plan(&ini, &native, Profile::Sport);
+        let changes = plan(&ini, &native, Profile::RunnerFps);
         apply_plan(&mut ini, &native, &changes);
-        for key in NATIVE_QUALITY {
-            let expected = match *key {
-                "water_quality" | "reflection_quality" | "directional_shadow_quality"
-                | "local_shadow_quality" | "global_illumination_quality" => "medium",
-                _ => "low",
-            };
-            assert_eq!(ini.get(key).as_deref(), Some(expected), "{key}");
-        }
-        for (key, expected) in [("texture_detail","1 level down"), ("upscaler_mode","balanced"),
+        for key in NATIVE_QUALITY {assert!(ini.get(key).is_none(),"{key}");}
+        assert!(ini.get("texture_detail").is_none());
+        for (key, expected) in [("frame_generator","fsr"), ("upscaler_mode","performance"),
             ("frame_rate","60"), ("resolution","3840x2160"), ("draw_scale","90%"), ("tex_lod_scale_global","1.0")] {
             assert_eq!(ini.get(key).as_deref(), Some(expected), "{key}");
         }
     }
     #[test]
-    fn sherex_sport_uses_cpu_settings_without_replacing_custom() {
+    fn sherex_runner_migrates_sport_without_replacing_custom() {
         let dir = tempfile::tempdir().unwrap();
         let t = target(dir.path().join("settings.ini"), Adapter::External(HomeProjectCard::SherexAmd));
         let old = IniFile::parse("[picture]\nupscaler = fsr\nupscaler_mode = performance\ntexture_detail = 2 levels down\ndraw_scale = 70%\ncrowd_density = 50%\ntraffic_density = 40%\n");
         fs::write(&t.path, old.to_text()).unwrap();
         let custom = Values::from([("frame_rate".to_string(), "120".to_string())]);
-        let memory = Memory { active: Profile::Sport.index(), applied: values(&t, &old, &IniFile::parse("")), custom: Some(custom.clone()) };
+        let memory = Memory { active: Profile::RunnerFps.index(), applied: values(&t, &old, &IniFile::parse("")), custom: Some(custom.clone()) };
         fs::write(memory_path(&t), serde_json::to_vec(&memory).unwrap()).unwrap();
-        apply(&t, Profile::Sport, UiLocale::En).unwrap();
+        apply(&t, Profile::RunnerFps, UiLocale::En).unwrap();
         let ini = external_quick::read(&t.path).unwrap();
-        for (key, value) in [("draw_scale","50%"),("crowd_density","25%"),("traffic_density","25%"),("upscaler_mode","performance")] {
+        assert!(ini.get("draw_scale").is_none());
+        for (key, value) in [("frame_generator","xess"),("crowd_density","50%"),("traffic_density","50%"),("upscaler_mode","performance")] {
             assert_eq!(ini.get(key).as_deref(), Some(value));
         }
         assert_eq!(load_memory(&t, UiLocale::En).unwrap().0.custom, Some(custom));
@@ -501,11 +652,11 @@ mod tests {
         let original = "[picture]\nresolution = 3840x2160\nframe_generation = off\nframe_rate = 120\n; keep\n";
         fs::write(&path, original).unwrap();
         let target = target(path.clone(), Adapter::Native);
-        apply(&target, Profile::Sport, UiLocale::En).unwrap();
+        apply(&target, Profile::RunnerFps, UiLocale::En).unwrap();
         let after = fs::read_to_string(&path).unwrap();
-        assert_eq!(identify(&IniFile::parse(&after), &target), Profile::Sport);
+        assert_eq!(identify(&IniFile::parse(&after), &target), Profile::RunnerFps);
         assert!(fs::read_dir(dir.path().join("Backup/Preset")).unwrap().filter_map(|e| e.ok()).any(|e| e.file_name().to_string_lossy().ends_with(".bak") && fs::read_to_string(e.path()).ok().as_deref() == Some(original)));
-        assert_eq!(apply(&target, Profile::Sport, UiLocale::En).unwrap(), 0);
+        assert_eq!(apply(&target, Profile::RunnerFps, UiLocale::En).unwrap(), 0);
         apply(&target, Profile::Default, UiLocale::En).unwrap();
         let ini = IniFile::parse(&fs::read_to_string(&path).unwrap());
         assert_eq!(identify(&ini, &target), Profile::Default);
@@ -531,7 +682,7 @@ mod tests {
                 assert!(reset.get(key).is_none());
             }
             if mini(&t) { assert!(external_quick::read(&menu).unwrap().get("display_mode").is_none()); }
-            for preset in [Profile::Sport, Profile::Normal, Profile::Quality, Profile::Custom] {
+            for preset in [Profile::RunnerFps, Profile::Normal, Profile::Quality, Profile::Custom] {
                 apply(&t, preset, UiLocale::En).unwrap();
             }
             let restored = external_quick::read(&path).unwrap();
@@ -577,11 +728,11 @@ mod tests {
         assert_eq!(initial.reason, None);
         assert_eq!(initial.profile, Profile::Default);
         assert!(!t.path.exists());
-        assert!(apply(&t, Profile::Sport, UiLocale::PtBr)? > 0);
+        assert!(apply(&t, Profile::RunnerFps, UiLocale::PtBr)? > 0);
         assert!(t.path.is_file());
         let reopened = Target::external(root, &saved, caps)?;
         assert_eq!(reopened.path, external_quick::settings_path(root, &record, GpuVendor::Amd)?);
-        assert_eq!(snapshot(&egui::Context::default(), &reopened, UiLocale::PtBr).profile, Profile::Sport);
+        assert_eq!(snapshot(&egui::Context::default(), &reopened, UiLocale::PtBr).profile, Profile::RunnerFps);
         assert!(!root.join("Data/AMD/VODKA").exists());
         Ok(())
     }
@@ -635,8 +786,97 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         for project in [HomeProjectCard::Vodka, HomeProjectCard::MiniXs] {
             let target = target(dir.path().join("settings.ini"), Adapter::External(project));
-            assert!(apply(&target, Profile::Sport, UiLocale::En).is_err());
+            assert!(apply(&target, Profile::RunnerFps, UiLocale::En).is_err());
             assert!(!target.path.exists());
         }
+    }
+
+    #[test]
+    fn clean_install_runner_matrix_and_native_performance_roundtrip()->Result<()> {
+        for card in HomeProjectCard::ALL{
+            let adapter=match port_manager::port(card).unwrap().adapter {
+                port_manager::Adapter::Native(_)=>Adapter::Native,
+                port_manager::Adapter::External(_)=>Adapter::External(card),
+            };
+            for vendor in [GpuVendor::Amd,GpuVendor::Nvidia]{
+                if let Adapter::External(p)=adapter {if !project_registry::supports_gpu(p,vendor){continue;}}
+                let dir=tempfile::tempdir()?;
+                let mut t=target(dir.path().join("settings.ini"),adapter);
+                t.caps=GpuCaps::detect(vendor,&["NVIDIA GeForce RTX 3060".to_string()]);
+                assert!(seed_clean(&t,UiLocale::PtBr)?,"{card:?} {vendor:?}");
+                for (preset,scale,density) in [(Profile::RunnerFps,"performance","50%"),(Profile::RunnerQuality,"quality","75%")] {
+                    if preset==Profile::RunnerQuality{apply(&t,preset,UiLocale::PtBr)?;}
+                    let ini=external_quick::read(&t.path)?;
+                    let nvidia=vendor==GpuVendor::Nvidia;
+                    let generator=if matches!(adapter,Adapter::External(HomeProjectCard::SherexAmd|HomeProjectCard::RadeonCity|HomeProjectCard::ProjectKovak|HomeProjectCard::Shadder|HomeProjectCard::Vodka)){"xess"}else{"fsr"};
+                    for (key,want) in [("frame_rate","60"),("frame_generation","2x"),("frame_generator",generator),("upscaler_mode",scale),("upscaler",if nvidia{"dlss"}else{"fsr"}),("taa","0"),("motion_blur","off"),("motion_blur_limit","8"),("reflex",if nvidia{"on"}else{"off"})] {
+                        if key=="reflex" && card==HomeProjectCard::VodkaRdna && adapter!=Adapter::Native {continue;}
+                        assert_eq!(ini.get(key).as_deref(),Some(want),"{card:?} {vendor:?} {key}");
+                    }
+                    if mini(&t){assert_eq!(external_quick::read(&t.path.with_file_name("menu_style.ini"))?.get("display_mode").as_deref(),Some("windowed"));}
+                    else if matches!(adapter,Adapter::Native|Adapter::External(HomeProjectCard::Clancy)){assert_eq!(ini.get("borderless").as_deref(),Some("off"));}
+                    else{assert_eq!(ini.get("display_mode").as_deref(),Some("windowed"),"{card:?}");}
+                    for k in ["crowd_density","traffic_density"]{
+                        if supports(&t,k,density,generator){assert_eq!(ini.get(k).as_deref(),Some(density),"{card:?} {k}");}
+                        else{assert!(ini.get(k).is_none());}
+                    }
+                    assert_eq!(snapshot(&egui::Context::default(),&t,UiLocale::En).profile,preset,"{card:?}");
+                    assert!(!seed_clean(&t,UiLocale::PtBr)?);
+                }
+                apply(&t,Profile::Original,UiLocale::En)?;
+                assert_eq!(snapshot(&egui::Context::default(),&t,UiLocale::En).profile,Profile::Original,"{card:?}");
+                let ini=external_quick::read(&t.path)?;
+                for key in ["upscaler","frame_generation","frame_rate","reflex","crowd_density","taa"]{assert!(ini.get(key).is_none());}
+                apply(&t,Profile::Default,UiLocale::En)?;
+                assert_eq!(snapshot(&egui::Context::default(),&t,UiLocale::En).profile,Profile::Default);
+            }
+        }
+        Ok(())
+    }
+    #[test]
+    fn clean_seed_never_replaces_existing_ini_or_forces_fsr_on_gtx()->Result<()>{
+        let d=tempfile::tempdir()?;
+        let mut t=target(d.path().join("settings.ini"),Adapter::Native);
+        t.caps=GpuCaps::detect(GpuVendor::Nvidia,&["GTX 1660".into()]);
+        assert!(!seed_clean(&t,UiLocale::En)?);
+        assert!(!t.path.exists());
+        t.caps=GpuCaps::detect(GpuVendor::Amd,&[]);
+        let original="[picture]\nframe_rate = 90\nreflex = boost\nmotion_blur = on\n";
+        fs::write(&t.path,original)?;
+        assert!(!seed_clean(&t,UiLocale::En)?);
+        assert_eq!(fs::read_to_string(&t.path)?,original);
+        apply(&t,Profile::RunnerQuality,UiLocale::En)?;
+        apply(&t,Profile::Custom,UiLocale::En)?;
+        let ini=external_quick::read(&t.path)?;
+        assert_eq!(ini.get("reflex").as_deref(),Some("boost"));
+        assert_eq!(ini.get("motion_blur").as_deref(),Some("on"));
+        Ok(())
+    }
+
+    #[test]
+    fn seed_only_on_first_install_and_original_selects_engine_per_project()->Result<()>{
+        let dir=tempfile::tempdir()?;
+        let ctx=egui::Context::default();
+        let mut app=RunnerAutoApp::new_with_config(&ctx,UserConfig::default(),false);
+        let t=target(dir.path().join("settings.ini"),Adapter::External(HomeProjectCard::Shadder));
+        app.config.set_engine_console(HomeProjectCard::Shadder,EngineConsoleMode::SeriesX);
+        app.config.set_engine_console(HomeProjectCard::MiniXs,EngineConsoleMode::SeriesX);
+        for operation in [Operation::Update,Operation::Reinstall,Operation::Restore,Operation::Version]{
+            app.operation=operation;
+            app.seed_runner(&ctx,Ok(t.clone()));
+            assert!(!t.path.exists());
+            assert!(!t.is_series_s(&app.config));
+        }
+        app.operation=Operation::Install;
+        app.seed_runner(&ctx,Ok(t.clone()));
+        assert!(t.is_series_s(&app.config));
+        assert_eq!(snapshot(&ctx,&t,UiLocale::PtBr).profile,Profile::RunnerFps);
+        assert_eq!(app.config.engine_console(HomeProjectCard::MiniXs),EngineConsoleMode::SeriesX);
+        app.activate_profile(&t,Profile::Original)?;
+        assert_eq!(snapshot(&egui::Context::default(),&t,UiLocale::PtBr).profile,Profile::Original);
+        assert_eq!(Profile::Normal.label(UiLocale::PtBr),"Equilibrado");
+        assert_eq!(Profile::RunnerFps.label(UiLocale::PtBr),"Runner FPS+");
+        assert_eq!(Profile::RunnerQuality.label(UiLocale::PtBr),"Runner Qualidade");
+        Ok(())
     }
 }

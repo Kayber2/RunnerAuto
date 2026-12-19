@@ -8,11 +8,13 @@
   "ERROR · RETRY": "ERROR · RETRY",
   "INSTALL UPDATE": "INSTALL UPDATE",
   "Installation did not start: {error}": "Installation did not start: {error}",
+  "Installer": "Installer",
   "Integrated installation requires Windows x64 and a verifiable installer. Click to check again.": "Integrated installation requires Windows x64 and a verifiable installer. Click to check again.",
   "PREPARING BACKUP...": "PREPARING BACKUP...",
   "UP TO DATE · CHECK": "UP TO DATE · CHECK",
   "UPDATE UNAVAILABLE": "UPDATE UNAVAILABLE",
   "Update blocked: {error}": "Update blocked: {error}",
+  "Your settings and data will be preserved automatically. Saves and presets stay in their project folders.": "Your settings and data will be preserved automatically. Saves and presets stay in their project folders.",
   "{tag} is available on the official GitHub.": "{tag} is available on the official GitHub.",
   "{tag} is available; no x64 installer with SHA-256 was published.": "{tag} is available; no x64 installer with SHA-256 was published."
 }

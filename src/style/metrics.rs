@@ -95,7 +95,7 @@ pub const SUPPORT_LEGAL_FONT: f32 = 10.5;
 /// Selects: medidas únicas do seletor flutuante global (campo fechado compacto).
 pub const SELECT_WIDTH: f32 = 156.0;
 /// Select do cabeçalho, onde o espaço é menor.
-pub const SELECT_WIDTH_HEADER: f32 = 132.0;
+pub const SELECT_WIDTH_HEADER: f32 = 156.0;
 pub const SELECT_HEIGHT: f32 = 24.0;
 pub const SELECT_FONT: f32 = super::typography::FS_11;
 
