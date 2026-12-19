@@ -10,7 +10,7 @@
   "Installation did not start: {error}": "La instalación no se inició: {error}",
   "Integrated installation requires Windows x64 and a verifiable installer. Click to check again.": "La instalación integrada requiere Windows x64 y un instalador verificable. Pulse para comprobar de nuevo.",
   "PREPARING BACKUP...": "PREPARANDO COPIA...",
-  "UP TO DATE": "VERSIÓN ACTUALIZADA",
+  "UP TO DATE · CHECK": "AL DÍA · COMPROBAR",
   "UPDATE UNAVAILABLE": "ACTUALIZACIÓN NO DISPONIBLE",
   "Update blocked: {error}": "Actualización bloqueada: {error}",
   "{tag} is available on the official GitHub.": "{tag} está disponible en el GitHub oficial.",

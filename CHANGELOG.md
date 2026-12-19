@@ -1,5 +1,14 @@
 # Histórico de alterações
 
+## [1.2.1] - 2026-12-19
+
+### Atualização do RunnerAuto
+
+- A verificação na página Sobre consulta as fontes oficiais mesmo quando o cache local ainda é recente. A consulta respeita os limites de requisições do GitHub.
+- A verificação automática deixa de reutilizar respostas antigas que indicavam que o aplicativo já estava atualizado. Enquanto o RunnerAuto está aberto e ocioso, ele volta a verificar a cada 15 minutos até encontrar uma atualização.
+- O aviso do próprio RunnerAuto informa a versão e permite abrir o instalador no Windows x64. O rodapé identifica as atualizações dos projetos instalados.
+- O registro de instalação passa a incluir data, hora, versão de origem, versão de destino e SHA-256 do instalador.
+
 ## [1.2.0] - 2026-12-19
 
 ### Larp Zer0 AMD

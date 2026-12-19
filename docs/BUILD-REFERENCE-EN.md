@@ -4,7 +4,7 @@
 
 Run **`instalar_dependencias.bat`** from the repository root. It checks/installs Rust/Cargo (MSVC target), Visual Studio C++ Build Tools/Windows SDK and Python for audit scripts, then runs `cargo fetch --locked`. Internet and Windows Package Manager (`winget`) are required; administrator approval may be needed. Use `instalar_dependencias.bat -WithPackager` to install the optional `cargo-packager` for NSIS/MSI. Logs: `install_dependencies.log`. Build with `build_windows.bat`. Restart Windows and rerun setup if requested. This does not install games, projects or GPU drivers.
 
-# RunnerAuto 1.2.0
+# RunnerAuto 1.2.1
 
 **Original author:** Kayber  
 **License for original RunnerAuto code:** MIT  

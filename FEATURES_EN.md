@@ -2,7 +2,7 @@
 
 [Português (Brasil)](FEATURES.md) · **English (United States)** · [Español (España)](FEATURES_ES.md)
 
-**Version 1.2.0 · Open-source desktop application · Rust · MIT**
+**Version 1.2.1 · Open-source desktop application · Rust · MIT**
 
 RunnerAuto brings together the discovery, installation, updating, configuration and launching of game projects. Its goal is to simplify tasks that would otherwise require manual downloads, editing configuration files and using multiple standalone launchers.
 

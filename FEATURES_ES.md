@@ -2,7 +2,7 @@
 
 [Português (Brasil)](FEATURES.md) · [English (United States)](FEATURES_EN.md) · **Español (España)**
 
-**Versión 1.2.0 · Aplicación de escritorio de código abierto · Rust · MIT**
+**Versión 1.2.1 · Aplicación de escritorio de código abierto · Rust · MIT**
 
 RunnerAuto centraliza el descubrimiento, la instalación, la actualización, la configuración y la ejecución de proyectos de juegos. Su objetivo es simplificar tareas que normalmente requieren descargas manuales, edición de archivos de configuración y el uso de varios lanzadores independientes.
 

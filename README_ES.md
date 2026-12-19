@@ -30,7 +30,7 @@ RunnerAuto automatiza tareas repetitivas de gestión de proyectos. Consulta las 
 
 ### 1. Descargar RunnerAuto
 
-**No necesitas Rust, Cargo ni compilar el código para jugar.** Abre [Releases de RunnerAuto](https://github.com/Kayber2/RunnerAuto/releases) y consulta **Assets** de la versión 1.2.0 o de la última versión estable.
+**No necesitas Rust, Cargo ni compilar el código para jugar.** Abre [Releases de RunnerAuto](https://github.com/Kayber2/RunnerAuto/releases) y consulta **Assets** de la versión 1.2.1 o de la última versión estable.
 
 | Archivo / plataforma | Tipo | ¿Cuál elegir? |
 | --- | --- | --- |

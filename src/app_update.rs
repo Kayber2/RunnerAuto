@@ -6,7 +6,7 @@ use std::sync::{Arc, atomic::{AtomicU64, Ordering}};
 const RELEASES: &str = "https://github.com/Kayber2/RunnerAuto/releases";
 const MAX_INSTALLER: u64 = 512 * 1024 * 1024;
 #[derive(Clone, Debug)]
-struct Installer { name: String, url: String, size: u64, sha256: String, msi: bool }
+struct Installer { tag: String, name: String, url: String, size: u64, sha256: String, msi: bool }
 #[derive(Clone, Debug)]
 struct Release { tag: String, installers: Vec<Installer> }
 #[derive(Clone, Debug)]
@@ -24,6 +24,7 @@ pub(super) struct State {
     message: String,
     failed: bool,
     last_notified_tag: Option<String>,
+    next_check: Option<Instant>,
 }
 impl State {
     pub(super) fn dialog_open(&self) -> bool { self.dialog }
@@ -53,15 +54,34 @@ fn installer_asset(tag: &str, asset: &GithubAsset) -> Option<Installer> {
     if !asset.name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_')) || asset.size == 0 || asset.size > MAX_INSTALLER { return None; }
     let expected = format!("{RELEASES}/download/{tag}/{}", asset.name);
     if asset.browser_download_url != expected { return None; }
-    Some(Installer { name: asset.name.clone(), url: expected, size: asset.size,
+    Some(Installer { tag: tag.to_owned(), name: asset.name.clone(), url: expected, size: asset.size,
         sha256: normalize_sha256(asset.digest.as_deref()?)?, msi })
 }
 const MANIFESTS: [&str; 2] = [
-    "https://kayber2.github.io/RunnerAuto/update.json",
     "https://raw.githubusercontent.com/Kayber2/RunnerAuto/main/update.json",
+    "https://kayber2.github.io/RunnerAuto/update.json",
 ];
 const MAX_MANIFEST: u64 = 256 * 1024;
-const CHECK_INTERVAL: u64 = 3600;
+const CHECK_INTERVAL: u64 = 15 * 60;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Check { Automatic, Manual }
+
+fn reuse_cache(mode: Check, now: u64, checked: u64, tag: &str, installed: &str) -> bool {
+    // A cached "up to date" result could predate a new publication, even on startup.
+    mode == Check::Automatic && now.checked_sub(checked).is_some_and(|age| age < CHECK_INTERVAL)
+        && version(tag) > version(installed)
+}
+
+fn consult_api(mode: Check, now: u64, retry_at: u64, best: Option<&str>, installed: &str) -> bool {
+    now >= retry_at && (mode == Check::Manual || best.is_none_or(|tag| version(tag) <= version(installed)))
+}
+
+fn prefer_release(best: &mut Option<(Release, String)>, release: Release, body: String) {
+    if best.as_ref().is_none_or(|(old, _)| version(&release.tag) > version(&old.tag)) {
+        *best = Some((release, body));
+    }
+}
 #[derive(Serialize, Deserialize)]
 struct UpdateCache { checked: u64, retry_at: u64, payload: Option<String> }
 fn now_seconds() -> u64 {
@@ -88,24 +108,30 @@ fn parse_update(payload: &str, manifest: bool) -> Result<Release> {
     if installers.is_empty() { bail!("No verified installer"); }
     Ok(Release { tag: release.tag_name, installers })
 }
-fn newer(release: Release) -> Result<Option<Release>> {
-    let installed = version(env!("CARGO_PKG_VERSION")).context("Invalid local version")?;
+fn newer(release: Release, local: &str) -> Result<Option<Release>> {
+    let installed = version(local).context("Invalid local version")?;
     Ok((version(&release.tag).context("Invalid release version")? > installed).then_some(release))
 }
-fn latest() -> Result<Option<Release>> {
+fn latest(mode: Check) -> Result<Option<Release>> {
     let now = now_seconds();
     let path = cache_path();
     let mut cache = path.as_ref().and_then(|p| File::open(p).ok()).and_then(|f| serde_json::from_reader(f.take(MAX_MANIFEST * 2)).ok()).unwrap_or(UpdateCache { checked: 0, retry_at: 0, payload: None });
     let cached = cache.payload.as_deref().and_then(|s| parse_update(s, false).ok());
-    if now >= cache.checked && now - cache.checked < CHECK_INTERVAL {
-        if let Some(r) = cached.clone() { return newer(r); }
+    let installed = env!("CARGO_PKG_VERSION");
+    if let Some(r) = cached.as_ref().filter(|r| reuse_cache(mode, now, cache.checked, &r.tag, installed)) {
+        return newer(r.clone(), installed);
     }
     let client = Client::builder().https_only(true).redirect(reqwest::redirect::Policy::none()).connect_timeout(Duration::from_secs(8)).timeout(Duration::from_secs(15)).user_agent(USER_AGENT).build()?;
     let api = format!("{GITHUB_API}/Kayber2/RunnerAuto/releases/latest");
     let mut best: Option<(Release, String)> = None;
     for (url, manifest) in MANIFESTS.into_iter().map(|u| (u, true)).chain(std::iter::once((api.as_str(), false))) {
-        if !manifest && (best.is_some() || now < cache.retry_at) { continue; }
-        let Ok(response) = client.get(url).header("Accept", "application/json").send() else { continue; };
+        if !manifest && !consult_api(mode, now, cache.retry_at, best.as_ref().map(|(r, _)| r.tag.as_str()), installed) { continue; }
+        let mut request = client.get(url).header("Accept", "application/json");
+        if mode == Check::Manual {
+            request = request.header("Cache-Control", "no-cache");
+            if manifest { request = request.query(&[("check", now)]); }
+        }
+        let Ok(response) = request.send() else { continue; };
         if !manifest && matches!(response.status().as_u16(), 403 | 429) {
             let header = |name: &str| response.headers().get(name).and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok());
             cache.retry_at = header("x-ratelimit-reset").unwrap_or(now).max(now.saturating_add(header("retry-after").unwrap_or(3600)));
@@ -115,14 +141,14 @@ fn latest() -> Result<Option<Release>> {
         let mut body = String::new();
         if response.take(MAX_MANIFEST + 1).read_to_string(&mut body).is_err() || body.len() as u64 > MAX_MANIFEST { continue; }
         if let Ok(release) = parse_update(&body, manifest) {
-            if best.as_ref().map_or(true, |(old, _)| version(&release.tag) > version(&old.tag)) { best = Some((release, body)); }
+            prefer_release(&mut best, release, body);
         }
     }
     if let Some((release, body)) = best {
         if cached.as_ref().is_some_and(|old| version(&old.tag) > version(&release.tag)) { bail!("Update sources returned an older version than the cached release"); }
         cache.checked = now; cache.payload = Some(body);
         if let Some(p) = &path { let _ = save_update_cache(p, &cache); }
-        return newer(release);
+        return newer(release, installed);
     }
     if let Some(p) = &path { let _ = save_update_cache(p, &cache); }
     if now < cache.retry_at { bail!("HTTP 429 / 403: rate limit; retry after Unix time {}", cache.retry_at); }
@@ -264,6 +290,8 @@ fn schedule(staged: &Staged) -> Result<()> {
     fs::write(&script, include_str!("../scripts/install-update.ps1"))?;
     let system = PathBuf::from(std::env::var_os("SystemRoot").context("SystemRoot indisponível")?);
     let log = OpenOptions::new().create_new(true).write(true).open(staged.folder.join("install.log"))?;
+    writeln!(&log, "{} RunnerAuto v{} -> {} | SHA-256 {}",
+        Local::now().to_rfc3339(), env!("CARGO_PKG_VERSION"), staged.asset.tag, staged.asset.sha256)?;
     Command::new(system.join("System32/WindowsPowerShell/v1.0/powershell.exe"))
         .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]).arg(&script)
         .env("RA_UPDATE_INSTALLER", &staged.installer)
@@ -281,9 +309,10 @@ fn schedule(_: &Staged) -> Result<()> { bail!("A atualização por instalador é
 
 impl RunnerAutoApp {
     /// Shared startup/manual check. Network failure never blocks the local library.
-    pub(super) fn start_app_update_check(&mut self, ctx: &egui::Context) {
+    pub(super) fn start_app_update_check(&mut self, ctx: &egui::Context, mode: Check) {
         if self.app_update.check.is_some() || self.app_update.download.is_some()
             || self.app_update.snapshot.is_some() || self.app_update.dialog { return; }
+        self.app_update.next_check = None;
         self.app_update.message = self.tr_source("Checking official releases...");
         self.app_update.failed = false;
         self.app_update.release = None;
@@ -293,7 +322,7 @@ impl RunnerAutoApp {
         self.app_update.check = Some(rx);
         let ctx = ctx.clone();
         thread::spawn(move || {
-            let _ = tx.send(latest().map_err(|e| format!("{e:#}")));
+            let _ = tx.send(latest(mode).map_err(|e| format!("{e:#}")));
             ctx.request_repaint();
         });
     }
@@ -319,6 +348,7 @@ impl RunnerAutoApp {
             };
             if let Some(result) = result {
                 self.app_update.check = None;
+                self.app_update.next_check = Some(Instant::now() + Duration::from_secs(CHECK_INTERVAL));
                 self.app_update.selected = None;
                 self.app_update.release = None;
                 self.app_update.failed = result.is_err();
@@ -338,6 +368,12 @@ impl RunnerAutoApp {
                     Err(err) => self.app_update.message = self.tr("Não foi possível verificar atualizações: {error}", "Could not check for updates: {error}", "No se pudieron comprobar las actualizaciones: {error}").replace("{error}", &err.to_string()),
                 }
             }
+        }
+        // Keep an offered installer and any staged download intact. Poll only on
+        // normal UI ticks, never wake a sleeping game session for a network check.
+        if self.app_update.release.is_none() && self.app_update.next_check.is_some_and(|at| Instant::now() >= at)
+            && !self.working && !self.game_workload_active() {
+            self.start_app_update_check(ctx, Check::Automatic);
         }
         if let Some(rx) = &self.app_update.download {
             let result = match rx.try_recv() {
@@ -402,7 +438,7 @@ impl RunnerAutoApp {
         } else if available {
             (self.tr("ATUALIZAÇÃO INDISPONÍVEL", "UPDATE UNAVAILABLE", "ACTUALIZACIÓN NO DISPONIBLE"), pal.warning, false)
         } else if !self.app_update.message.is_empty() {
-            (self.tr("VERSÃO ATUALIZADA", "UP TO DATE", "VERSIÓN ACTUALIZADA"), pal.success, false)
+            (self.tr("ATUALIZADO · VERIFICAR", "UP TO DATE · CHECK", "AL DÍA · COMPROBAR"), pal.success, false)
         } else {
             (self.tr("VERIFICAR ATUALIZAÇÃO", "CHECK FOR UPDATE", "BUSCAR ACTUALIZACIÓN"), pal.success, false)
         };
@@ -426,7 +462,7 @@ impl RunnerAutoApp {
             if install_action {
                 self.app_update.dialog = true;
             } else {
-                self.start_app_update_check(ui.ctx());
+                self.start_app_update_check(ui.ctx(), Check::Manual);
             }
         }
     }
@@ -500,6 +536,83 @@ mod tests {
         assert!(!state.should_notify("v1.0.1"));
         assert!(state.should_notify("v1.0.2"));
         assert!(!state.should_notify("v1.0.2"));
+    }
+
+    #[test]
+    fn manual_check_ignores_fresh_cache_and_respects_rate_limits() {
+        assert!(!reuse_cache(Check::Manual, 105, 100, "v1.2.0", "1.1.0"));
+        assert!(!reuse_cache(Check::Automatic, 105, 100, "v1.1.0", "1.1.0"));
+        assert!(reuse_cache(Check::Automatic, 105, 100, "v1.2.0", "1.1.0"));
+        assert!(!reuse_cache(Check::Automatic, 100 + CHECK_INTERVAL, 100, "v1.2.0", "1.1.0"));
+        assert!(consult_api(Check::Manual, 105, 100, Some("v1.1.0"), "1.1.0"));
+        assert!(!consult_api(Check::Manual, 105, 110, None, "1.1.0"));
+        assert!(consult_api(Check::Automatic, 105, 100, None, "1.1.0"));
+        assert!(consult_api(Check::Automatic, 105, 100, Some("v1.1.0"), "1.1.0"));
+        assert!(!consult_api(Check::Automatic, 105, 100, Some("v1.2.0"), "1.1.0"));
+    }
+
+    #[test]
+    fn newer_api_installer_wins_over_stale_manifest() {
+        let mut best = None;
+        for tag in ["v1.1.0", "v1.2.0", "v1.1.0"] {
+            let body = serde_json::json!({"schema_version":1,"tag_name":tag,"assets":[{
+                "name":"RunnerAuto-setup-x64.exe","size":19655775,
+                "browser_download_url":format!("{RELEASES}/download/{tag}/RunnerAuto-setup-x64.exe"),
+                "digest":format!("sha256:{}", "a".repeat(64))
+            }]}).to_string();
+            prefer_release(&mut best, parse_update(&body, true).unwrap(), body);
+        }
+        let (release, body) = best.unwrap();
+        assert_eq!(release.tag, "v1.2.0");
+        assert_eq!(parse_update(&body, false).unwrap().tag, release.tag);
+        assert_eq!(release.installers.len(), 1);
+    }
+
+    #[test]
+    fn app_release_reaches_about_and_notifications_independently_of_ports() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let ctx = egui::Context::default();
+        let mut app = RunnerAutoApp::new_with_config(&ctx, UserConfig {
+            install_root: root.path().into(), ..Default::default()
+        }, false);
+        app.notifications.push(NotificationKind::Info, "2 instalação(ões) têm uma nova versão disponível.");
+        // Replay the public v1.2.0 response when supplied, otherwise use an offline fixture.
+        let body = match std::env::var_os("RUNNERAUTO_V120_MANIFEST") {
+            Some(path) => fs::read_to_string(path)?,
+            None => serde_json::json!({"schema_version":1, "tag_name":"v1.2.0", "assets":[{
+                "name":"RunnerAuto-setup-x64.exe","size":19655775,
+                "browser_download_url":format!("{RELEASES}/download/v1.2.0/RunnerAuto-setup-x64.exe"),
+                "digest":"sha256:8deb39428862f5a4bd4cecfecab76da9c16e395cf736477335f62cbf2bc6a9b3"
+            }]}).to_string(),
+        };
+        if let Some(path) = std::env::var_os("RUNNERAUTO_V110_CACHE") {
+            let cache: UpdateCache = serde_json::from_reader(File::open(path)?)?;
+            let old = parse_update(cache.payload.as_deref().unwrap(), false)?;
+            let now = cache.checked + 120;
+            assert_eq!(old.tag, "v1.1.0");
+            for mode in [Check::Automatic, Check::Manual] {
+                assert!(!reuse_cache(mode, now, cache.checked, &old.tag, "1.1.0"));
+                assert!(consult_api(mode, now, cache.retry_at, Some(&old.tag), "1.1.0"));
+            }
+        }
+        assert!(newer(parse_update(&body, true)?, "1.2.0")?.is_none());
+        for _ in 0..2 {
+            let (tx, rx) = mpsc::channel();
+            app.app_update.check = Some(rx);
+            tx.send(Ok(newer(parse_update(&body, true)?, "1.1.0")?)).unwrap();
+            app.poll_app_update(&ctx);
+        }
+        let items = app.notifications.entries();
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].app_update_tag.as_deref(), Some("v1.2.0"));
+        assert!(items[0].message.contains("RunnerAuto v1.2.0"));
+        assert!(items[1].app_update_tag.is_none());
+        let release = app.app_update.release.as_ref().unwrap();
+        assert_eq!(release.installers[0].tag, "v1.2.0");
+        assert_eq!(release.installers[0].name, "RunnerAuto-setup-x64.exe");
+        app.activate_app_update_notice("v1.2.0");
+        assert_eq!(app.app_update.dialog_open(), cfg!(all(windows, target_arch="x86_64")));
+        Ok(())
     }
 
     #[test]

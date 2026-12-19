@@ -3019,7 +3019,7 @@ impl RunnerAutoApp {
         }
         app.refresh_saves();
         app.refresh_catalog();
-        app.start_app_update_check(egui_ctx);
+        app.start_app_update_check(egui_ctx, app_update::Check::Automatic);
         let startup_game_dirs = app.monitored_game_dirs();
         if let Some(pid) = ops::find_game_process(&startup_game_dirs) {
             app.external_game_pid = Some(pid);
@@ -4117,7 +4117,7 @@ impl RunnerAutoApp {
                                 "Catalog updated. No new update for the recorded installations.",
                                 "Catálogo actualizado. No hay nueva actualización para las instalaciones registradas.").to_string()
                         } else {
-                            self.tr("Uma nova versão está disponível", "A new version is available", "Una nueva versión está disponible")
+                            self.tr("Há atualizações para os projetos instalados", "Updates are available for installed projects", "Hay actualizaciones para los proyectos instalados")
                                 .to_string()
                         };
                         if updates > 0 {
