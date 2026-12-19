@@ -14,7 +14,7 @@
 >
 > RunnerAuto foi criado originalmente por **Kayber**. Consulte a seção de licença e créditos para informações sobre forks.
 
-## RunnerAuto 1.3.4
+## RunnerAuto 1.3.5
 
 A atualização respeita a política do Windows. A verificação de SHA-256 é obrigatória quando há hash disponível. Consulte a documentação de compilação para conferir o instalador.
 
@@ -81,10 +81,9 @@ O RunnerAuto automatiza tarefas repetitivas de gerenciamento de projetos. Consul
 | Arquivo / plataforma | Tipo | Qual escolher? |
 | --- | --- | --- |
 | `RunnerAuto-setup-x64.exe` | Instalador | **Recomendado** para a maioria dos jogadores. |
-| `RunnerAuto-portable.exe` | Executável portátil | Para usar sem instalação tradicional. |
 | `RunnerAuto-linux-x86_64` | Executável Linux nativo | Linux x86_64 (experimental); glibc 2.39 ou superior. |
 
-Baixe apenas **uma** opção. O nome e a versão dos arquivos podem mudar entre releases; confira os assets publicados. Se o portátil vier dentro de um ZIP, extraia-o antes de executar. Não baixe o arquivo automático **Source code** se você só deseja jogar.
+Baixe apenas **uma** opção. O nome e a versão dos arquivos podem mudar entre releases; confira os assets publicados. A distribuição do executável portátil está temporariamente suspensa para análise de um alerta de antivírus. Não baixe o arquivo automático **Source code** se você só deseja jogar.
 
 #### Linux x86_64 — como executar
 
@@ -100,7 +99,7 @@ Compatibilidade prevista (não testada): Ubuntu 24.04/26.04, Mint 22.x, Debian 1
 
 ### 2. Instalar e concluir o assistente (Wizard)
 
-1. No Windows, execute o instalador ou portátil. No Linux, siga os comandos acima.
+1. No Windows, execute o instalador. No Linux, siga os comandos acima.
 2. Abra o RunnerAuto. Na primeira execução, o wizard de boas-vindas em duas etapas ajuda a configurar o aplicativo e identifica o idioma do sistema.
 3. Selecione a **pasta raiz do jogo original**. Use a busca assistida ou selecione manualmente a pasta que contém `game_scarlett_master.exe`, quando exigido pela integração. Não selecione apenas o executável.
 4. Confirme as opções do assistente e conclua. O diretório padrão de gerenciamento é `C:\Games\RunnerAuto` (Windows) ou `~/Games/RunnerAuto` (Linux), alterável em **Preferências → Instalação**. Ele é diferente da pasta do jogo original.

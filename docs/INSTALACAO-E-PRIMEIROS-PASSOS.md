@@ -3,8 +3,8 @@
 ## Para usuários finais — Windows
 
 1. Abra a aba **Releases** do repositório RunnerAuto no GitHub.
-2. Baixe o ZIP portátil ou o instalador publicado para a versão desejada.
-3. Se for ZIP, extraia todos os arquivos para uma pasta local. Não execute o programa de dentro do arquivo compactado.
+2. Baixe o instalador `RunnerAuto-setup-x64.exe` e o `SHA256SUMS.txt` da mesma versão. A distribuição do portátil está temporariamente suspensa.
+3. Confira o SHA-256 do instalador antes de executá-lo. Em caso de divergência ou alerta, interrompa a instalação e informe o mantenedor.
 4. Abra `RunnerAuto.exe`.
 5. Aguarde o catálogo consultar os repositórios oficiais. A conexão é necessária para consultar versões e baixar pacotes.
 6. Em **Preferências → Instalação**, confira ou altere o diretório de gerenciamento. O padrão é `C:\Games\RunnerAuto`.

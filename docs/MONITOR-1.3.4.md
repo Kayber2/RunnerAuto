@@ -24,6 +24,8 @@ O PresentMon processa eventos de apresentação do sistema. O RunnerAuto filtra 
 
 Na instalação padrão, os arquivos ficam em C:\Games\RunnerAuto\Monitor\FPS\AMD, NVIDIA ou INTEL. Se a raiz mudar, a pasta acompanha a raiz configurada. UNKNOWN mantém dados de fabricante não identificado separados. Cada projeto tem um JSON, por exemplo AMD\vodka.json, com a versão dentro de cada sessão. O painel Hardware não exibe mais as referências manuais do arquivo data/benchmarks.json.
 
+Na primeira inicialização desta atualização, o conteúdo existente de `Monitor\FPS` é removido uma única vez. Não há migração dos históricos anteriores. A conclusão fica registrada em `%LOCALAPPDATA%\RunnerAuto\State`, fora de `Monitor`; nenhum arquivo de controle permanece dentro de `Monitor` ou `FPS`. O marcador visível deixado pela primeira implementação é adotado e removido sem apagar sessões novas. As novas sessões capturadas depois da limpeza são mantidas nas próximas inicializações. A limpeza respeita a raiz configurada e, na instalação padrão, atua somente em `C:\Games\RunnerAuto\Monitor\FPS`.
+
 Abra o histórico para consultar cartões dos registros mais recentes primeiro. Cada cartão reúne versão, data, duração, estado, perfil, GPU e as seis métricas. O conteúdo se adapta à largura do painel e é paginado em grupos de cinco. O atalho **Pasta de monitoramento** fica na engrenagem, junto aos controles.
 
 A preferência de retenção vale por projeto e fabricante. O padrão é 100 sessões. As alternativas são 30, 500 ou ilimitado. A redução remove as mais antigas na próxima gravação. Faça uma cópia antes de reduzir o limite. O modo ilimitado aumenta o custo de leitura e gravação do arquivo acumulado.

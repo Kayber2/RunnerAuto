@@ -8,6 +8,19 @@ jobs:
       - run: rustup toolchain install stable --profile minimal
       - run: cargo +stable check --locked
       - run: cargo +stable test --locked
+      - name: Check Windows release and inventory
+        shell: pwsh
+        run: |
+          cargo +stable build --release --locked --bin runnerauto
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $exe = 'target/release/runnerauto.exe'
+          $sha = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
+          $report = ./scripts/verify-windows-artifacts.ps1 -Portable $exe -ExpectedPortableSha256 $sha | ConvertFrom-Json
+          if ($report.Artifacts[0].SHA256 -ne $sha) { throw 'Inventory error' }
+          $rejected = $false
+          try { ./scripts/verify-windows-artifacts.ps1 -Portable $exe -ExpectedPortableSha256 ('0' * 64) | Out-Null }
+          catch { if ($_.Exception.Message -notlike '*differs from expected*') { throw }; $rejected = $true }
+          if (-not $rejected) { throw 'Hash mismatch was accepted' }
   linux:
     runs-on: ubuntu-24.04
     env:

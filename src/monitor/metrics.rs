@@ -1,7 +1,10 @@
 //! Present intervals, never a sum of FPS values across swap chains.
 use super::*;
 use std::collections::{BTreeMap, HashSet};
+
+pub(super) const MIN_INTERVALS_FOR_ONE_PERCENT_LOW: u64 = 100;
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub(super) struct Metrics {
     pub fps_average: Option<f64>,
     pub fps_max: Option<f64>,
@@ -9,6 +12,8 @@ pub(super) struct Metrics {
     pub frametime_average_ms: Option<f64>,
     pub ram_peak_mb: Option<f64>,
     pub vram_peak_mb: Option<f64>,
+    pub ram_total_mb: Option<f64>,
+    pub vram_total_mb: Option<f64>,
     pub intervals: u64,
 }
 #[derive(Default)]
@@ -46,7 +51,7 @@ impl Stream {
     }
     fn metrics(&self) -> Metrics {
         let mut low = None;
-        if self.n >= 100 {
+        if self.n >= MIN_INTERVALS_FOR_ONE_PERCENT_LOW {
             let k = self.n.div_ceil(100);
             let mut left = k;
             let mut total = 0.;
@@ -164,6 +169,34 @@ mod tests {
         assert_eq!(live, Some(50.));
         assert_eq!(f.sample().unwrap().2, None);
     }
+    #[test]
+    fn one_percent_low_requires_one_hundred_intervals() {
+        let mut s = Stream::default();
+        for _ in 0..(MIN_INTERVALS_FOR_ONE_PERCENT_LOW - 1) {
+            s.push(20.);
+        }
+        assert!(s.metrics().fps_1_percent_low.is_none());
+        s.push(20.);
+        assert!(s.metrics().fps_1_percent_low.is_some());
+    }
+
+    #[test]
+    fn legacy_metrics_without_capacity_fields_still_load() {
+        let legacy = r#"{
+            "fps_average": 60.0,
+            "fps_max": 70.0,
+            "fps_1_percent_low": 40.0,
+            "frametime_average_ms": 16.0,
+            "ram_peak_mb": 1024.0,
+            "vram_peak_mb": 2048.0,
+            "intervals": 100
+        }"#;
+        let metrics: Metrics = serde_json::from_str(legacy).expect("legacy metrics should deserialize");
+        assert_eq!(metrics.fps_average, Some(60.0));
+        assert!(metrics.ram_total_mb.is_none());
+        assert!(metrics.vram_total_mb.is_none());
+    }
+
     #[test]
     fn insufficient() {
         let mut s = Stream::default();

@@ -11,7 +11,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{atomic::Ordering, mpsc::{self, Receiver, Sender}};
 use std::thread;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
@@ -23,7 +23,7 @@ mod game_settings;
 mod gpu_caps;
 mod home_panels;
 pub(crate) mod ini;
-#[cfg(test)]
+#[allow(dead_code)]
 mod benchmarks;
 #[allow(dead_code)]
 mod style;
@@ -3068,7 +3068,11 @@ impl RunnerAutoApp {
         if app.config.minimize_to_tray {
             app.start_tray(egui_ctx.clone());
         }
-        app.fps.recover(&app.config);
+        // Limpa uma única vez os registros locais da versão anterior antes de
+        // habilitar a recuperação; novas sessões desta build serão preservadas.
+        if app.setup_wizard.is_none() && app.error_dialog.is_none() {
+            app.fps.initialize_storage(&app.config);
+        }
         app.refresh_saves();
         app.refresh_catalog();
         app.start_app_update_check(egui_ctx, app_update::Check::Automatic);
@@ -10521,6 +10525,7 @@ fn about_legal_card(
 
 impl eframe::App for RunnerAutoApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.fps.panel_visible.store(false, Ordering::Relaxed);
         self.fps.drain();
         APP_ICON_THEME_DARK.store(self.pal.dark as usize, std::sync::atomic::Ordering::Release);
         let hidden_at_frame_start = self.hidden_to_tray || self.edge_dock.hidden()

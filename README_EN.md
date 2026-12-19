@@ -14,7 +14,7 @@
 >
 > RunnerAuto was originally created by **Kayber**. See the license and credits section for information about forks.
 
-## RunnerAuto 1.3.4
+## RunnerAuto 1.3.5
 
 The updater respects Windows policy. SHA-256 verification is mandatory when a hash is available. The build guide describes installer checks.
 
@@ -48,10 +48,9 @@ RunnerAuto automates repetitive project management tasks. It queries each projec
 | File / platform | Type | Which one? |
 | --- | --- | --- |
 | `RunnerAuto-setup-x64.exe` | Installer | **Recommended** for most players. |
-| `RunnerAuto-portable.exe` | Portable executable | No traditional installation required. |
 | `RunnerAuto-linux-x86_64` | Native Linux executable | Linux x86_64 (experimental); glibc 2.39 or newer. |
 
-Download just **one** option. Asset names may change between releases. If the portable executable is distributed in a ZIP, extract it first. Do not download the automatic **Source code** archive if you only want to play.
+Download just **one** option. Asset names may change between releases. Distribution of the portable executable is temporarily paused while an antivirus alert is under review. Do not download the automatic **Source code** archive if you only want to play.
 
 #### Linux x86_64 — how to run
 
@@ -67,7 +66,7 @@ Expected compatibility (not runtime-tested): Ubuntu 24.04/26.04, Mint 22.x, Debi
 
 ### 2. Install and complete the Wizard
 
-1. On Windows, run the installer or portable executable. On Linux, follow the commands above.
+1. On Windows, run the installer. On Linux, follow the commands above.
 2. Open RunnerAuto. On first launch, the two-step welcome wizard helps set up the application and detects the system language.
 3. Select the **original game's root folder**. Use assisted discovery or manually select the folder containing `game_scarlett_master.exe` when required by the integration. Do not select only the executable.
 4. Confirm the wizard options and finish. The default managed directory is `C:\Games\RunnerAuto` (Windows) or `~/Games/RunnerAuto` (Linux), configurable under **Preferences → Installation**. It is separate from the original game folder.

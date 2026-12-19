@@ -39,6 +39,155 @@ fn ram(pid: u32) -> Option<f64> {
         (ok != 0).then_some(c.working as f64 / 1048576.)
     }
 }
+
+#[repr(C)]
+#[allow(dead_code)] // Remaining fields are part of the Win32 FFI layout.
+struct MemoryStatusEx {
+    length: u32,
+    memory_load: u32,
+    total_physical: u64,
+    available_physical: u64,
+    total_page_file: u64,
+    available_page_file: u64,
+    total_virtual: u64,
+    available_virtual: u64,
+    available_extended_virtual: u64,
+}
+#[link(name = "kernel32")]
+extern "system" {
+    fn GlobalMemoryStatusEx(status: *mut MemoryStatusEx) -> i32;
+}
+
+#[repr(C)]
+#[derive(Default)]
+struct Guid {
+    data1: u32,
+    data2: u16,
+    data3: u16,
+    data4: [u8; 8],
+}
+#[repr(C)]
+#[allow(dead_code)] // Unread fields are required to match DXGI_ADAPTER_DESC exactly.
+struct DxgiAdapterDesc {
+    description: [u16; 128],
+    vendor_id: u32,
+    device_id: u32,
+    subsystem_id: u32,
+    revision: u32,
+    dedicated_video_memory: usize,
+    dedicated_system_memory: usize,
+    shared_system_memory: usize,
+    adapter_luid_low: u32,
+    adapter_luid_high: i32,
+    flags: u32,
+}
+#[link(name = "dxgi")]
+extern "system" {
+    fn CreateDXGIFactory1(iid: *const Guid, factory: *mut H) -> i32;
+}
+
+struct ComHandle(H);
+impl Drop for ComHandle {
+    fn drop(&mut self) {
+        if !self.0.is_null() {
+            unsafe {
+                let vtable = *(self.0 as *mut *mut *mut std::ffi::c_void);
+                let release: unsafe extern "system" fn(H) -> u32 =
+                    std::mem::transmute(*vtable.add(2));
+                release(self.0);
+            }
+        }
+    }
+}
+
+fn system_ram_total_mb() -> Option<f64> {
+    let mut status = MemoryStatusEx {
+        length: std::mem::size_of::<MemoryStatusEx>() as u32,
+        memory_load: 0,
+        total_physical: 0,
+        available_physical: 0,
+        total_page_file: 0,
+        available_page_file: 0,
+        total_virtual: 0,
+        available_virtual: 0,
+        available_extended_virtual: 0,
+    };
+    let ok = unsafe { GlobalMemoryStatusEx(&mut status) };
+    (ok != 0 && status.total_physical > 0)
+        .then_some(status.total_physical as f64 / 1_048_576.0)
+}
+
+fn system_vram_total_mb(gpu_name: Option<&str>, gpu_vendor: &str) -> Option<f64> {
+    const IID_IDXGI_FACTORY1: Guid = Guid {
+        data1: 0x770aae78,
+        data2: 0xf26f,
+        data3: 0x4dba,
+        data4: [0xa8, 0x29, 0x25, 0x3c, 0x83, 0xd1, 0xb3, 0x87],
+    };
+    let mut raw_factory = std::ptr::null_mut();
+    let created = unsafe { CreateDXGIFactory1(&IID_IDXGI_FACTORY1, &mut raw_factory) };
+    if created < 0 || raw_factory.is_null() {
+        return None;
+    }
+    let factory = ComHandle(raw_factory);
+    let factory_vtable = unsafe { *(factory.0 as *mut *mut *mut std::ffi::c_void) };
+    let enum_adapter: unsafe extern "system" fn(H, u32, *mut H) -> i32 =
+        unsafe { std::mem::transmute(*factory_vtable.add(7)) };
+    let expected_vendor = match gpu_vendor {
+        "AMD" => Some(0x1002),
+        "NVIDIA" => Some(0x10de),
+        "INTEL" => Some(0x8086),
+        _ => None,
+    };
+    let requested_name = gpu_name
+        .map(|name| name.to_ascii_lowercase().chars().filter(|ch| ch.is_ascii_alphanumeric()).collect::<String>())
+        .filter(|name| !name.is_empty());
+    let mut vendor_matches = Vec::new();
+
+    for index in 0..32u32 {
+        let mut raw_adapter = std::ptr::null_mut();
+        let result = unsafe { enum_adapter(factory.0, index, &mut raw_adapter) };
+        if result < 0 || raw_adapter.is_null() {
+            break;
+        }
+        let adapter = ComHandle(raw_adapter);
+        let vtable = unsafe { *(adapter.0 as *mut *mut *mut std::ffi::c_void) };
+        let get_desc: unsafe extern "system" fn(H, *mut DxgiAdapterDesc) -> i32 =
+            unsafe { std::mem::transmute(*vtable.add(8)) };
+        let mut desc = unsafe { std::mem::zeroed::<DxgiAdapterDesc>() };
+        if unsafe { get_desc(adapter.0, &mut desc) } < 0 {
+            continue;
+        }
+        if desc.dedicated_video_memory == 0 {
+            continue;
+        }
+        let name = String::from_utf16_lossy(&desc.description)
+            .trim_end_matches('\0')
+            .to_ascii_lowercase();
+        if expected_vendor == Some(desc.vendor_id) && requested_name.as_ref().is_some_and(|requested| {
+            let normalized = name.chars().filter(|ch| ch.is_ascii_alphanumeric()).collect::<String>();
+            normalized.contains(requested) || requested.contains(&normalized)
+        }) {
+            return Some(desc.dedicated_video_memory as f64 / 1_048_576.0);
+        }
+        if expected_vendor == Some(desc.vendor_id) {
+            vendor_matches.push(desc.dedicated_video_memory);
+        }
+    }
+    if requested_name.is_none() && vendor_matches.len() == 1 {
+        return vendor_matches
+            .first()
+            .map(|bytes| *bytes as f64 / 1_048_576.0);
+    }
+    None
+}
+
+fn system_memory_totals(gpu_name: Option<&str>, gpu_vendor: &str) -> (Option<f64>, Option<f64>) {
+    (
+        system_ram_total_mb(),
+        system_vram_total_mb(gpu_name, gpu_vendor),
+    )
+}
 #[repr(C)]
 struct Item {
     name: *const u8,
@@ -124,6 +273,7 @@ impl Vram {
         }
     }
 }
+pub(super) const CAPTURE_SOURCE: &str = "PresentMon 2.3.1 / ETW";
 const PM: &[u8] = include_bytes!("../../tools/PresentMon-2.3.1-x64.exe");
 const SHA: &str = "364e5d98d4d134bd54dd25c22ed2ca2f4883f8bc3ed6502bee0c151e3436d30c";
 fn ensure(root: &Path) -> Result<PathBuf> {
@@ -317,14 +467,17 @@ pub(super) fn collect(mut task: Task, stop: Receiver<bool>) -> Result<()> {
             }
         }
     })?;
-    task.send(Event::Running(task.session.project_id.clone()));
+    task.send(Event::Running(task.session.clone()));
     let start = Instant::now();
     let mut saved = start;
+    let mut candidate_scan = start;
+    let (ram_total_mb, vram_total_mb) =
+        system_memory_totals(task.session.gpu.as_deref(), &task.session.gpu_vendor);
     let mut peaks = HashMap::new();
     let vram = task.prefs.memory.then(Vram::open).flatten();
     let mut fault = None;
     let interrupted = loop {
-        let stop_now = match stop.recv_timeout(Duration::from_secs(2)) {
+        let stop_now = match stop.recv_timeout(Duration::from_millis(500)) {
             Ok(v) => Some(v),
             Err(mpsc::RecvTimeoutError::Disconnected) => Some(true),
             _ => None,
@@ -356,7 +509,8 @@ pub(super) fn collect(mut task: Task, stop: Receiver<bool>) -> Result<()> {
                 thread::sleep(Duration::from_millis(5));
             }
         }
-        let allowed = if !done {
+        let allowed = if !done && candidate_scan.elapsed() >= Duration::from_secs(2) {
+            candidate_scan = Instant::now();
             Some(candidates(task.pid, &task.dirs))
         } else {
             None
@@ -380,6 +534,8 @@ pub(super) fn collect(mut task: Task, stop: Receiver<bool>) -> Result<()> {
                 metrics.ram_peak_mb = *r;
                 metrics.vram_peak_mb = *v;
             }
+            metrics.ram_total_mb = ram_total_mb;
+            metrics.vram_total_mb = vram_total_mb;
             task.session.metrics = metrics;
             task.session.process_id = pid;
             task.session.duration_seconds = elapsed;
@@ -418,6 +574,7 @@ pub(super) fn collect(mut task: Task, stop: Receiver<bool>) -> Result<()> {
                 task.session.timestamp.timestamp_micros()
             )))?;
         }
+        task.send(Event::Saved);
     } else if fault.is_none() {
         task.send(Event::Empty);
     }

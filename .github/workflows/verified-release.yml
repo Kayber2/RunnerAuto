@@ -31,15 +31,20 @@ jobs:
         run: |
           cargo test --locked
           bash scripts/release/tools.sh
-      - name: Attest tagged artifacts
+      - name: Retain verification reports only
+        run: |
+          mkdir -p dist/reports
+          cp dist/reproducible/{build.txt,audit.json} dist/reports/
+          (cd dist/reports && sha256sum build.txt audit.json > SHA256SUMS.txt)
+      - name: Attest tagged reports
         if: github.ref_type == 'tag'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
-          subject-path: 'dist/reproducible/*'
+          subject-path: 'dist/reports/*'
           create-storage-record: false
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: RunnerAuto-Windows-x64-${{ github.sha }}
-          path: dist/reproducible/
+          name: RunnerAuto-Windows-reports-${{ github.sha }}
+          path: dist/reports/
           if-no-files-found: error
           compression-level: 0

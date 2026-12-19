@@ -1,5 +1,149 @@
 use super::*;
 use fs2::FileExt;
+
+/// Keeps the one-time FPS cleanup receipt in LocalAppData, never in Monitor/FPS.
+/// A marker left by the first 1.3.4 build is adopted and removed from Monitor.
+fn ensure_state_directory(path: &Path) -> Result<()> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) => {
+            anyhow::ensure!(
+                meta.is_dir() && !meta.file_type().is_symlink(),
+                "refusing linked or non-directory FPS state path: {}",
+                path.display()
+            );
+            Ok(())
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            let parent = path.parent().context("FPS state directory parent")?;
+            ensure_state_directory(parent)?;
+            fs::create_dir(path)
+                .with_context(|| format!("create FPS state directory {}", path.display()))?;
+            ensure_state_directory(path)
+        }
+        Err(error) => Err(error).with_context(|| path.display().to_string()),
+    }
+}
+
+fn cleanup_marker() -> Result<PathBuf> {
+    let base = directories::BaseDirs::new().context("LocalAppData unavailable")?;
+    let state = base.data_local_dir().join("RunnerAuto").join("State");
+    ensure_state_directory(&state)?;
+    Ok(state.join("fps-storage-reset-1.3.4.done"))
+}
+
+fn validate_marker(path: &Path) -> Result<bool> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) => {
+            anyhow::ensure!(
+                meta.is_file() && !meta.file_type().is_symlink(),
+                "FPS cleanup marker is not a regular file: {}",
+                path.display()
+            );
+            Ok(true)
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error).with_context(|| path.display().to_string()),
+    }
+}
+
+fn write_marker(path: &Path) -> Result<()> {
+    let mut completed = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .with_context(|| format!("create FPS cleanup marker {}", path.display()))?;
+    completed.write_all(b"RunnerAuto 1.3.4: FPS store cleared once\n")?;
+    completed.sync_all()?;
+    Ok(())
+}
+
+/// Removes the contents of the FPS store once for this application update.
+/// The receipt is stored in %LOCALAPPDATA%\\RunnerAuto\\State, outside Monitor.
+pub(super) fn clear_once(root: &Path) -> Result<bool> {
+    clear_once_with_marker(root, &cleanup_marker()?)
+}
+
+fn clear_once_with_marker(root: &Path, marker: &Path) -> Result<bool> {
+    let parent = root.parent().context("FPS store parent")?;
+    match fs::symlink_metadata(parent) {
+        Ok(meta) => anyhow::ensure!(
+            meta.is_dir() && !meta.file_type().is_symlink(),
+            "refusing to clean FPS through a linked monitor directory: {}",
+            parent.display()
+        ),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            fs::create_dir_all(parent)
+                .with_context(|| format!("create monitor directory {}", parent.display()))?;
+        }
+        Err(error) => return Err(error).with_context(|| parent.display().to_string()),
+    }
+
+    let marker_parent = marker.parent().context("FPS marker parent")?;
+    ensure_state_directory(marker_parent)?;
+
+    let root_exists = match fs::symlink_metadata(root) {
+        Ok(meta) => {
+            anyhow::ensure!(
+                meta.is_dir() && !meta.file_type().is_symlink(),
+                "refusing to clean a non-directory or linked FPS store: {}",
+                root.display()
+            );
+            true
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => false,
+        Err(error) => return Err(error).with_context(|| root.display().to_string()),
+    };
+
+    let legacy_marker = parent.join(".fps-storage-reset-1.3.4.done");
+    let current_done = validate_marker(marker)?;
+    let legacy_done = validate_marker(&legacy_marker)?;
+
+    if current_done {
+        // Remove the visible receipt left by the first cleanup implementation.
+        if legacy_done {
+            fs::remove_file(&legacy_marker)
+                .with_context(|| format!("remove legacy FPS marker {}", legacy_marker.display()))?;
+        }
+        return Ok(false);
+    }
+
+    if legacy_done {
+        // Adopt the previous receipt instead of clearing data captured since then.
+        write_marker(marker)?;
+        fs::remove_file(&legacy_marker)
+            .with_context(|| format!("remove legacy FPS marker {}", legacy_marker.display()))?;
+        return Ok(false);
+    }
+
+    if root_exists {
+        for item in fs::read_dir(root)? {
+            let path = item?.path();
+            let meta = fs::symlink_metadata(&path)?;
+            if meta.file_type().is_symlink() {
+                // Remove the link itself, never traverse its target.
+                #[cfg(windows)]
+                {
+                    if path.is_dir() {
+                        fs::remove_dir(&path)?;
+                    } else {
+                        fs::remove_file(&path)?;
+                    }
+                }
+                #[cfg(not(windows))]
+                fs::remove_file(&path)?;
+            } else if meta.is_dir() {
+                fs::remove_dir_all(&path)?;
+            } else {
+                fs::remove_file(&path)?;
+            }
+        }
+    } else {
+        fs::create_dir_all(root)?;
+    }
+
+    write_marker(marker)?;
+    Ok(true)
+}
 pub(super) fn lock(root: &Path) -> Result<File> {
     fs::create_dir_all(root)?;
     let f = OpenOptions::new()
@@ -136,6 +280,93 @@ mod tests {
             capture_source: "test".into(),
         }
     }
+    #[test]
+    fn fps_store_is_cleared_only_once_and_only_inside_target() {
+        let temp = tempfile::tempdir().expect("temporary directory");
+        let monitor = temp.path().join("Monitor");
+        let root = monitor.join("FPS");
+        fs::create_dir_all(root.join("AMD")).expect("create AMD history");
+        fs::create_dir_all(root.join("NVIDIA").join("nested")).expect("create nested history");
+        fs::write(root.join("AMD").join("vodka.json"), b"old session").expect("write old session");
+        fs::write(root.join("NVIDIA").join("nested").join("old.json"), b"old session").expect("write nested session");
+        fs::write(monitor.join("keep-me.txt"), b"outside FPS must remain").expect("write sibling file");
+
+        let marker = temp.path().join("LocalAppData/RunnerAuto/State/fps-storage-reset-1.3.4.done");
+        assert!(clear_once_with_marker(&root, &marker).expect("clear FPS store"));
+        assert!(fs::read_dir(&root).expect("read empty FPS root").next().is_none());
+        assert_eq!(fs::read(monitor.join("keep-me.txt")).expect("read sibling file"), b"outside FPS must remain");
+        assert!(marker.is_file());
+        assert!(!monitor.join(".fps-storage-reset-1.3.4.done").exists());
+
+        fs::create_dir_all(root.join("AMD")).expect("create new history");
+        fs::write(root.join("AMD").join("new.json"), b"new session").expect("write new session");
+        assert!(!clear_once_with_marker(&root, &marker).expect("skip repeated cleanup"));
+        assert_eq!(fs::read(root.join("AMD").join("new.json")).expect("read new session"), b"new session");
+    }
+
+    #[test]
+    fn adopts_legacy_visible_marker_and_removes_it_without_clearing_new_sessions() {
+        let temp = tempfile::tempdir().expect("temporary directory");
+        let monitor = temp.path().join("Monitor");
+        let root = monitor.join("FPS");
+        fs::create_dir_all(root.join("AMD")).expect("create FPS directory");
+        fs::write(root.join("AMD/new.json"), b"new session").expect("write new session");
+        let legacy = monitor.join(".fps-storage-reset-1.3.4.done");
+        fs::write(&legacy, b"RunnerAuto 1.3.4: FPS store cleared once\n").expect("write old marker");
+        let marker = temp.path().join("LocalAppData/RunnerAuto/State/fps-storage-reset-1.3.4.done");
+
+        assert!(!clear_once_with_marker(&root, &marker).expect("adopt old marker"));
+        assert!(!legacy.exists(), "visible legacy marker must be removed");
+        assert!(marker.is_file(), "receipt must be stored outside Monitor");
+        assert_eq!(fs::read(root.join("AMD/new.json")).expect("new session survives"), b"new session");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn fps_store_cleanup_refuses_a_linked_root() {
+        let temp = tempfile::tempdir().expect("temporary directory");
+        let outside = temp.path().join("outside");
+        fs::create_dir_all(&outside).expect("create outside directory");
+        fs::write(outside.join("keep.json"), b"keep").expect("write outside file");
+        let monitor = temp.path().join("Monitor");
+        fs::create_dir_all(&monitor).expect("create monitor directory");
+        let root = monitor.join("FPS");
+        std::os::unix::fs::symlink(&outside, &root).expect("create linked FPS root");
+        let marker = temp.path().join("LocalAppData/RunnerAuto/State/fps-storage-reset-1.3.4.done");
+        assert!(clear_once_with_marker(&root, &marker).is_err());
+        assert_eq!(fs::read(outside.join("keep.json")).expect("read outside file"), b"keep");
+    }
+
+    #[test]
+    fn legacy_session_files_without_system_totals_still_load() {
+        let temp = tempfile::tempdir().expect("temporary directory");
+        let file = path(temp.path(), "AMD", "vodka");
+        let history = History {
+            schema_version: 1,
+            project_id: "vodka".into(),
+            project_name: "VODKA".into(),
+            gpu_vendor: "AMD".into(),
+            sessions: vec![row(1)],
+        };
+        let mut legacy = serde_json::to_value(history).expect("serialize legacy fixture");
+        if let Some(metrics) = legacy
+            .get_mut("sessions")
+            .and_then(serde_json::Value::as_array_mut)
+            .and_then(|sessions| sessions.first_mut())
+            .and_then(|session| session.get_mut("metrics"))
+            .and_then(serde_json::Value::as_object_mut)
+        {
+            metrics.remove("ram_total_mb");
+            metrics.remove("vram_total_mb");
+        }
+        atomic(&file, &serde_json::to_vec(&legacy).expect("serialize fixture")).expect("write legacy fixture");
+
+        let loaded = load(&file).expect("load legacy session file");
+        assert_eq!(loaded.len(), 1);
+        assert!(loaded[0].metrics.ram_total_mb.is_none());
+        assert!(loaded[0].metrics.vram_total_mb.is_none());
+    }
+
     #[test]
     fn recovery_is_idempotent_and_preserves_completed() {
         let d = tempfile::tempdir().unwrap();

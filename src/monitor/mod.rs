@@ -1,6 +1,11 @@
 use super::*;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
 #[cfg_attr(not(any(windows, test)), allow(dead_code))]
 mod metrics;
+mod ranking;
 mod storage;
 mod ui;
 #[cfg(windows)]
@@ -56,13 +61,14 @@ fn folder(cfg: &UserConfig) -> PathBuf {
 }
 #[cfg_attr(not(windows), allow(dead_code))]
 enum Event {
-    Running(String),
+    Running(Session),
     History(PathBuf, Vec<Session>),
     Live(Session, Option<f64>),
     Empty,
     Error(String),
     Repair,
     Refresh,
+    Saved,
 }
 #[cfg(windows)]
 struct Task {
@@ -73,18 +79,29 @@ struct Task {
     pid: u32,
     tx: Sender<Event>,
     ctx: egui::Context,
+    panel_visible: Arc<AtomicBool>,
 }
 #[cfg(windows)]
 impl Task {
     fn send(&self, event: Event) {
         let _ = self.tx.send(event);
-        self.ctx.request_repaint();
+        if self.panel_visible.load(Ordering::Relaxed) {
+            self.ctx.request_repaint();
+        }
     }
 }
 pub(super) struct Monitor {
     tx: Sender<Event>,
     rx: Receiver<Event>,
     ctx: egui::Context,
+    pub(super) panel_visible: Arc<AtomicBool>,
+    live_samples: VecDeque<(Instant, f64)>,
+    ranking_cache: Option<(
+        PathBuf,
+        String,
+        std::result::Result<Option<ranking::Ranking>, String>,
+    )>,
+    history_open: bool,
     stop: Option<Sender<bool>>,
     jobs: Vec<thread::JoinHandle<()>>,
     active: Option<String>,
@@ -102,6 +119,10 @@ impl Monitor {
             tx,
             rx,
             ctx: ctx.clone(),
+            panel_visible: Arc::new(AtomicBool::new(false)),
+            live_samples: VecDeque::with_capacity(120),
+            ranking_cache: None,
+            history_open: false,
             stop: None,
             jobs: vec![],
             active: None,
@@ -116,6 +137,7 @@ impl Monitor {
     fn run(&mut self, f: impl FnOnce() -> Result<Event> + Send + 'static) {
         let tx = self.tx.clone();
         let ctx = self.ctx.clone();
+        let panel_visible = self.panel_visible.clone();
         self.jobs.retain(|j| !j.is_finished());
         match thread::Builder::new()
             .name("RunnerAuto FPS".into())
@@ -123,7 +145,9 @@ impl Monitor {
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))
                     .unwrap_or_else(|_| Err(anyhow::anyhow!("PresentMon")));
                 let _ = tx.send(result.unwrap_or_else(|e| Event::Error(format!("{e:#}"))));
-                ctx.request_repaint();
+                if panel_visible.load(Ordering::Relaxed) {
+                    ctx.request_repaint();
+                }
             }) {
             Ok(j) => self.jobs.push(j),
             Err(e) => {
@@ -132,6 +156,22 @@ impl Monitor {
             }
         }
     }
+    pub(super) fn initialize_storage(&mut self, cfg: &UserConfig) {
+        let root = folder(cfg);
+        match storage::clear_once(&root) {
+            Ok(true) => {} // The old checkpoints were removed with the legacy store.
+            Ok(false) => self.recover(cfg),
+            Err(error) => {
+                let message = format!(
+                    "Não foi possível limpar o histórico antigo em {}: {error:#}",
+                    root.display()
+                );
+                eprintln!("RunnerAuto Monitor: {message}");
+                self.notice = Some(Event::Error(message));
+            }
+        }
+    }
+
     pub(super) fn recover(&mut self, cfg: &UserConfig) {
         let root = folder(cfg);
         let prefs = cfg.monitor;
@@ -149,13 +189,15 @@ impl Monitor {
         }
         self.active = None;
         self.live = None;
+        self.live_samples.clear();
     }
     pub(super) fn drain(&mut self) {
         while let Ok(e) = self.rx.try_recv() {
             match e {
-                Event::Running(id) => {
+                Event::Running(session) => {
                     if self.stop.is_some() {
-                        self.active = Some(id)
+                        self.active = Some(session.project_id.clone());
+                        self.live = Some((session, None));
                     }
                 }
                 Event::History(path, rows) => {
@@ -166,13 +208,39 @@ impl Monitor {
                 }
                 Event::Live(s, f) => {
                     if self.stop.is_some() {
-                        self.live = Some((s, f))
+                        let now = Instant::now();
+                        if let Some(fps) = f.filter(|value| value.is_finite() && *value >= 0.0) {
+                            self.live_samples.push_back((now, fps));
+                        }
+                        while self.live_samples.front().is_some_and(|(at, _)| {
+                            now.duration_since(*at) > Duration::from_secs(60)
+                        }) {
+                            self.live_samples.pop_front();
+                        }
+                        while self.live_samples.len() > 120 {
+                            self.live_samples.pop_front();
+                        }
+                        let current_fps = f.or_else(|| {
+                            self.live.as_ref()
+                                .filter(|(previous, _)| previous.project_id == s.project_id)
+                                .and_then(|(_, previous_fps)| *previous_fps)
+                        });
+                        self.live = Some((s, current_fps));
                     }
                 }
                 Event::Refresh => {
                     self.file = None;
                     self.active = None;
                     self.live = None;
+                    self.live_samples.clear();
+                    self.ranking_cache = None;
+                }
+                Event::Saved => {
+                    self.file = None;
+                    self.active = None;
+                    self.live = None;
+                    self.live_samples.clear();
+                    self.ranking_cache = None;
                 }
                 other => {
                     self.active = None;
@@ -183,6 +251,28 @@ impl Monitor {
             }
         }
     }
+    pub(super) fn ranking_for_index(
+        &mut self,
+        root: &Path,
+        session_index: usize,
+    ) -> Result<Option<ranking::Ranking>> {
+        let Some(session) = self.history.get(session_index) else {
+            return Ok(None);
+        };
+        if let Some((cached_root, session_id, result)) = &self.ranking_cache {
+            if cached_root == root && session_id == &session.session_id {
+                return result
+                    .clone()
+                    .map_err(|message| anyhow::anyhow!(message));
+            }
+        }
+        let session_id = session.session_id.clone();
+        let result = ranking::calculate(root, session)
+            .map_err(|error| format!("{error:#}"));
+        self.ranking_cache = Some((root.to_path_buf(), session_id, result.clone()));
+        result.map_err(|message| anyhow::anyhow!(message))
+    }
+
     fn poll(&mut self, file: PathBuf) {
         self.drain();
         if self.file.as_ref() != Some(&file) {
@@ -264,7 +354,7 @@ impl RunnerAutoApp {
             driver_version: None,
             profile: serde_json::Value::Null,
             process_id: 0,
-            capture_source: "PresentMon 2.3.1 / ETW".into(),
+            capture_source: windows::CAPTURE_SOURCE.into(),
             capture_status: "pending".into(),
             duration_seconds: 0,
             metrics: Default::default(),
@@ -277,9 +367,11 @@ impl RunnerAutoApp {
             pid,
             tx: self.fps.tx.clone(),
             ctx: self.fps.ctx.clone(),
+            panel_visible: self.fps.panel_visible.clone(),
         };
         let (tx, rx) = mpsc::channel();
         self.fps.stop = Some(tx);
+        self.fps.live_samples.clear();
         self.fps.notice = None;
         self.fps.run(move || {
             let mut profile = target

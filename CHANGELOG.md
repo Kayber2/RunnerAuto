@@ -1,7 +1,15 @@
 # Histórico de alterações
 
-## [1.3.4] - 2026-12-19
+## [1.3.5] - 2026-12-19
 
+- Distribuição do executável portátil temporariamente suspensa para análise de um alerta de antivírus. O workflow de verificação publica apenas relatórios.
+- Traduções em inglês e espanhol do painel de monitoramento alinhadas aos textos da interface.
+- Monitoramento com curvas tracejadas, bordas de 0,5 ponto e números ajustados à largura dos cartões.
+- Clique no ranking para consultar as cinco melhores sessões por pontuação do mesmo fabricante. Correção do singular nos três idiomas.
+- O histórico oferece um ranking separado de referências manuais por FPS médio. Os dados de sessões e o marcador de limpeza da 1.3.4 permanecem inalterados.
+- [Verificação local dos arquivos Windows e validação da versão](docs/VALIDACAO-1.3.5.md).
+
+- Na primeira inicialização desta atualização, limpa uma única vez somente o conteúdo de `Monitor/FPS`; não migra sessões antigas e preserva as novas medições nas próximas aberturas.
 - Monitoramento opcional no painel Hardware para os 13 projetos no Windows x64. Integra o PresentMon 2.3.1 com ETW, verificação SHA-256, reparo local e teste de acesso.
 - FPS médio e máximo, 1% Low, tempo médio entre apresentações e picos amostrados de RAM e VRAM. Controles em português, inglês e espanhol.
 - Histórico JSON por fabricante e projeto, versão por sessão, recuperação e comparação de sessões equivalentes.
