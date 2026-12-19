@@ -36,7 +36,7 @@ A MIT do RunnerAuto cobre somente o código próprio do aplicativo — interface
 
 ## Projetos de terceiros
 
-LarpCity, LARP AMD, LarpCity Neo, MiniXS, VODKA, Sherex AMD e JAXE são projetos independentes. Seus autores, mantenedores, licenças, avisos e requisitos permanecem próprios. Consulte [`LICENSES/PORTS-AUTORES.md`](../LICENSES/PORTS-AUTORES.md) e preserve notices recebidos nos pacotes.
+LarpCity, LARP AMD, LarpCity Neo, MiniXS, VODKA, [VODKA RDNA](https://github.com/VGLALALA/vodka-rdna) (VGLALALA, GPL-3.0), Sherex AMD e JAXE são projetos independentes. Seus autores, mantenedores, licenças, avisos e requisitos permanecem próprios. Consulte [`LICENSES/PORTS-AUTORES.md`](../LICENSES/PORTS-AUTORES.md) e preserve notices recebidos nos pacotes.
 
 O RunnerAuto não deve redistribuir binários upstream sem revisar a licença da versão exata, seus arquivos `LICENSE`/`NOTICE`, obrigações de código-fonte e dependências empacotadas. Consulte [Distribuição open-source](DISTRIBUICAO-OPENSOURCE.md).
 

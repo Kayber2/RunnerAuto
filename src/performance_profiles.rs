@@ -43,8 +43,8 @@ impl Target {
         let blocked = if !project_registry::supports_gpu(project, caps.vendor) || port_manager::port(project).is_none() { Some("profile.unsupported") }
             else if record.linked { Some("profile.linked") }
             else if legacy_pending { Some("profile.initialize") }
-            // Creating a new INI changes the legacy CLI startup contract for these
-            // two adapters. Let the native launcher/editor initialize it first.
+            // Only legacy MiniXS and VODKA need an initialized INI. RDNA can
+            // start empty and commit the first explicit choice without launching.
             else if matches!(project, HomeProjectCard::MiniXs | HomeProjectCard::Vodka) && !path.is_file() { Some("profile.initialize") }
             else if !external_quick::fields(project).iter().any(|field| external_quick::preset_value(field.key, 1).is_some()) { Some("profile.unsupported") }
             else { None };
@@ -484,7 +484,7 @@ mod tests {
     }
     #[test]
     fn external_custom_survives_reset_and_several_profile_changes() {
-        for project in [HomeProjectCard::MiniXs, HomeProjectCard::SherexAmd, HomeProjectCard::Vodka,
+        for project in [HomeProjectCard::MiniXs, HomeProjectCard::SherexAmd, HomeProjectCard::VodkaRdna, HomeProjectCard::Vodka,
                         HomeProjectCard::Jaxe, HomeProjectCard::ProjectKovak, HomeProjectCard::Shadder] {
             let dir = tempfile::tempdir().unwrap();
             let path = dir.path().join("settings.ini");
@@ -508,6 +508,93 @@ mod tests {
             assert_eq!(restored.get("other").as_deref(), Some("keep"));
             assert_eq!(external_quick::read(&menu).unwrap().get("display_mode").as_deref(), Some("windowed"));
         }
+    }
+
+    fn rdna_record(root: &Path) -> ExternalEngineInstallation {
+        let path = root.join("Ports/AMD/VODKA-RDNA/v1.4.1");
+        fs::create_dir_all(&path).unwrap();
+        fs::write(path.join("vodka.exe"), b"MZ").unwrap();
+        ExternalEngineInstallation {
+            project: HomeProjectCard::VodkaRdna, gpu: Some(GpuVendor::Amd),
+            version: "v1.4.1".into(), executable: path.join("vodka.exe"), path,
+            installed_at: String::new(), game_dir: None, game_executable: None, linked: false,
+        }
+    }
+
+    #[test]
+    fn rdna_first_profile_before_first_launch_and_after_restart() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        let mut record = rdna_record(root);
+        let game = root.join("Game Folder/game");
+        fs::create_dir_all(&game)?;
+        let exe = game.join("game_scarlett_master.exe");
+        fs::write(&exe, b"MZ")?;
+        let mut config = UserConfig::default();
+        config.game_root_dir = Some(game.clone());
+        let restored: UserConfig = serde_json::from_slice(&serde_json::to_vec(&config)?)?;
+        sync_rdna_game_path(&mut record, restored.game_root_dir.as_deref())?;
+        let saved: ExternalEngineInstallation = serde_json::from_slice(&fs::read(record.path.join("runnerauto-engine.json"))?)?;
+        assert_eq!(saved.game_dir, Some(game));
+        assert_eq!(saved.game_executable, Some(exe));
+        let caps = GpuCaps::detect(GpuVendor::Amd, &["RX 9060 XT".into()]);
+        let t = Target::external(root, &record, caps)?;
+        let ctx = egui::Context::default();
+        let initial = snapshot(&ctx, &t, UiLocale::PtBr);
+        assert_eq!(initial.reason, None);
+        assert_eq!(initial.profile, Profile::Default);
+        assert!(!t.path.exists());
+        assert!(apply(&t, Profile::Sport, UiLocale::PtBr)? > 0);
+        assert!(t.path.is_file());
+        let reopened = Target::external(root, &saved, caps)?;
+        assert_eq!(reopened.path, external_quick::settings_path(root, &record, GpuVendor::Amd)?);
+        assert_eq!(snapshot(&egui::Context::default(), &reopened, UiLocale::PtBr).profile, Profile::Sport);
+        assert!(!root.join("Data/AMD/VODKA").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn rdna_repairs_stale_paths_without_changing_user_settings() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        let mut record = rdna_record(root);
+        let custom = root.join("custom");
+        let global = root.join("global/game");
+        for folder in [&custom, &global] {
+            fs::create_dir_all(folder)?;
+            fs::write(folder.join("game_scarlett_master.exe"), b"MZ")?;
+        }
+        let path = external_quick::settings_path(root, &record, GpuVendor::Amd)?;
+        fs::create_dir_all(path.parent().unwrap())?;
+        let original = "[picture]\nframe_rate = 45\nupscaler = fsr\nunknown = keep\n";
+        fs::write(&path, original)?;
+        record.game_dir = Some(custom.clone());
+        sync_rdna_game_path(&mut record, Some(&global))?;
+        assert_eq!(record.game_dir.as_ref(), Some(&custom));
+        assert_eq!(record.game_executable, Some(custom.join("game_scarlett_master.exe")));
+        fs::remove_file(custom.join("game_scarlett_master.exe"))?;
+        sync_rdna_game_path(&mut record, global.parent())?;
+        assert_eq!(record.game_dir, Some(global.clone()));
+        assert_eq!(record.game_executable, Some(global.join("game_scarlett_master.exe")));
+        assert_eq!(fs::read_to_string(path)?, original);
+        Ok(())
+    }
+
+    #[test]
+    fn rdna_missing_folder_never_fabricates_a_path_or_writes_to_linked_ports() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        let mut record = rdna_record(root);
+        sync_rdna_game_path(&mut record, Some(root))?;
+        assert!(record.game_dir.is_none() && record.game_executable.is_none());
+        let caps = GpuCaps::detect(GpuVendor::Amd, &[]);
+        assert_eq!(Target::external(root, &record, caps)?.blocked, None);
+        record.linked = true;
+        fs::write(root.join("game_scarlett_master.exe"), b"MZ")?;
+        sync_rdna_game_path(&mut record, Some(root))?;
+        assert!(!record.path.join("runnerauto-engine.json").exists());
+        assert_eq!(Target::external(root, &record, caps)?.blocked, Some("profile.linked"));
+        Ok(())
     }
 
     #[test]

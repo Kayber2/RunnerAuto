@@ -1,4 +1,4 @@
-//! Only VODKA currently has a reusable, project-level SDK. Other adapters
+//! Each VODKA variant has a reusable, project-level SDK. Other adapters
 //! deploy their runtime files directly into the individual installation.
 use super::*;
 
@@ -12,10 +12,10 @@ pub(super) enum Availability {
     Removable,
 }
 
-fn stored(root: &Path, gpu: GpuVendor) -> PathBuf {
+fn stored(root: &Path, gpu: GpuVendor, project: HomeProjectCard) -> PathBuf {
     root.join("Cache/SDK")
         .join(storage_layout::group(gpu))
-        .join("VODKA")
+        .join(project.engine_slug().expect("SDK project"))
 }
 
 pub(super) fn plain_chain(root: &Path, dir: &Path) -> Result<()> {
@@ -31,9 +31,10 @@ pub(super) fn plain_chain(root: &Path, dir: &Path) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn location(root: &Path, gpu: GpuVendor) -> Result<PathBuf> {
-    let legacy = external_engine_install_parent(root, HomeProjectCard::Vodka, gpu)?.join("SDK");
-    let cache = stored(root, gpu);
+pub(crate) fn location(root: &Path, gpu: GpuVendor, project: HomeProjectCard) -> Result<PathBuf> {
+    anyhow::ensure!(matches!(project, HomeProjectCard::Vodka | HomeProjectCard::VodkaRdna), "RA-SDK-PATH");
+    let legacy = external_engine_install_parent(root, project, gpu)?.join("SDK");
+    let cache = stored(root, gpu, project);
     plain_chain(root, &legacy)?;
     plain_chain(root, &cache)?;
     Ok(if legacy.try_exists()? { legacy } else { cache })
@@ -60,7 +61,8 @@ pub(super) fn availability(record: &Installation, linked: bool) -> Availability 
     if linked || !record.id.starts_with("cli-vodka-") {
         return Availability::Absent;
     }
-    let Ok(sdk) = location(&record.install_root, record.gpu) else {
+    let project = if record.id.starts_with("cli-vodka-rdna-") { HomeProjectCard::VodkaRdna } else { HomeProjectCard::Vodka };
+    let Ok(sdk) = location(&record.install_root, record.gpu, project) else {
         return Availability::Absent;
     };
     if !sdk.is_dir() {
@@ -86,8 +88,8 @@ fn check_idle(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-fn keep(root: &Path, gpu: GpuVendor, legacy: &Path) -> Result<()> {
-    let cache = stored(root, gpu);
+fn keep(root: &Path, gpu: GpuVendor, legacy: &Path, project: HomeProjectCard) -> Result<()> {
+    let cache = stored(root, gpu, project);
     plain_chain(root, &cache)?;
     anyhow::ensure!(!cache.try_exists()?, "RA-SDK-CONFLICT {}", cache.display());
     check_idle(legacy)?;
@@ -104,7 +106,8 @@ pub(super) fn prepare_removal(target: &Path, gpu: GpuVendor, remove: bool) -> Re
     if !alone(parent, target.file_name())? {
         return Ok(());
     }
-    let sdk = location(root, gpu)?;
+    let project = if parent.file_name().is_some_and(|n| n.eq_ignore_ascii_case("VODKA-RDNA")) { HomeProjectCard::VodkaRdna } else { HomeProjectCard::Vodka };
+    let sdk = location(root, gpu, project)?;
     if !sdk.try_exists()? {
         return Ok(());
     }
@@ -112,7 +115,7 @@ pub(super) fn prepare_removal(target: &Path, gpu: GpuVendor, remove: bool) -> Re
         check_idle(&sdk)?;
         fs::remove_dir_all(&sdk)?;
     } else if sdk == parent.join("SDK") {
-        keep(root, gpu, &sdk)?;
+        keep(root, gpu, &sdk, project)?;
     }
     Ok(())
 }
@@ -127,7 +130,7 @@ pub(super) fn recover_orphan(root: &Path) {
         if plain_chain(root, &sdk).is_ok()
             && sdk.join(LOCK).is_file()
             && alone(&parent, None).unwrap_or(false)
-            && keep(root, gpu, &sdk).is_ok()
+            && keep(root, gpu, &sdk, HomeProjectCard::Vodka).is_ok()
         {
             let _ = fs::remove_dir(parent);
         }

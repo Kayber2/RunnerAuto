@@ -67,7 +67,7 @@ Expected compatibility (not runtime-tested): Ubuntu 24.04/26.04, Mint 22.x, Debi
 4. Select the installation under **Installed** or in the catalog. Review **Game Directory** and graphics presets if needed.
 5. Click **PLAY**. To end a managed session, use **STOP** when available or close the game normally.
 
-You're ready! You do not need to install all nine projects. RunnerAuto does not supply original game files.
+You're ready! You do not need to install all ten projects. RunnerAuto does not supply original game files.
 
 ### RunnerAuto demos
 
@@ -109,7 +109,7 @@ Explore performance profiles and graphics settings available for the selected en
 
 | Feature | What it offers players |
 | --- | --- |
-| Nine-project catalog | GPU/OS filtering, main and experimental releases. |
+| Ten-project catalog | GPU/OS filtering, main and experimental releases. |
 | Smart Filters | VRAM, RAM, PC profile and hardware requirement filters. |
 | Smart Performance Profiles | Default, Sport, Normal and Quality; Custom is inferred from managed settings. Preserves resolution, upscaler provider, Frame Generation, frame cap and window mode. |
 | Smart Game Mode | Enabled by default; designed to reduce launcher workload during games, without a guaranteed FPS gain or fixed RAM saving. |
@@ -130,7 +130,7 @@ Smart modes depend on the engine and platform. Recent changes reflect documentat
 
 ### Management and recovery
 
-- Restore saves across releases by date and time; independently choose to reuse the previous cache or start clean across all nine projects. Existing backups are retained; cross-release compatibility depends on the game.
+- Restore saves across releases by date and time; independently choose to reuse the previous cache or start clean across all ten projects. Existing backups are retained; cross-release compatibility depends on the game.
 - Check save snapshots before launch, every five minutes during play and at session end; skip unchanged data and record results in `save-backup.log`.
 - Separate backups into `Backup/Save` and `Backup/Preset` by GPU, project and release; migrate without merging conflicting snapshots.
 - Sort projects by storage usage and report Cache, Game Cache, Data, Project, Logs, Download and Backup separately.
@@ -149,6 +149,7 @@ Smart modes depend on the engine and platform. Recent changes reflect documentat
 | Larp AMD | AMD Radeon. |
 | MiniXS | Windows x64 · AMD / NVIDIA. |
 | VODKA | Windows x64 · NVIDIA RTX and AVX2 CPU; other paths experimental/unconfirmed. |
+| [VODKA RDNA](https://github.com/VGLALALA/vodka-rdna/releases) | Windows x64 · AMD Radeon RDNA2+ · AVX2 |
 | Sherex AMD | Windows x64 · AMD Radeon. |
 | JAXE | Windows · AMD Radeon, RDNA2+ per requirements. |
 | Project-Kovak | Windows x64 · NVIDIA / AMD; experimental Radeon. |
@@ -174,7 +175,7 @@ Package availability, upscaling and graphics features depend on the engine relea
 
 ### System architecture and engineering
 
-The shared core coordinates project registration, release discovery, installation detection, destination preflight and installation worker dispatch. Downloads, integrity and extraction use common services. Adapters retain engine-specific SDKs, runtimes, configuration and launch. All nine projects share the Versions panel and the installed projects list.
+The shared core coordinates project registration, release discovery, installation detection, destination preflight and installation worker dispatch. Downloads, integrity and extraction use common services. Adapters retain engine-specific SDKs, runtimes, configuration and launch. All ten projects share the Versions panel and the installed projects list.
 
 ![RunnerAuto system architecture](assets/SystemArchitectureEngineering-v1.0.webp)
 

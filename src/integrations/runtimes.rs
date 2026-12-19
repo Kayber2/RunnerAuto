@@ -8,6 +8,7 @@ pub(crate) fn prepare(project: HomeProjectCard, executable: &Path, gpu: GpuVendo
     {
         use std::os::windows::process::CommandExt;
         let (script, components, repair_only) = match project {
+            HomeProjectCard::VodkaRdna => (include_str!("../../scripts/runtime-prep/vodka-0.7.6.ps1"), "D3D12,SDL3,FSR", false),
             HomeProjectCard::Vodka => (include_str!("../../scripts/runtime-prep/vodka-0.7.6.ps1"), recommended(gpu)?, false),
             HomeProjectCard::ProjectKovak => (include_str!("../../scripts/runtime-prep/kovak-0.8.0.ps1"), recommended(gpu)?, false),
             HomeProjectCard::SherexAmd => (include_str!("../../scripts/runtime-prep/agility-621.ps1"), "D3D12,FSR,SDL3,XeSS", false),
@@ -38,8 +39,8 @@ pub(crate) fn prepare(project: HomeProjectCard, executable: &Path, gpu: GpuVendo
         // PowerShell 5.1 does not consistently accept extended-length DOS paths.
         let destination = folder.to_string_lossy();
         let destination = destination.strip_prefix(r"\\?\").unwrap_or(destination.as_ref());
-        let cache = if project == HomeProjectCard::Vodka {
-            Some(crate::sdk_cache::location(root, gpu)?)
+        let cache = if matches!(project, HomeProjectCard::Vodka | HomeProjectCard::VodkaRdna) {
+            Some(crate::sdk_cache::location(root, gpu, project)?)
         } else { None };
         // Serialize cache preparation across RunnerAuto processes; the OS releases the lock on exit.
         let _cache_lock = if let Some(cache) = &cache {
@@ -48,6 +49,13 @@ pub(crate) fn prepare(project: HomeProjectCard, executable: &Path, gpu: GpuVendo
             fs2::FileExt::lock_exclusive(&lock)?;
             Some(lock)
         } else { None };
+        if project == HomeProjectCard::VodkaRdna {
+            let (silent, _rx) = std::sync::mpsc::channel();
+            let tx = progress.unwrap_or(&silent);
+            crate::install_step(tx, crate::InstallStage::Runtime("VODKA · shader-replace".into()), false);
+            crate::rdna::prepare_shaders(folder, cache.as_deref().context("RA-RDNA-SDK")?, tx)?;
+            crate::install_step(tx, crate::InstallStage::Runtime("VODKA · shader-replace".into()), true);
+        }
         for component in components.split(',') {
         let label = match component {
             "D3D12" => format!("Direct3D 12 Agility SDK ({expected})"),
@@ -90,8 +98,8 @@ fn recommended(gpu: GpuVendor) -> Result<&'static str> {
 }
 
 // Read the PE32+ data export without loading or executing the engine.
-#[cfg(windows)]
-fn sdk_version(bytes: &[u8]) -> Option<u32> {
+#[cfg(any(windows, test))]
+pub(crate) fn sdk_version(bytes: &[u8]) -> Option<u32> {
     fn u16at(b: &[u8], p: usize) -> Option<u16> { Some(u16::from_le_bytes(b.get(p..p.checked_add(2)?)?.try_into().ok()?)) }
     fn u32at(b: &[u8], p: usize) -> Option<u32> { Some(u32::from_le_bytes(b.get(p..p.checked_add(4)?)?.try_into().ok()?)) }
     if bytes.get(..2)? != b"MZ" { return None; }

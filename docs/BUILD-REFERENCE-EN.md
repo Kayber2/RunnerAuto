@@ -4,7 +4,7 @@
 
 Run **`instalar_dependencias.bat`** from the repository root. It checks/installs Rust/Cargo (MSVC target), Visual Studio C++ Build Tools/Windows SDK and Python for audit scripts, then runs `cargo fetch --locked`. Internet and Windows Package Manager (`winget`) are required; administrator approval may be needed. Use `instalar_dependencias.bat -WithPackager` to install the optional `cargo-packager` for NSIS/MSI. Logs: `install_dependencies.log`. Build with `build_windows.bat`. Restart Windows and rerun setup if requested. This does not install games, projects or GPU drivers.
 
-# RunnerAuto 1.0.0
+# RunnerAuto 1.1.0
 
 **Original author:** Kayber  
 **License for original RunnerAuto code:** MIT  
@@ -87,6 +87,7 @@ Manual imports also look for adjacent `.sha256` files and common checksum manife
 | LARP AMD | AMD Radeon-focused upstream. |
 | MiniXS | Windows x64, AMD and NVIDIA; RunnerAuto downloads the official `MiniXS.exe` asset automatically. MiniXS-Launcher is a complementary link, not the runtime. |
 | VODKA | Windows x64, NVIDIA or experimental AMD Radeon RDNA2+, AVX2 required. AMD catalog shows stable releases v0.7.0+ only; start with FSR, Frame Generation off and NVIDIA features disabled on Radeon. The same `vodka-win64.zip` is used for both GPU vendors. Releases are queried from the official GitHub project first, with the Forgejo mirror at `git.gtahub.st/github/skuza-oss--vodka` as fallback. RunnerAuto launches the runtime directly and applies GPU-specific settings in `settings.ini`. See [VODKA integration](VODKA-INTEGRATION.md). |
+| [VODKA RDNA](https://github.com/VGLALALA/vodka-rdna/releases) | Windows x64 · AMD Radeon RDNA2+ · AVX2 |
 | Sherex AMD | Windows x64, AMD Radeon. |
 | JAXE | Windows, AMD Radeon RX 6000 or newer; official Forgejo release. |
 

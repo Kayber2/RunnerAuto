@@ -94,7 +94,7 @@ mod tests {
                 assert!(backup.is_empty());
                 assert!(!project.exists());
                 assert_eq!(
-                    sdk_cache::location(root, GpuVendor::Amd)
+                    sdk_cache::location(root, GpuVendor::Amd, HomeProjectCard::Vodka)
                         .unwrap()
                         .join("D3D12/core.dll")
                         .exists(),

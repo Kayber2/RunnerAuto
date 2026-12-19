@@ -128,7 +128,7 @@ impl InstallJob {
 mod tests {
     use super::*;
     #[test]
-    fn all_nine_ports_have_unique_sources_and_adapters() {
+    fn all_ten_ports_have_unique_sources_and_adapters() {
         let mut ids = HashSet::new();
         for card in HomeProjectCard::ALL {
             let p = port(card).unwrap();
@@ -140,7 +140,7 @@ mod tests {
                 Adapter::External(entry) => { assert_eq!(entry.project, card); assert!(integrations::adapter_for(card).is_some()); }
             }
         }
-        assert_eq!(ids.len(), 9);
+        assert_eq!(ids.len(), 10);
         assert!(port(HomeProjectCard::LegacyUnsupported).is_none());
     }
 }

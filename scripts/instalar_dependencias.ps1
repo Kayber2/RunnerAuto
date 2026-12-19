@@ -19,7 +19,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar $id (winget exit $LASTEXITCODE)." }
         Refresh-Path
     }
-    Write-Host 'RunnerAuto 1.0.0 - Preparacao de dependencias Windows' -ForegroundColor Green
+    Write-Host 'RunnerAuto 1.1.0 - Preparacao de dependencias Windows' -ForegroundColor Green
     Write-Host 'O Windows pode solicitar permissao de administrador para instalar ferramentas.'
     Refresh-Path
     if (-not (Has-Command 'rustup.exe')) { Winget-Install 'Rustlang.Rustup' }

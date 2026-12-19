@@ -793,7 +793,7 @@ impl RunnerAutoApp {
             let result = (|| -> anyhow::Result<()> {
                 if changed {
                     integrations::atomic_write(&path, ini.to_text().as_bytes())?;
-                    if matches!(project, HomeProjectCard::Vodka | HomeProjectCard::MiniXs) {
+                    if matches!(project, HomeProjectCard::VodkaRdna | HomeProjectCard::Vodka | HomeProjectCard::MiniXs) {
                         integrations::atomic_write(&path.with_file_name("runnerauto-native-settings"), b"native")?;
                     }
                 }
@@ -830,6 +830,8 @@ impl RunnerAutoApp {
                 "SOURCE: USER-REPORTED · UNVERIFIED",
                 "FUENTE: INFORMADO POR EL USUARIO · NO VERIFICADO",
             ).to_string()
+        } else if self.selected_home_project == HomeProjectCard::VodkaRdna {
+            "VGLALALA · RX 7900 XTX · 1080p · Series X · RT ON · FG OFF".to_owned()
         } else if benchmark.is_some() {
             self.tr(
                 "FONTE: data/benchmarks.json · DADOS MANTIDOS MANUALMENTE",

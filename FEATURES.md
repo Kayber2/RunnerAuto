@@ -2,7 +2,7 @@
 
 **Português (Brasil)** · [English (United States)](FEATURES_EN.md) · [Español (España)](FEATURES_ES.md)
 
-**Versão 1.0.0 · Aplicativo desktop open-source · Rust · MIT**
+**Versão 1.1.0 · Aplicativo desktop open-source · Rust · MIT**
 
 O RunnerAuto centraliza a descoberta, instalação, atualização, configuração e execução de projetos de jogos. A proposta é simplificar tarefas que normalmente exigiriam downloads manuais, edição de arquivos de configuração e uso de vários launchers independentes.
 
@@ -12,7 +12,7 @@ O RunnerAuto centraliza a descoberta, instalação, atualização, configuraçã
 
 | Área | O que o RunnerAuto oferece |
 | --- | --- |
-| Catálogo | Nove projetos integrados, seleção de releases e filtros de hardware |
+| Catálogo | Dez projetos integrados, seleção de releases e filtros de hardware |
 | Instalação | Download, extração, validação de integridade e organização de arquivos |
 | Biblioteca local | Gerenciamento de instalações, execução, presets, saves e cache |
 | Configuração gráfica | Perfis rápidos e editores específicos dos motores |
@@ -25,7 +25,7 @@ O RunnerAuto centraliza a descoberta, instalação, atualização, configuraçã
 
 ## Gerenciamento e recuperação
 
-- Recuperação de saves entre releases com seleção por data e hora; escolha independente entre reutilizar o cache anterior e iniciar com cache limpo nos nove projetos. As cópias existentes são preservadas; a compatibilidade entre versões depende do jogo.
+- Recuperação de saves entre releases com seleção por data e hora; escolha independente entre reutilizar o cache anterior e iniciar com cache limpo nos dez projetos. As cópias existentes são preservadas; a compatibilidade entre versões depende do jogo.
 - Verificação de snapshots antes de jogar, a cada cinco minutos durante a sessão e ao terminar; dados inalterados não geram novas cópias. Resultados em `save-backup.log`.
 - Backups separados em `Backup/Save` e `Backup/Preset`, por GPU, projeto e release; migração sem mesclar snapshots conflitantes.
 - Armazenamento ordenado por espaço utilizado, com categorias Cache, Game Cache, Data, Project, Logs, Download e Backup.
@@ -65,6 +65,7 @@ O RunnerAuto centraliza a descoberta, instalação, atualização, configuraçã
 | Larp AMD | AMD Radeon | Instalação, configuração e execução da família Larp |
 | MiniXS | Windows x64 · AMD / NVIDIA | Motor direto `MiniXS.exe` |
 | VODKA | Windows x64 · NVIDIA; AMD RDNA2+ experimental; caminho Intel Arc previsto no código | Motor direto `vodka.exe`; requer AVX2 |
+| [VODKA RDNA](https://github.com/VGLALALA/vodka-rdna/releases) | Windows x64 · AMD Radeon RDNA2+ · AVX2 | VGLALALA · `vodka-rdna-win64.zip` · FSR · Agility SDK 1.620.2 |
 | Sherex AMD | Windows x64 · AMD Radeon | Perfil próprio e script de execução sem launcher |
 | JAXE | Windows · AMD Radeon, com referência a RDNA2+ | Motor direto `jaxe.exe` |
 | Project-Kovak | Windows x64 · NVIDIA / AMD; Radeon experimental | Motor direto `kovak.exe` |
@@ -244,7 +245,7 @@ O diagnóstico usa os dados observáveis pelo aplicativo e não promete identifi
 
 ## 12. Arquitetura e manutenção do código-fonte
 
-- `port_manager.rs`: registro comum de fontes e adaptadores dos nove projetos, consulta de releases, detecção de instalações e worker compartilhado de instalação; mantém os formatos de registro e a preparação de SDKs/runtimes existentes. A unificação completa do ciclo de atualização e Rollback ainda é incremental.
+- `port_manager.rs`: registro comum de fontes e adaptadores dos dez projetos, consulta de releases, detecção de instalações e worker compartilhado de instalação; mantém os formatos de registro e a preparação de SDKs/runtimes existentes. A unificação completa do ciclo de atualização e Rollback ainda é incremental.
 - Código Rust com integrações modulares, registro central de projetos e adaptadores por motor.
 - Operações de download, instalação e outras tarefas pesadas em threads de trabalho nos fluxos implementados.
 - Catálogos JSON de localização, carregados por idioma sob demanda, com validação no `build.rs`.

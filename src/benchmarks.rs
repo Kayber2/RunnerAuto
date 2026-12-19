@@ -84,15 +84,16 @@ mod tests {
     use super::{catalog, find, parse_catalog, BenchmarkValue};
 
     #[test]
-    fn embedded_catalog_contains_all_nine_projects() {
+    fn embedded_catalog_contains_all_ten_projects() {
         let entries = catalog().expect("benchmarks.json deve ser válido");
-        assert_eq!(entries.len(), 9);
+        assert_eq!(entries.len(), 10);
         for expected in [
             "LarpCity",
             "LarpCity Neo",
             "Larp AMD",
             "MiniXS",
             "VODKA",
+            "VODKA RDNA",
             "Sherex AMD",
             "Jaxe",
             "Project-Kovak",

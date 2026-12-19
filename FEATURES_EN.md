@@ -2,7 +2,7 @@
 
 [Português (Brasil)](FEATURES.md) · **English (United States)** · [Español (España)](FEATURES_ES.md)
 
-**Version 1.0.0 · Open-source desktop application · Rust · MIT**
+**Version 1.1.0 · Open-source desktop application · Rust · MIT**
 
 RunnerAuto brings together the discovery, installation, updating, configuration and launching of game projects. Its goal is to simplify tasks that would otherwise require manual downloads, editing configuration files and using multiple standalone launchers.
 
@@ -12,7 +12,7 @@ RunnerAuto brings together the discovery, installation, updating, configuration 
 
 | Area | What RunnerAuto offers |
 | --- | --- |
-| Catalog | Nine integrated projects, release selection and hardware filters |
+| Catalog | Ten integrated projects, release selection and hardware filters |
 | Installation | Downloads, extraction, integrity validation and file organization |
 | Local library | Installation management, launching, presets, saves and cache |
 | Graphics settings | Quick profiles and engine-specific editors |
@@ -25,7 +25,7 @@ RunnerAuto brings together the discovery, installation, updating, configuration 
 
 ## Management and recovery
 
-- Restore saves across releases by date and time; independently choose to reuse the previous cache or start clean across all nine projects. Existing backups are retained; cross-release compatibility depends on the game.
+- Restore saves across releases by date and time; independently choose to reuse the previous cache or start clean across all ten projects. Existing backups are retained; cross-release compatibility depends on the game.
 - Check save snapshots before launch, every five minutes during play and at session end; skip unchanged data and record results in `save-backup.log`.
 - Separate backups into `Backup/Save` and `Backup/Preset` by GPU, project and release; migrate without merging conflicting snapshots.
 - Sort projects by storage usage and report Cache, Game Cache, Data, Project, Logs, Download and Backup separately.
@@ -65,6 +65,7 @@ RunnerAuto brings together the discovery, installation, updating, configuration 
 | Larp AMD | AMD Radeon | Larp-family installation, configuration and execution |
 | MiniXS | Windows x64 · AMD / NVIDIA | Direct `MiniXS.exe` engine |
 | VODKA | Windows x64 · NVIDIA; experimental AMD RDNA2+; Intel Arc path present in code | Direct `vodka.exe` engine; requires AVX2 |
+| [VODKA RDNA](https://github.com/VGLALALA/vodka-rdna/releases) | Windows x64 · AMD Radeon RDNA2+ · AVX2 | VGLALALA · `vodka-rdna-win64.zip` · FSR · Agility SDK 1.620.2 |
 | Sherex AMD | Windows x64 · AMD Radeon | Custom profile and launcher-free execution script |
 | JAXE | Windows · AMD Radeon, with RDNA2+ referenced | Direct `jaxe.exe` engine |
 | Project-Kovak | Windows x64 · NVIDIA / AMD; experimental Radeon | Direct `kovak.exe` engine |
@@ -246,7 +247,7 @@ Diagnostics use observable application data and do not promise automatic identif
 
 ## 12. Source architecture and maintenance
 
-- `port_manager.rs`: common source and adapter registry for all nine projects, release queries, installation detection and shared installation worker; retains existing record formats and SDK/runtime preparation. Full update and rollback lifecycle unification remains incremental.
+- `port_manager.rs`: common source and adapter registry for all ten projects, release queries, installation detection and shared installation worker; retains existing record formats and SDK/runtime preparation. Full update and rollback lifecycle unification remains incremental.
 - Rust code with modular integrations, a central project registry and engine adapters.
 - Downloads, installation and other heavy tasks run on worker threads in implemented workflows.
 - JSON localization catalogs loaded on demand by language, validated in `build.rs`.

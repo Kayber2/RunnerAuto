@@ -60,7 +60,8 @@ pub trait PortAdapter: Sync {
 }
 
 static MINIXS: minixs::MiniXsAdapter = minixs::MiniXsAdapter;
-static VODKA: vodka::VodkaAdapter = vodka::VodkaAdapter;
+static VODKA: vodka::VodkaAdapter = vodka::VodkaAdapter(HomeProjectCard::Vodka);
+static RDNA: vodka::VodkaAdapter = vodka::VodkaAdapter(HomeProjectCard::VodkaRdna);
 static SHEREX: sherex::SherexAdapter = sherex::SherexAdapter;
 static JAXE: jaxe::JaxeAdapter = jaxe::JaxeAdapter;
 static KOVAK: kovak::KovakAdapter = kovak::KovakAdapter;
@@ -70,6 +71,7 @@ pub fn adapter_for(project: HomeProjectCard) -> Option<&'static dyn PortAdapter>
     Some(match project {
         HomeProjectCard::MiniXs => &MINIXS,
         HomeProjectCard::Vodka => &VODKA,
+        HomeProjectCard::VodkaRdna => &RDNA,
         HomeProjectCard::SherexAmd => &SHEREX,
         HomeProjectCard::Jaxe => &JAXE,
         HomeProjectCard::ProjectKovak => &KOVAK,

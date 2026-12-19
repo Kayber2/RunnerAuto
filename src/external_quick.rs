@@ -122,6 +122,18 @@ const VODKA: &[Field] = &[
     Field { key: "crowd_density", values: &["0%", "10%", "25%", "40%", "50%", "65%", "75%", "85%", "100%", "125%", "150%"], env: Some("LARP_CROWD_DENSITY") },
     Field { key: "traffic_density", values: &["0%", "10%", "25%", "40%", "50%", "65%", "75%", "85%", "100%", "125%", "150%"], env: Some("LARP_TRAFFIC_DENSITY") },
 ];
+const RDNA: &[Field] = &[
+    Field { key: "display_mode", values: &["borderless", "windowed"], env: Some("LARP_DISPLAY_MODE") },
+    Field { key: "upscaler", values: &["off", "fsr"], env: Some("LARP_UPSCALER") },
+    Field { key: "upscaler_mode", values: &["native", "ultra quality", "quality", "balanced", "performance", "ultra performance"], env: Some("LARP_UPSCALER_SCALE") },
+    Field { key: "frame_generator", values: &["fsr"], env: Some("LARP_FRAME_GENERATOR") },
+    Field { key: "frame_generation", values: &["off", "2x"], env: Some("LARP_FRAME_GENERATION") },
+    Field { key: "frame_rate", values: &["20","25","30","35","40","45","50","55","60"], env: Some("LARP_FRAME_RATE") },
+    Field { key: "texture_detail", values: &["full", "1 level down", "2 levels down"], env: Some("LARP_TEXTURE_DETAIL") },
+    Field { key: "draw_scale", values: &["20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%", "125%", "150%"], env: Some("LARP_DRAW_SCALE") },
+    Field { key: "crowd_density", values: &["0%", "10%", "25%", "40%", "50%", "65%", "75%", "85%", "100%", "125%", "150%"], env: Some("LARP_CROWD_DENSITY") },
+    Field { key: "traffic_density", values: &["0%", "10%", "25%", "40%", "50%", "65%", "75%", "85%", "100%", "125%", "150%"], env: Some("LARP_TRAFFIC_DENSITY") },
+];
 pub fn needs_mfg_runtime(project: HomeProjectCard, key: &str, value: &str, generator: &str, caps: gpu_caps::GpuCaps) -> bool {
     if key != "frame_generation" || !matches!(generator, "dlss" | "default") || caps.vendor != GpuVendor::Nvidia { return false; }
     match project {
@@ -139,11 +151,14 @@ pub fn fields(project: HomeProjectCard) -> &'static [Field] {
     match project {
         HomeProjectCard::Jaxe => JAXE, HomeProjectCard::MiniXs => MINIXS,
         HomeProjectCard::ProjectKovak => PROJECTKOVAK, HomeProjectCard::Shadder => SHADDER,
-        HomeProjectCard::SherexAmd => SHEREXAMD, HomeProjectCard::Vodka => VODKA,
+        HomeProjectCard::SherexAmd => SHEREXAMD, HomeProjectCard::Vodka => VODKA, HomeProjectCard::VodkaRdna => RDNA,
         _ => &[],
     }
 }
 pub fn allows(project: HomeProjectCard, key: &str, value: &str, generator: &str, caps: gpu_caps::GpuCaps) -> bool {
+    if project == HomeProjectCard::VodkaRdna && value != "default" {
+        if let Some(field) = RDNA.iter().find(|f| f.key == key) { return field.values.contains(&value); }
+    }
     let bundled_mfg = matches!(project, HomeProjectCard::Vodka | HomeProjectCard::Shadder)
         && caps.vendor == GpuVendor::Nvidia && caps.dlss_upscaling();
     if key == "frame_generation" && matches!(value, "5x" | "6x") {

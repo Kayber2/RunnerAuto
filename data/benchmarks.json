@@ -1,4 +1,3 @@
-
 [
   {
     "name": "LarpCity",
@@ -59,6 +58,19 @@
       "vram": "11 GB",
       "ram": "12 GB"
     }
+  },
+  {
+    "name": "VODKA RDNA",
+    "avgFps": 41.6,
+    "stability": "N/A",
+    "graphics": "N/A",
+    "story": "N/A",
+    "memory": {
+      "vram": "N/A",
+      "ram": "N/A"
+    },
+    "metricEvidence": "upstream",
+    "metricNote": "RX 7900 XTX · Ryzen 7 9800X3D · Series X · 1080p · RT ON · FG OFF · 2026-12-11 · https://github.com/VGLALALA/vodka-rdna"
   },
   {
     "name": "Sherex AMD",

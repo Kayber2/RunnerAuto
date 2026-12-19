@@ -54,6 +54,40 @@ fn inventory(profile: &Path) -> Result<Files> {
 
 const FORMAT: &str = "RunnerAuto-save-rotating-v2";
 const PIN: &str = ".session-start";
+const STAMP_FORMAT: &str = "%Y%m%d-%H%M%S-%6f";
+
+fn parse_snapshot_name(name: &str, legacy: bool) -> Option<(chrono::NaiveDateTime, &str)> {
+    let stamp = name.strip_prefix(if legacy { "auto-" } else { "auto-v2-" })?;
+    let (date, phase) = stamp.rsplit_once('-')?;
+    if !matches!(phase, "before" | "during" | "after") {
+        return None;
+    }
+    Some((
+        chrono::NaiveDateTime::parse_from_str(date, STAMP_FORMAT).ok()?,
+        phase,
+    ))
+}
+
+// Folder names are the persistent ordering used for deduplication and rotation.
+// Allocate a strictly increasing microsecond while holding the destination lock.
+// The manifest's created field still records the actual wall clock.
+fn next_stamp(now: chrono::NaiveDateTime, latest: Option<&Path>) -> Result<chrono::NaiveDateTime> {
+    let Some(path) = latest else {
+        return Ok(now);
+    };
+    let (last, _) = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .and_then(|name| parse_snapshot_name(name, false))
+        .context("RA-BACKUP-003")?;
+    let floor = last
+        .checked_add_signed(chrono::Duration::microseconds(1))
+        .context("RA-BACKUP-003")?;
+    let stamp = now.max(floor);
+    // Do not publish a folder outside the sortable four-digit year format.
+    anyhow::ensure!(chrono::Datelike::year(&stamp) <= 9999, "RA-BACKUP-003");
+    Ok(stamp)
+}
 
 fn managed(path: &Path) -> Option<Files> {
     read_manifest(path, false)
@@ -61,12 +95,8 @@ fn managed(path: &Path) -> Option<Files> {
 
 fn read_manifest(path: &Path, legacy: bool) -> Option<Files> {
     let name = path.file_name()?.to_str()?;
-    let stamp = name.strip_prefix(if legacy { "auto-" } else { "auto-v2-" })?;
-    let (date, phase) = stamp.rsplit_once('-')?;
-    if !matches!(phase, "before" | "during" | "after")
-        || chrono::NaiveDateTime::parse_from_str(date, "%Y%m%d-%H%M%S-%6f").is_err()
-        || !is_plain_layout_directory(path)
-    {
+    let (_, phase) = parse_snapshot_name(name, legacy)?;
+    if !is_plain_layout_directory(path) {
         return None;
     }
     let manifest = path.join("manifest.json");
@@ -159,6 +189,15 @@ fn rotate(dest: &Path, current: &Path, phase: &str, mut older: Vec<PathBuf>) -> 
 }
 
 fn snapshot(profile: &Path, dest: &Path, phase: &str) -> Result<String> {
+    snapshot_with_clock(profile, dest, phase, || chrono::Utc::now().naive_utc())
+}
+
+fn snapshot_with_clock(
+    profile: &Path,
+    dest: &Path,
+    phase: &str,
+    now: impl FnOnce() -> chrono::NaiveDateTime,
+) -> Result<String> {
     let files = inventory(profile)?;
     if files.is_empty() {
         return Ok("no-save".into());
@@ -220,7 +259,7 @@ fn snapshot(profile: &Path, dest: &Path, phase: &str) -> Result<String> {
     }
     let name = format!(
         "auto-v2-{}-{}",
-        chrono::Utc::now().format("%Y%m%d-%H%M%S-%6f"),
+        next_stamp(now(), older.last().map(PathBuf::as_path))?.format(STAMP_FORMAT),
         phase
     );
     let mut manifest = File::create_new(temp.path().join("manifest.json"))?;
@@ -387,6 +426,68 @@ mod tests {
             assert_eq!(fs::read(dest.join(name).join("slot")).unwrap(), b"safe");
         }
     }
+    #[test]
+    fn equal_timestamps_reuse_last_save_at_next_session_start() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path().join("profile");
+        let dest = tmp.path().join("backup");
+        fs::create_dir_all(root.join("saves"))?;
+        let fixed = chrono::NaiveDate::from_ymd_opt(2026, 12, 18)
+            .unwrap()
+            .and_hms_micro_opt(23, 59, 59, 999_999)
+            .unwrap();
+        let take = |phase| snapshot_with_clock(&root, &dest, phase, || fixed);
+        fs::write(root.join("saves/slot"), b"one")?;
+        take("during")?;
+        fs::write(root.join("saves/slot"), b"two")?;
+        let latest = take("after")?;
+        let path = Path::new(latest.strip_prefix("verified ").unwrap());
+        assert!(take("before")?.starts_with("unchanged"));
+        assert_eq!(
+            fs::read_to_string(dest.join(PIN))?,
+            path.file_name().unwrap().to_string_lossy()
+        );
+        assert_eq!(
+            fs::read_dir(&dest)?
+                .flatten()
+                .filter(|e| managed(&e.path()).is_some())
+                .count(),
+            2
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn clock_rollback_and_repeated_ticks_keep_start_and_latest_two() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path().join("profile");
+        let dest = tmp.path().join("backup");
+        fs::create_dir_all(root.join("saves"))?;
+        let start = chrono::NaiveDate::from_ymd_opt(2026, 12, 18)
+            .unwrap()
+            .and_hms_opt(12, 0, 0)
+            .unwrap();
+        for (i, offset) in [0, -5, -5, -10, -20, -21].into_iter().enumerate() {
+            fs::write(root.join("saves/slot"), [i as u8])?;
+            let phase = if i == 0 { "before" } else { "during" };
+            snapshot_with_clock(&root, &dest, phase, || {
+                start + chrono::Duration::seconds(offset)
+            })?;
+        }
+        let mut paths: Vec<_> = fs::read_dir(&dest)?
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| managed(p).is_some())
+            .collect();
+        paths.sort();
+        let kept: Vec<_> = paths
+            .iter()
+            .map(|p| fs::read(p.join(SAVE_PROFILE).join("saves/slot")).unwrap()[0])
+            .collect();
+        assert_eq!(kept, [0, 4, 5]);
+        Ok(())
+    }
+
     #[test]
     fn rotation_skips_user_additions_and_corrupt_copies() {
         let tmp = tempfile::tempdir().unwrap();

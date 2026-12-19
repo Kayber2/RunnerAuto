@@ -168,3 +168,9 @@ As atribuições desta seção identificam o projeto principal e não pretendem 
 ## 11. Limites da integração de launchers nativos
 
 Para Project-Kovak e SHADDER, os botões **JOGAR** e **EDITAR OPÇÕES** abrem a interface gráfica oficial do próprio projeto. Presets e opções originais são editados e salvos no launcher upstream; o RunnerAuto não injeta argumentos genéricos nem altera arquivos nativos de configuração. A detecção/encerramento de processos usa a árvore do launcher e, quando já configurada, a pasta do jogo registrada no RunnerAuto.
+
+## 12. VODKA RDNA
+
+[VGLALALA e colaboradores](https://github.com/VGLALALA/vodka-rdna) mantêm o fork para Radeon do [VODKA de skuza-oss](https://github.com/skuza-oss/vodka). Consulte a [licença GPL-3.0](https://github.com/VGLALALA/vodka-rdna/blob/main/LICENSE), o código da tag correspondente e os avisos de terceiros incluídos na [release](https://github.com/VGLALALA/vodka-rdna/releases).
+
+O RunnerAuto usa a interface de linha de comando e baixa os pacotes separadamente. O código do motor, os shaders e os binários de terceiros não integram esta distribuição. Os shaders vêm do pacote Windows do VODKA v0.7.7. O Agility SDK da Microsoft, o FidelityFX da AMD e o SDL3 mantêm seus próprios termos e avisos.

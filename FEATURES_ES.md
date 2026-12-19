@@ -2,7 +2,7 @@
 
 [Português (Brasil)](FEATURES.md) · [English (United States)](FEATURES_EN.md) · **Español (España)**
 
-**Versión 1.0.0 · Aplicación de escritorio de código abierto · Rust · MIT**
+**Versión 1.1.0 · Aplicación de escritorio de código abierto · Rust · MIT**
 
 RunnerAuto centraliza el descubrimiento, la instalación, la actualización, la configuración y la ejecución de proyectos de juegos. Su objetivo es simplificar tareas que normalmente requieren descargas manuales, edición de archivos de configuración y el uso de varios lanzadores independientes.
 
@@ -12,7 +12,7 @@ RunnerAuto centraliza el descubrimiento, la instalación, la actualización, la 
 
 | Área | Qué ofrece RunnerAuto |
 | --- | --- |
-| Catálogo | Nueve proyectos integrados, selección de versiones y filtros de hardware |
+| Catálogo | Diez proyectos integrados, selección de versiones y filtros de hardware |
 | Instalación | Descargas, extracción, validación de integridad y organización de archivos |
 | Biblioteca local | Gestión de instalaciones, ejecución, perfiles, partidas guardadas y caché |
 | Configuración gráfica | Perfiles rápidos y editores específicos de cada motor |
@@ -25,7 +25,7 @@ RunnerAuto centraliza el descubrimiento, la instalación, la actualización, la 
 
 ## Gestión y recuperación
 
-- Recuperación de partidas entre versiones por fecha y hora; elección independiente entre reutilizar la caché anterior o empezar con una caché limpia en los nueve proyectos. Se conservan las copias existentes; la compatibilidad depende del juego.
+- Recuperación de partidas entre versiones por fecha y hora; elección independiente entre reutilizar la caché anterior o empezar con una caché limpia en los diez proyectos. Se conservan las copias existentes; la compatibilidad depende del juego.
 - Verificación de copias antes de jugar, cada cinco minutos durante la sesión y al finalizar; se omiten datos sin cambios y se registran resultados en `save-backup.log`.
 - Copias separadas en `Backup/Save` y `Backup/Preset` por GPU, proyecto y versión; migración sin fusionar copias en conflicto.
 - Ordenación por espacio utilizado y categorías Cache, Game Cache, Data, Project, Logs, Download y Backup.
@@ -65,6 +65,7 @@ RunnerAuto centraliza el descubrimiento, la instalación, la actualización, la 
 | Larp AMD | AMD Radeon | Instalación, configuración y ejecución de la familia Larp |
 | MiniXS | Windows x64 · AMD / NVIDIA | Motor directo `MiniXS.exe` |
 | VODKA | Windows x64 · NVIDIA; AMD RDNA2+ experimental; vía Intel Arc prevista en el código | Motor directo `vodka.exe`; requiere AVX2 |
+| [VODKA RDNA](https://github.com/VGLALALA/vodka-rdna/releases) | Windows x64 · AMD Radeon RDNA2+ · AVX2 | VGLALALA · `vodka-rdna-win64.zip` · FSR · Agility SDK 1.620.2 |
 | Sherex AMD | Windows x64 · AMD Radeon | Perfil propio y script de ejecución sin lanzador |
 | JAXE | Windows · AMD Radeon, con referencia a RDNA2+ | Motor directo `jaxe.exe` |
 | Project-Kovak | Windows x64 · NVIDIA / AMD; Radeon experimental | Motor directo `kovak.exe` |
@@ -246,7 +247,7 @@ El diagnóstico utiliza los datos observables por la aplicación y no promete id
 
 ## 12. Arquitectura y mantenimiento del código fuente
 
-- `port_manager.rs`: registro común de fuentes y adaptadores de los nueve proyectos, consulta de versiones, detección de instalaciones e hilo de instalación compartido; conserva los formatos de registro y la preparación de SDK y runtimes existentes. La unificación completa del ciclo de actualización y reversión sigue siendo incremental.
+- `port_manager.rs`: registro común de fuentes y adaptadores de los diez proyectos, consulta de versiones, detección de instalaciones e hilo de instalación compartido; conserva los formatos de registro y la preparación de SDK y runtimes existentes. La unificación completa del ciclo de actualización y reversión sigue siendo incremental.
 - Código Rust con integraciones modulares, registro central de proyectos y adaptadores de motores.
 - Descargas, instalaciones y otras tareas pesadas en hilos de trabajo en los flujos implementados.
 - Catálogos JSON de localización cargados por idioma bajo demanda, con validación en `build.rs`.

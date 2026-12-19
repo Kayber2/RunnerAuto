@@ -99,6 +99,24 @@ pub const EXTERNAL_PROJECTS: &[ProjectIntegration] = &[
         supports_preset_exchange: true,
     },
     ProjectIntegration {
+        id: "vodka-rdna",
+        upstream_id: "VGLALALA/vodka-rdna",
+        project: HomeProjectCard::VodkaRdna,
+        install_folder: "VODKA-RDNA",
+        executable: "vodka.exe",
+        repository: "VGLALALA/vodka-rdna",
+        repository_url: "https://github.com/VGLALALA/vodka-rdna",
+        releases_url: "https://github.com/VGLALALA/vodka-rdna/releases",
+        alternative_releases_url: None,
+        forgejo_sources: &[],
+        supported_gpus: AMD_ONLY,
+        game_path_mode: GamePathMode::Directory,
+        settings_adapter: SettingsAdapter::VodkaIni,
+        supports_save_management: true,
+        supports_cache_management: true,
+        supports_preset_exchange: true,
+    },
+    ProjectIntegration {
         id: "sherex-amd",
         upstream_id: "lyrio4148-code/sherex-amd",
         project: HomeProjectCard::SherexAmd,
@@ -177,6 +195,7 @@ pub fn package_name_matches(project: HomeProjectCard, name: &str) -> bool {
     let name = name.to_ascii_lowercase();
     match project {
         HomeProjectCard::MiniXs => name == "minixs.exe",
+        HomeProjectCard::VodkaRdna => name == "vodka-rdna-win64.zip",
         HomeProjectCard::Vodka => name == "vodka-win64.zip",
         HomeProjectCard::SherexAmd => name.starts_with("sherex-amd-") && name.ends_with("-win64.zip") && !name.contains("-nvidia"),
         HomeProjectCard::Jaxe => name.starts_with("jaxe-v") && name.ends_with(".zip") && !name.contains("source"),

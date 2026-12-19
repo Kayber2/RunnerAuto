@@ -61,6 +61,9 @@ mod edge_docking;
 mod port_bundle;
 mod integrations;
 mod vodka_catalog;
+mod rdna_preset;
+#[cfg(any(windows,test))]
+mod rdna;
 mod jaxe_catalog;
 mod minixs_catalog;
 mod native_catalog;
@@ -80,7 +83,7 @@ use port_bundle::{ConfigurationSource, PortBundle, PortBundleEntry};
 const GITHUB_API: &str = "https://api.github.com/repos";
 const RUNNERAUTO_REPOSITORY_URL: &str = "https://github.com/Kayber2/RunnerAuto";
 const RUNNERAUTO_LICENSE_URL: &str = "https://github.com/Kayber2/RunnerAuto/blob/main/LICENSE.md";
-const USER_AGENT: &str = "RunnerAuto/1.0.0 (+https://github.com/Kayber2/RunnerAuto)";
+const USER_AGENT: &str = concat!("RunnerAuto/", env!("CARGO_PKG_VERSION"), " (+https://github.com/Kayber2/RunnerAuto)");
 /// Página pública de apoio do projeto. O botão e o atalho no cabeçalho abrem esta URL.
 const KOFI_URL: Option<&str> = Some("https://ko-fi.com/runnerauto");
 
@@ -589,6 +592,7 @@ fn card_background_bytes(card: HomeProjectCard) -> &'static [u8] {
         HomeProjectCard::LarpAmd => include_bytes!("../assets/cards/larp_amd.png"),
         HomeProjectCard::MiniXs => include_bytes!("../assets/cards/minixs.png"),
         HomeProjectCard::Vodka => include_bytes!("../assets/cards/vodka.png"),
+        HomeProjectCard::VodkaRdna => include_bytes!("../assets/cards/vodka_rdna.png"),
         HomeProjectCard::SherexAmd => include_bytes!("../assets/cards/sherex_amd.png"),
         HomeProjectCard::Jaxe => include_bytes!("../assets/cards/jaxe.png"),
         HomeProjectCard::ProjectKovak => include_bytes!("../assets/cards/project_kovak.png"),
@@ -759,6 +763,7 @@ enum HomeProjectCard {
     LarpAmd,
     MiniXs,
     Vodka,
+    VodkaRdna,
     SherexAmd,
     Jaxe,
     ProjectKovak,
@@ -777,6 +782,7 @@ impl<'de> Deserialize<'de> for HomeProjectCard {
             "LarpAmd" => Self::LarpAmd,
             "MiniXs" => Self::MiniXs,
             "Vodka" => Self::Vodka,
+            "VodkaRdna" => Self::VodkaRdna,
             "SherexAmd" => Self::SherexAmd,
             "Jaxe" => Self::Jaxe,
             "ProjectKovak" => Self::ProjectKovak,
@@ -792,7 +798,7 @@ impl HomeProjectCard {
     /// Origens alternativas verificadas do runtime, não launchers gráficos.
     fn alternative_releases_url(self) -> Option<&'static str> { port_manager::port(self).and_then(|entry| entry.alternative) }
 
-    const ALL: [Self; 9] = [Self::LarpCity, Self::LarpNeo, Self::LarpAmd, Self::MiniXs, Self::Vodka, Self::SherexAmd, Self::Jaxe, Self::ProjectKovak, Self::Shadder];
+    const ALL: [Self; 10] = [Self::LarpCity, Self::LarpNeo, Self::LarpAmd, Self::MiniXs, Self::Vodka, Self::VodkaRdna, Self::SherexAmd, Self::Jaxe, Self::ProjectKovak, Self::Shadder];
 
     fn filtered(filter: u8) -> Vec<Self> {
         Self::ALL.into_iter().filter(|card| project_gpu_filter_matches(*card, filter)).collect()
@@ -805,6 +811,7 @@ impl HomeProjectCard {
             Self::LarpAmd => "larp_amd",
             Self::MiniXs => "minixs",
             Self::Vodka => "vodka",
+            Self::VodkaRdna => "vodka_rdna",
             Self::SherexAmd => "sherex_amd",
             Self::Jaxe => "jaxe",
             Self::ProjectKovak => "project_kovak",
@@ -824,6 +831,7 @@ impl HomeProjectCard {
             Self::LarpAmd => "Larp AMD",
             Self::MiniXs => "MiniXS",
             Self::Vodka => "VODKA",
+            Self::VodkaRdna => "VODKA RDNA",
             Self::SherexAmd => "Sherex AMD",
             Self::Jaxe => "JAXE",
             Self::ProjectKovak => "Project-Kovak",
@@ -839,7 +847,7 @@ impl HomeProjectCard {
             Self::LarpAmd => "AMD",
             Self::MiniXs => i18n::tr(locale, "Motor", "Engine", "Motor"),
             Self::Vodka => "AMD · NVIDIA",
-            Self::SherexAmd => i18n::tr(locale, "Somente AMD", "AMD Only", "Solo AMD"),
+            Self::VodkaRdna | Self::SherexAmd => i18n::tr(locale, "Somente AMD", "AMD Only", "Solo AMD"),
             Self::Jaxe => i18n::tr(locale, "Somente AMD", "AMD Only", "Solo AMD"),
             Self::ProjectKovak => i18n::tr(locale, "AMD EXP. · NVIDIA", "AMD EXP. · NVIDIA", "AMD EXP. · NVIDIA"),
             Self::Shadder => i18n::tr(locale, "AMD · NVIDIA", "AMD · NVIDIA", "AMD · NVIDIA"),
@@ -852,7 +860,7 @@ impl HomeProjectCard {
             Self::LarpCity | Self::LarpNeo | Self::MiniXs => "AMD  /  NVIDIA",
             Self::LarpAmd => i18n::tr(locale, "Somente AMD", "AMD Only", "Solo AMD"),
             Self::Vodka => "AMD / NVIDIA",
-            Self::SherexAmd => "AMD Radeon",
+            Self::VodkaRdna | Self::SherexAmd => "AMD Radeon",
             Self::Jaxe => "AMD Radeon RX 6000+",
             Self::ProjectKovak => "NVIDIA · AMD EXPERIMENTAL",
             Self::Shadder => "AMD  /  NVIDIA",
@@ -865,12 +873,12 @@ impl HomeProjectCard {
             Self::LarpCity => Some(ProjectKind::LarpCity),
             Self::LarpNeo => Some(ProjectKind::LarpNeo),
             Self::LarpAmd => Some(ProjectKind::LarpAmd),
-            Self::MiniXs | Self::Vodka | Self::SherexAmd | Self::Jaxe | Self::ProjectKovak | Self::Shadder | Self::LegacyUnsupported => None,
+            Self::MiniXs | Self::Vodka | Self::VodkaRdna | Self::SherexAmd | Self::Jaxe | Self::ProjectKovak | Self::Shadder | Self::LegacyUnsupported => None,
         }
     }
 
     fn is_external_engine(self) -> bool {
-        matches!(self, Self::MiniXs | Self::Vodka | Self::SherexAmd | Self::Jaxe | Self::ProjectKovak | Self::Shadder)
+        matches!(self, Self::MiniXs | Self::Vodka | Self::VodkaRdna | Self::SherexAmd | Self::Jaxe | Self::ProjectKovak | Self::Shadder)
     }
 
     fn uses_native_launcher(self) -> bool {
@@ -1026,6 +1034,24 @@ struct ExternalEngineInstallation {
     /// Instalação externa apenas vinculada; o RunnerAuto nunca remove nem modifica seus arquivos.
     #[serde(default)]
     linked: bool,
+}
+
+/// Keep the RDNA manifest consistent with a manual folder selection. An explicit
+/// project folder wins over the global default, including on secondary drives.
+fn sync_rdna_game_path(record: &mut ExternalEngineInstallation, global: Option<&Path>) -> Result<()> {
+    if record.project != HomeProjectCard::VodkaRdna || record.linked { return Ok(()); }
+    let Some(folder) = record.game_dir.as_deref().and_then(setup_wizard::validate)
+        .or_else(|| global.and_then(setup_wizard::validate))
+        .or_else(|| record.game_executable.as_deref().and_then(setup_wizard::validate))
+        else { return Ok(()); };
+    let exe = folder.join("game_scarlett_master.exe");
+    if record.game_dir.as_ref() == Some(&folder) && record.game_executable.as_ref() == Some(&exe) {
+        return Ok(());
+    }
+    record.game_dir = Some(folder);
+    record.game_executable = Some(exe);
+    let manifest = record.path.join("runnerauto-engine.json");
+    integrations::atomic_write(&manifest, &serde_json::to_vec_pretty(record)?)
 }
 
 /// Resolve the same game directory for UI and launch, including older installations.
@@ -1358,6 +1384,8 @@ struct UserConfig {
     minixs_preset: EnginePreset,
     #[serde(default)]
     vodka_preset: EnginePreset,
+    #[serde(default)]
+    vodka_rdna_preset: EnginePreset,
     /// Motores externos instalados pelo RunnerAuto sem os respectivos launchers gráficos.
     #[serde(default)]
     external_engine_installations: Vec<ExternalEngineInstallation>,
@@ -1386,6 +1414,7 @@ impl UserConfig {
         match project {
             HomeProjectCard::MiniXs => self.minixs_preset.console,
             HomeProjectCard::Vodka => self.vodka_preset.console,
+            HomeProjectCard::VodkaRdna => self.vodka_rdna_preset.console,
             HomeProjectCard::Jaxe => if self.jaxe_preset.console == JaxeProfile::SeriesS { EngineConsoleMode::SeriesS } else { EngineConsoleMode::SeriesX },
             HomeProjectCard::SherexAmd => self.sherex_console,
             HomeProjectCard::ProjectKovak => self.kovak_console,
@@ -1397,6 +1426,7 @@ impl UserConfig {
         match project {
             HomeProjectCard::MiniXs => self.minixs_preset.console = console,
             HomeProjectCard::Vodka => self.vodka_preset.console = console,
+            HomeProjectCard::VodkaRdna => self.vodka_rdna_preset.console = console,
             HomeProjectCard::Jaxe => self.jaxe_preset.console = if console == EngineConsoleMode::SeriesS { JaxeProfile::SeriesS } else { JaxeProfile::SeriesX },
             HomeProjectCard::SherexAmd => self.sherex_console = console,
             HomeProjectCard::ProjectKovak => self.kovak_console = console,
@@ -1440,6 +1470,7 @@ impl Default for UserConfig {
             multi_card_glow_hover_enabled: true,
             minixs_preset: EnginePreset::default(),
             vodka_preset: EnginePreset::default(),
+            vodka_rdna_preset: EnginePreset::default(),
             external_engine_installations: Vec::new(),
             active_engine_path: None,
             graphics_preset_index: 0,
@@ -2479,6 +2510,7 @@ struct RunnerAutoApp {
     larp_neo_releases: Vec<GithubRelease>,
     minixs_releases: Vec<GithubRelease>,
     vodka_releases: Vec<GithubRelease>,
+    vodka_rdna_releases: Vec<GithubRelease>,
     sherex_releases: Vec<GithubRelease>,
     jaxe_releases: Vec<GithubRelease>,
     kovak_releases: Vec<GithubRelease>,
@@ -2791,6 +2823,14 @@ impl RunnerAutoApp {
         }
         // Um único cartão por motor e GPU: registros antigos de reinstalações ficam deduplicados.
         dedupe_external_engine_installations(&mut config.external_engine_installations, config.active_engine_path.as_deref());
+        // Repair incomplete records created before the RDNA folder fix.
+        if bootstrap && root_layout_error.is_none() {
+            for record in &mut config.external_engine_installations {
+                if let Err(err) = sync_rdna_game_path(record, config.game_root_dir.as_deref()) {
+                    eprintln!("RA-ENGINE-GAME-002: {err:#}");
+                }
+            }
+        }
         // O sistema-alvo é sempre o do computador onde o app roda.
         config.platform = if cfg!(target_os = "linux") { TargetOs::Linux } else { TargetOs::Windows };
         if bootstrap && config.game_root_dir.as_deref().and_then(setup_wizard::validate).is_some() { config.setup_completed = true; }
@@ -2835,6 +2875,7 @@ impl RunnerAutoApp {
             larp_neo_releases: Vec::new(),
             minixs_releases: Vec::new(),
             vodka_releases: Vec::new(),
+            vodka_rdna_releases: Vec::new(),
             sherex_releases: Vec::new(),
             jaxe_releases: Vec::new(),
             kovak_releases: Vec::new(),
@@ -3208,6 +3249,7 @@ impl RunnerAutoApp {
         let list = match project {
             HomeProjectCard::MiniXs => &self.minixs_releases,
             HomeProjectCard::Vodka => &self.vodka_releases,
+            HomeProjectCard::VodkaRdna => &self.vodka_rdna_releases,
             HomeProjectCard::SherexAmd => &self.sherex_releases,
             HomeProjectCard::Jaxe => &self.jaxe_releases,
             HomeProjectCard::ProjectKovak => &self.kovak_releases,
@@ -3291,10 +3333,14 @@ impl RunnerAutoApp {
             let _ = fs::write(record.path.join("game-dir.txt"), format!("{}\r\n", game_dir.display()));
         }
         for record in &mut self.config.external_engine_installations {
+            if record.project == HomeProjectCard::VodkaRdna && record.linked { continue; }
             let Some(integration) = project_registry::get(record.project) else { continue; };
             match integration.game_path_mode {
                 project_registry::GamePathMode::Directory => {
                     record.game_dir = Some(game_dir.clone());
+                    if record.project == HomeProjectCard::VodkaRdna {
+                        record.game_executable = Some(game_dir.join("game_scarlett_master.exe"));
+                    }
                     let _ = fs::write(record.path.join("game-dir.txt"), format!("{}\r\n", game_dir.display()));
                 }
                 project_registry::GamePathMode::Executable => {
@@ -3651,7 +3697,7 @@ impl RunnerAutoApp {
         let mut ready = self.config.external_engine_installations.iter().filter(|record| {
             record.executable.is_file() && self.external_engine_installation(record.project).is_some_and(|selected| selected.path == record.path) && match record.project {
                 HomeProjectCard::Jaxe => record.game_executable.as_ref().is_some_and(|game| game.is_file()),
-                HomeProjectCard::MiniXs | HomeProjectCard::SherexAmd => record.game_dir.as_ref().is_some_and(|dir| dir.join("game_scarlett_master.exe").is_file()),
+                HomeProjectCard::MiniXs | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd => record.game_dir.as_ref().is_some_and(|dir| dir.join("game_scarlett_master.exe").is_file()),
                 _ => false,
             }
         });
@@ -3818,6 +3864,7 @@ impl RunnerAutoApp {
         let preset = match project {
             HomeProjectCard::MiniXs => self.config.minixs_preset,
             HomeProjectCard::Vodka => self.config.vodka_preset,
+            HomeProjectCard::VodkaRdna => self.config.vodka_rdna_preset,
             HomeProjectCard::Jaxe => EnginePreset {
                 console: match self.config.jaxe_preset.console { JaxeProfile::SeriesS => EngineConsoleMode::SeriesS, JaxeProfile::SeriesX => EngineConsoleMode::SeriesX },
                 ..EnginePreset::default()
@@ -4170,6 +4217,7 @@ impl RunnerAutoApp {
                             match card {
                                 HomeProjectCard::MiniXs => self.minixs_releases = releases,
                                 HomeProjectCard::Vodka => self.vodka_releases = releases,
+                                HomeProjectCard::VodkaRdna => self.vodka_rdna_releases = releases,
                                 HomeProjectCard::SherexAmd => self.sherex_releases = releases,
                                 HomeProjectCard::Jaxe => self.jaxe_releases = releases,
                                 HomeProjectCard::ProjectKovak => self.kovak_releases = releases,
@@ -4199,7 +4247,12 @@ impl RunnerAutoApp {
                                 !(item.project == record.project && external_engine_record_gpu(item) == record_gpu)
                             });
                             let mut record = record.clone();
-                            if let Some(game_dir) = self.config.game_root_dir.clone().filter(|_| record.game_dir.is_none()) {
+                            if record.project == HomeProjectCard::VodkaRdna {
+                                if let Err(err) = sync_rdna_game_path(&mut record, self.config.game_root_dir.as_deref()) {
+                                    self.error_dialog = Some(format!("RA-ENGINE-GAME-002\n{err:#}"));
+                                }
+                                performance_profiles::invalidate(ctx);
+                            } else if let Some(game_dir) = self.config.game_root_dir.clone().filter(|_| record.game_dir.is_none()) {
                                 if matches!(record.project, HomeProjectCard::MiniXs | HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe) {
                                     record.game_dir = Some(game_dir.clone());
                                     if matches!(record.project, HomeProjectCard::Jaxe) { record.game_executable = Some(game_dir.join("game_scarlett_master.exe")); }
@@ -4208,7 +4261,7 @@ impl RunnerAutoApp {
                             }
                             self.config.external_engine_installations.push(record.clone());
                             dedupe_external_engine_installations(&mut self.config.external_engine_installations, Some(&record.path));
-                            if matches!(record.project, HomeProjectCard::MiniXs | HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe) {
+                            if matches!(record.project, HomeProjectCard::MiniXs | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe) {
                                 self.config.active_engine_path = Some(record.path.clone());
                                 self.selected_home_project = record.project;
                             }
@@ -4706,7 +4759,7 @@ impl RunnerAutoApp {
         } else {
             self.active_installation_index().and_then(|i| self.config.installations.get(i)).cloned()
         };
-        let managed_external = matches!(selected_external_project, Some(HomeProjectCard::MiniXs | HomeProjectCard::SherexAmd));
+        let managed_external = matches!(selected_external_project, Some(HomeProjectCard::MiniXs | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd));
         let jaxe_selected = selected_external_project == Some(HomeProjectCard::Jaxe);
         let direct_exe_engine_selected = jaxe_selected;
         let launch_supported = selected_external_project
@@ -5032,6 +5085,9 @@ impl RunnerAutoApp {
             HomeProjectCard::Vodka => {
                 text(at(0.39), "VODKA", style::CARD_WIDE, fit("VODKA", style::CARD_WIDE, 0.58), white);
             }
+            HomeProjectCard::VodkaRdna => {
+                text(at(0.39), "VODKA RDNA", style::CARD_WIDE, fit("VODKA RDNA", style::CARD_WIDE, 0.58), white);
+            }
             HomeProjectCard::SherexAmd => {
                 let size = fit("Sherex AMD", style::CARD_WIDE, 0.58);
                 text(at(0.39), "Sherex AMD", style::CARD_WIDE, size, white);
@@ -5162,7 +5218,7 @@ impl RunnerAutoApp {
         let (badge_fill, badge_ink) = match card {
             HomeProjectCard::LarpCity => (Color32::from_rgb(85, 48, 196), Color32::WHITE),
             HomeProjectCard::LarpNeo | HomeProjectCard::Vodka => (Color32::from_rgb(232, 147, 10), dark_ink),
-            HomeProjectCard::LarpAmd | HomeProjectCard::SherexAmd => (Color32::from_rgb(37, 196, 90), dark_ink),
+            HomeProjectCard::LarpAmd | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd => (Color32::from_rgb(37, 196, 90), dark_ink),
             HomeProjectCard::MiniXs => (Color32::from_rgb(10, 124, 204), Color32::WHITE),
             HomeProjectCard::Jaxe => (Color32::from_rgb(205, 70, 45), Color32::WHITE),
             HomeProjectCard::ProjectKovak => (Color32::from_rgb(33, 150, 93), Color32::WHITE),
@@ -6285,6 +6341,9 @@ impl RunnerAutoApp {
                     HomeProjectCard::Vodka => serde_json::to_value(EngineConfigPresetPayload {
                         kind: "engine-config".to_string(), settings: self.config.vodka_preset,
                     })?,
+                    HomeProjectCard::VodkaRdna => serde_json::to_value(rdna_preset::Portable::capture(
+                        &external_quick::settings_path(&self.config.install_root,record,GpuVendor::Amd)?,
+                        self.config.vodka_rdna_preset, record.path.join("nr/vodka_nr.dll").is_file())?)?,
                     HomeProjectCard::SherexAmd => serde_json::to_value(SherexPresetPayload {
                         kind: "sherex-settings".to_string(),
                         graphics_preset_index: self.config.sherex_graphics_preset_index,
@@ -6370,6 +6429,10 @@ impl RunnerAutoApp {
                 let record = self.config.external_engine_installations.iter().find(|item| &item.path == path)
                     .ok_or_else(|| anyhow::anyhow!("O projeto não está mais registrado."))?;
                 match record.project {
+                    HomeProjectCard::VodkaRdna => {
+                        let payload: rdna_preset::Portable = serde_json::from_value(document.payload.clone())?;
+                        payload.validate(record.path.join("nr/vodka_nr.dll").is_file())?;
+                    }
                     HomeProjectCard::MiniXs | HomeProjectCard::Vodka => {
                         let payload: EngineConfigPresetPayload<EnginePreset> = serde_json::from_value(document.payload.clone())
                             .context("A estrutura do preset de motor é inválida.")?;
@@ -6474,6 +6537,12 @@ impl RunnerAutoApp {
                     HomeProjectCard::Vodka => {
                         let payload: EngineConfigPresetPayload<EnginePreset> = serde_json::from_value(document.payload.clone())?;
                         self.config.vodka_preset = payload.settings;
+                    }
+                    HomeProjectCard::VodkaRdna => {
+                        let payload: rdna_preset::Portable = serde_json::from_value(document.payload.clone())?;
+                        let path = external_quick::settings_path(&self.config.install_root,&record,GpuVendor::Amd)?;
+                        payload.apply(&path,record.path.join("nr/vodka_nr.dll").is_file())?;
+                        self.config.vodka_rdna_preset = payload.settings;
                     }
                     HomeProjectCard::SherexAmd => {
                         let payload: SherexPresetPayload = serde_json::from_value(document.payload.clone())?;
@@ -7021,17 +7090,21 @@ impl RunnerAutoApp {
         };
         let mut ini = ini::IniFile::parse(&original);
         let mut changed = false;
-        let mut console = self.config.vodka_preset.console;
+        let mut console = self.config.engine_console(record.project);
         ui.label(self.tr_source("Console profile"));
         ui.horizontal(|ui| {
             ui.selectable_value(&mut console, EngineConsoleMode::SeriesS, "Series S");
             ui.selectable_value(&mut console, EngineConsoleMode::SeriesX, "Series X");
         });
-        if console != self.config.vodka_preset.console {
-            self.config.vodka_preset.console = console;
+        if console != self.config.engine_console(record.project) {
+            self.config.set_engine_console(record.project, console);
             save_config(&self.config);
         }
-        ui.label(self.tr_source("Native catalog v0.7.6 — compatibility depends on version, GPU and runtimes. Values in English are original identifiers."));
+        let rdna = record.project == HomeProjectCard::VodkaRdna;
+        if rdna {
+            ui.label(self.tr("VODKA RDNA · FSR até 2x. O pacote neural é opcional.", "VODKA RDNA · FSR up to 2x. The neural package is optional.", "VODKA RDNA · FSR hasta 2x. El paquete neuronal es opcional."));
+        } else { ui.label(self.tr_source("Native catalog v0.7.6 — compatibility depends on version, GPU and runtimes. Values in English are original identifiers.")); }
+        let catalog = vodka_catalog::options(rdna, record.path.join("nr/vodka_nr.dll").is_file());
         ui.label(self.tr_source("Installed version: {version}").replace("{version}", &record.version));
         let pal = self.pal;
         let groups: Vec<String> = native_catalog::GROUPS.iter().map(|name| self.tr_source(name)).collect();
@@ -7041,7 +7114,7 @@ impl RunnerAutoApp {
         let group_for = |key: &str, section: &str| -> usize { if section == "untested" { 5 } else if key.starts_with("upscaler") || key.starts_with("frame_generat") || key.starts_with("neural_") || key.starts_with("frame_warp") || matches!(key, "reflex" | "ray_reconstruction") { 1 } else if matches!(key, "texture_detail" | "draw_scale" | "crowd_density" | "traffic_density") { 2 } else if matches!(key, "depth_of_field" | "first_person" | "first_person_fov" | "vignette" | "aim_vignette" | "dark_edges" | "heat_haze" | "motion_blur") { 3 } else if key.starts_with("hdr") || matches!(key, "display_mode" | "frame_rate" | "gamma" | "panel_scale") { 0 } else { 4 } };
         let mut counts = [0usize; 6];
         counts[0] = 1;
-        for &(key, section, _) in vodka_catalog::OPTIONS { counts[group_for(key, section)] += 1; }
+        for &(key, section, _) in &catalog { counts[group_for(key, section)] += 1; }
         ui.add_space(style::SP_MD);
         egui::ScrollArea::horizontal().id_salt("vodka-category-tabs").auto_shrink([false, true]).show(ui, |ui| {
             ui.horizontal(|ui| {
@@ -7078,10 +7151,10 @@ impl RunnerAutoApp {
                 });
                 ui.add_space(style::SP_SM);
                 if next != current {
-                    if let Err(e) = integrations::atomic_write(&resolution_path, next.as_bytes()) { self.error_dialog = Some(format!("VODKA: {e:#}")); }
+                    if let Err(e) = integrations::atomic_write(&resolution_path, next.as_bytes()) { self.error_dialog = Some(format!("{}: {e:#}",record.project.label())); }
                 }
             }
-            for &(key, section, choices) in vodka_catalog::OPTIONS {
+            for &(key, section, choices) in &catalog {
                 if group_for(key, section) != tab { continue; }
                 let raw_label = key.replace('_', " ");
                 let label = self.tr_source(&raw_label);
@@ -7103,32 +7176,32 @@ impl RunnerAutoApp {
                             let generator = ini.get("frame_generator").unwrap_or_else(|| "default".into());
                             let caps = self.caps_for(gpu);
                             for &value in choices {
-                                let allowed = external_quick::allows(HomeProjectCard::Vodka, key, value, &generator, caps);
+                                let allowed = external_quick::allows(record.project, key, value, &generator, caps);
                                 if !allowed && key != "frame_generation" { continue; }
                                 if gpu != GpuVendor::Nvidia && (value == "dlss" || (matches!(key, "reflex" | "frame_warp" | "neural_rendering" | "ray_reconstruction") && value != "off")) { continue; }
                                 let mut option = style::SelectOption::new(value.to_string(), i18n::translate_option_value(self.locale, value));
-                                if external_quick::needs_mfg_runtime(HomeProjectCard::Vodka, key, value, &generator, caps) {
+                                if external_quick::needs_mfg_runtime(record.project, key, value, &generator, caps) {
                                     option = option.description(i18n::ui_text(self.locale, "profile.mfg_runtime"));
-                                } else if external_quick::experimental_cap(HomeProjectCard::Vodka, key, value) {
+                                } else if external_quick::experimental_cap(record.project, key, value) {
                                     option = option.description(i18n::ui_text(self.locale, "profile.experimental_cap"));
                                 }
                                 options.push(if allowed { option } else { option.unavailable(external_quick::vodka_fg_unavailable_reason(&generator, caps, self.locale)) });
                             }
                             let selected_label = i18n::translate_option_value(self.locale, &current);
                             let (response, _) = style::select_menu(ui, &pal, ("vodka_native", key), &mut next, &selected_label, &options, style::SELECT_WIDTH);
-                            if key == "frame_generation" {
+                            if !rdna && key == "frame_generation" {
                                 response.on_hover_text(self.tr_source("VODKA 0.7.6: native maximum 4x; FSR and XeSS on AMD, 2x. 8x is not available in this version."));
                             }
                         });
                     });
                 });
-                if next != current { external_quick::set(&mut ini, key, &next, section); external_quick::normalize(&mut ini, HomeProjectCard::Vodka, key, &next, self.caps_for(gpu)); changed = true; }
+                if next != current { external_quick::set(&mut ini, key, &next, section); external_quick::normalize(&mut ini, record.project, key, &next, self.caps_for(gpu)); changed = true; }
                 ui.add_space(style::SP_SM);
             }
         });
         if changed {
             let result = integrations::atomic_write(&path, ini.to_text().as_bytes()).and_then(|_| integrations::atomic_write(&marker, b"native"));
-            match result { Ok(()) => { self.status = format!("VODKA: {}", self.tr_source("Native configuration saved.")); performance_profiles::invalidate(ui.ctx()); }, Err(e) => self.error_dialog = Some(format!("VODKA: {e:#}")) }
+            match result { Ok(()) => { self.status = format!("{}: {}",record.project.label(), self.tr_source("Native configuration saved.")); performance_profiles::invalidate(ui.ctx()); }, Err(e) => self.error_dialog = Some(format!("{}: {e:#}",record.project.label())) }
         }
     }
 
@@ -7175,7 +7248,7 @@ impl RunnerAutoApp {
                     });
                 });
                 ui.add_space(style::SP_MD);
-                if record.project == HomeProjectCard::Vodka {
+                if matches!(record.project, HomeProjectCard::Vodka | HomeProjectCard::VodkaRdna) {
                     self.draw_vodka_native_settings(ui, &record);
                 } else if record.project == HomeProjectCard::Jaxe {
                     self.draw_jaxe_native_settings(ui, &record);
@@ -8877,9 +8950,9 @@ impl RunnerAutoApp {
                     ui.label(style::caps(&pal, self.tr("Fontes dos projetos", "Project sources", "Fuentes de los proyectos")));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.label(RichText::new(self.tr(
-                            "9 fontes de projetos · versões consultadas sob demanda",
-                            "9 project sources · versions checked on demand",
-                            "9 fuentes de proyectos · versiones consultadas bajo demanda",
+                            "10 fontes de projetos · versões consultadas sob demanda",
+                            "10 project sources · versions checked on demand",
+                            "10 fuentes de proyectos · versiones consultadas bajo demanda",
                         )).font(style::sans(12.0)).color(pal.text_secondary));
                     });
                 });
@@ -10868,7 +10941,7 @@ fn external_engine_is_compatible(project: HomeProjectCard, platform: TargetOs, g
         return false;
     }
     // O VODKA depende de AVX2; os demais projetos não recebem essa restrição adicional.
-    if project == HomeProjectCard::Vodka && !avx2 {
+    if matches!(project, HomeProjectCard::Vodka | HomeProjectCard::VodkaRdna) && !avx2 {
         return false;
     }
     true
@@ -10878,8 +10951,8 @@ fn external_engine_is_compatible(project: HomeProjectCard, platform: TargetOs, g
 /// documented generation requirement for explicitly recognized older models.
 fn external_engine_hardware_compatible(project: HomeProjectCard, platform: TargetOs, gpu: GpuVendor, avx2: bool, names: &[String]) -> bool {
     if !external_engine_is_compatible(project, platform, gpu, avx2) { return false; }
-    if project == HomeProjectCard::Vodka && gpu == GpuVendor::Intel && !names.iter().any(|name| name.to_ascii_lowercase().contains("arc")) { return false; }
-    if matches!(project, HomeProjectCard::Vodka | HomeProjectCard::Jaxe) && gpu == GpuVendor::Amd {
+    if matches!(project, HomeProjectCard::Vodka | HomeProjectCard::VodkaRdna) && gpu == GpuVendor::Intel && !names.iter().any(|name| name.to_ascii_lowercase().contains("arc")) { return false; }
+    if matches!(project, HomeProjectCard::Vodka | HomeProjectCard::VodkaRdna | HomeProjectCard::Jaxe) && gpu == GpuVendor::Amd {
         let known_new = vodka_amd_gpu_is_rdna2_plus(names);
         let known_old = !known_new && names.iter().any(|name| {
             let name = name.to_ascii_lowercase().replace('-', " ");
@@ -10892,7 +10965,7 @@ fn external_engine_hardware_compatible(project: HomeProjectCard, platform: Targe
 
 /// Normalize only the effective runtime settings, not the persisted user preset.
 fn effective_engine_preset(project: HomeProjectCard, gpu: GpuVendor, mut preset: EnginePreset) -> EnginePreset {
-    if project == HomeProjectCard::Vodka && gpu != GpuVendor::Nvidia {
+    if matches!(project, HomeProjectCard::Vodka | HomeProjectCard::VodkaRdna) && gpu != GpuVendor::Nvidia {
         if preset.upscaler == EngineUpscalerMode::Native { preset.upscaler = EngineUpscalerMode::Auto; }
     }
     preset
@@ -10904,6 +10977,7 @@ fn external_engine_gpu_group(project: HomeProjectCard, gpu: GpuVendor) -> Result
             HomeProjectCard::Jaxe => "JAXE requer GPU AMD Radeon RX 6000 ou mais recente.",
             HomeProjectCard::MiniXs => "MiniXS requer GPU AMD ou NVIDIA.",
             HomeProjectCard::Vodka => "VODKA requer NVIDIA ou Radeon RDNA2+, Windows x64 e CPU com AVX2.",
+            HomeProjectCard::VodkaRdna => "VODKA RDNA · Windows x64 · AVX2 · AMD RDNA2+",
             HomeProjectCard::SherexAmd => "Sherex AMD requer GPU AMD Radeon.",
             HomeProjectCard::ProjectKovak | HomeProjectCard::Shadder => "Este projeto não declara compatibilidade com a GPU selecionada.",
             _ => "Este projeto não utiliza um motor CLI externo.",
@@ -11297,8 +11371,9 @@ fn install_external_engine_package(project: HomeProjectCard, source: &Path, root
             fs::copy(source, &target).context("Não foi possível copiar MiniXS.exe para a pasta do motor.")?;
             target
         }
-        HomeProjectCard::Vodka => {
-            if source.extension().and_then(|x| x.to_str()).map(|x| !x.eq_ignore_ascii_case("zip")).unwrap_or(true) {
+        HomeProjectCard::Vodka | HomeProjectCard::VodkaRdna => {
+            if !source.file_name().and_then(|n| n.to_str()).is_some_and(|n| project_registry::package_name_matches(project,n)) {
+                if project == HomeProjectCard::VodkaRdna { bail!("VODKA RDNA: vodka-rdna-win64.zip"); }
                 bail!("Para VODKA, selecione o pacote vodka-win64.zip.");
             }
             extract_zip_safe(source, &destination).context("Não foi possível extrair o pacote VODKA.")?;
@@ -11308,12 +11383,12 @@ fn install_external_engine_package(project: HomeProjectCard, source: &Path, root
                 .filter_map(|entry| entry.ok())
                 .find(|entry| entry.file_type().is_file() && entry.file_name().to_string_lossy().eq_ignore_ascii_case("vodka.exe"))
                 .map(|entry| entry.path().to_path_buf())
-                .context("O ZIP selecionado não contém vodka.exe. Selecione o pacote de runtime vodka-win64.zip.")?;
+                .context("O ZIP selecionado não contém vodka.exe. Selecione o pacote de runtime ZIP.")?;
             let target = flatten_vodka_package_tree(&destination, &discovered)?;
             let mut file = File::open(&target).context("Não foi possível abrir vodka.exe após extrair o pacote.")?;
             let mut signature = [0u8; 2];
             file.read_exact(&mut signature).context("vodka.exe está vazio ou truncado.")?;
-            if &signature != b"MZ" { bail!("vodka.exe não possui assinatura PE válida. Verifique o asset vodka-win64.zip da release oficial."); }
+            if &signature != b"MZ" { bail!("vodka.exe não possui assinatura PE válida. Verifique o asset ZIP da release oficial."); }
             target
         }
         HomeProjectCard::SherexAmd => {
@@ -11485,7 +11560,7 @@ fn uninstall_external_engine_installation(record: &ExternalEngineInstallation, r
 
     let install = external_engine_as_installation(record,root);
     removal::prepare_cache(&install,options.clear_cache)?;
-    if record.project == HomeProjectCard::Vodka {
+    if matches!(record.project, HomeProjectCard::Vodka | HomeProjectCard::VodkaRdna) {
         sdk_cache::prepare_removal(&target,path_gpu,options.remove_sdk)?;
     }
     fs::remove_dir_all(&target).with_context(|| format!("Não foi possível remover {}", target.display()))?;
@@ -11495,6 +11570,7 @@ fn uninstall_external_engine_installation(record: &ExternalEngineInstallation, r
 }
 
 fn engine_release_supported_for_gpu(project: HomeProjectCard, gpu: GpuVendor, release: &GithubRelease) -> bool {
+    if project == HomeProjectCard::VodkaRdna { return gpu == GpuVendor::Amd; }
     if project != HomeProjectCard::Vodka { return true; }
     match gpu {
         GpuVendor::Nvidia => true,
@@ -11744,21 +11820,21 @@ fn migrate_legacy_port_layout(
     migrate_engine_container_children(&legacy_engines, &ports_root, detected_gpu, &mut remaps)?;
 
     // Migra o layout anterior ports/<motor>/<versão> para ports/<GPU>/<motor>/<versão>.
-    for engine_root in [ports_root.join("MiniXS"), ports_root.join("VODKA"), ports_root.join("Sherex-AMD"), ports_root.join("JAXE"), ports_root.join("Project-Kovak"), ports_root.join("SHADDER")] {
+    for engine_root in [ports_root.join("MiniXS"), ports_root.join("VODKA"), ports_root.join("VODKA-RDNA"), ports_root.join("Sherex-AMD"), ports_root.join("JAXE"), ports_root.join("Project-Kovak"), ports_root.join("SHADDER")] {
         migrate_one_engine_container(&engine_root, &ports_root, detected_gpu, &mut remaps)?;
     }
 
     // Organiza downloads CLI antigos que ainda não possuíam a categoria de GPU.
     let old_download_ports = root.join("Download").join("ports");
     if old_download_ports.is_dir() {
-        for (slug, project) in [("MiniXS", HomeProjectCard::MiniXs), ("VODKA", HomeProjectCard::Vodka), ("Sherex-AMD", HomeProjectCard::SherexAmd), ("JAXE", HomeProjectCard::Jaxe), ("Project-Kovak", HomeProjectCard::ProjectKovak), ("SHADDER", HomeProjectCard::Shadder)] {
+        for (slug, project) in [("MiniXS", HomeProjectCard::MiniXs), ("VODKA", HomeProjectCard::Vodka), ("VODKA-RDNA", HomeProjectCard::VodkaRdna), ("Sherex-AMD", HomeProjectCard::SherexAmd), ("JAXE", HomeProjectCard::Jaxe), ("Project-Kovak", HomeProjectCard::ProjectKovak), ("SHADDER", HomeProjectCard::Shadder)] {
             let old = old_download_ports.join(slug);
             if !old.is_dir() { continue; }
             let gpu = match project {
                 HomeProjectCard::MiniXs if matches!(detected_gpu, GpuVendor::Amd | GpuVendor::Nvidia) => detected_gpu,
                 HomeProjectCard::Vodka if matches!(detected_gpu, GpuVendor::Amd | GpuVendor::Nvidia | GpuVendor::Intel) => detected_gpu,
                 HomeProjectCard::Vodka => GpuVendor::Nvidia,
-                HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe => GpuVendor::Amd,
+                HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe => GpuVendor::Amd,
                 HomeProjectCard::ProjectKovak | HomeProjectCard::Shadder if matches!(detected_gpu, GpuVendor::Amd | GpuVendor::Nvidia) => detected_gpu,
                 _ => continue,
             };
@@ -11853,7 +11929,7 @@ fn migrate_legacy_port_layout(
             record.gpu = external_engine_record_gpu(record).or_else(|| match record.project {
                 HomeProjectCard::Vodka if matches!(detected_gpu, GpuVendor::Amd | GpuVendor::Nvidia | GpuVendor::Intel) => Some(detected_gpu),
                 HomeProjectCard::Vodka => Some(GpuVendor::Nvidia),
-                HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe => Some(GpuVendor::Amd),
+                HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe => Some(GpuVendor::Amd),
                 HomeProjectCard::ProjectKovak | HomeProjectCard::Shadder if matches!(detected_gpu, GpuVendor::Amd | GpuVendor::Nvidia) => Some(detected_gpu),
                 HomeProjectCard::MiniXs if matches!(detected_gpu, GpuVendor::Amd | GpuVendor::Nvidia) => Some(detected_gpu),
                 _ => None,
@@ -11878,7 +11954,7 @@ fn migrate_legacy_port_layout(
             record.gpu = external_engine_record_gpu(&record).or_else(|| match record.project {
                 HomeProjectCard::Vodka if matches!(detected_gpu, GpuVendor::Amd | GpuVendor::Nvidia | GpuVendor::Intel) => Some(detected_gpu),
                 HomeProjectCard::Vodka => Some(GpuVendor::Nvidia),
-                HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe => Some(GpuVendor::Amd),
+                HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe => Some(GpuVendor::Amd),
                 HomeProjectCard::ProjectKovak | HomeProjectCard::Shadder if matches!(detected_gpu, GpuVendor::Amd | GpuVendor::Nvidia) => Some(detected_gpu),
                 HomeProjectCard::MiniXs if matches!(detected_gpu, GpuVendor::Amd | GpuVendor::Nvidia) => Some(detected_gpu),
                 _ => None,
@@ -11908,6 +11984,7 @@ fn migrate_engine_container_children(
             HomeProjectCard::MiniXs
         } else if slug.eq_ignore_ascii_case("VODKA") {
             HomeProjectCard::Vodka
+        } else if slug.eq_ignore_ascii_case("VODKA-RDNA") { HomeProjectCard::VodkaRdna
         } else if slug.eq_ignore_ascii_case("Sherex-AMD") {
             HomeProjectCard::SherexAmd
         } else if slug.eq_ignore_ascii_case("JAXE") {
@@ -11921,7 +11998,7 @@ fn migrate_engine_container_children(
             HomeProjectCard::MiniXs if matches!(detected_gpu, GpuVendor::Amd | GpuVendor::Nvidia) => detected_gpu,
             HomeProjectCard::Vodka if matches!(detected_gpu, GpuVendor::Amd | GpuVendor::Nvidia | GpuVendor::Intel) => detected_gpu,
             HomeProjectCard::Vodka => GpuVendor::Nvidia,
-            HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe => GpuVendor::Amd,
+            HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe => GpuVendor::Amd,
             _ => {
                 let target = ports_root.join(&slug);
                 migrate_directory_children(&source, &target, remaps)?;
@@ -11948,7 +12025,8 @@ fn migrate_one_engine_container(
         HomeProjectCard::MiniXs
     } else if slug.eq_ignore_ascii_case("VODKA") {
         HomeProjectCard::Vodka
-    } else if slug.eq_ignore_ascii_case("Sherex-AMD") {
+    } else if slug.eq_ignore_ascii_case("VODKA-RDNA") { HomeProjectCard::VodkaRdna
+        } else if slug.eq_ignore_ascii_case("Sherex-AMD") {
         HomeProjectCard::SherexAmd
     } else if slug.eq_ignore_ascii_case("JAXE") {
         HomeProjectCard::Jaxe
@@ -11957,7 +12035,7 @@ fn migrate_one_engine_container(
         HomeProjectCard::MiniXs if matches!(detected_gpu, GpuVendor::Amd | GpuVendor::Nvidia) => detected_gpu,
         HomeProjectCard::Vodka if matches!(detected_gpu, GpuVendor::Amd | GpuVendor::Nvidia | GpuVendor::Intel) => detected_gpu,
         HomeProjectCard::Vodka => GpuVendor::Nvidia,
-        HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe => GpuVendor::Amd,
+        HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe => GpuVendor::Amd,
         _ => return Ok(()),
     };
     let group = external_engine_gpu_group(project, gpu)?;
@@ -13114,7 +13192,7 @@ mod release_compatibility_tests {
         let wide_card = 215.0;
         let five_cards_width = wide_card * 5.0 + 12.0 * 4.0;
         assert_eq!(RunnerAutoApp::project_gallery_columns_for_width(five_cards_width, wide_card, 12.0), 5);
-        assert_eq!(HomeProjectCard::ALL.len(), 9);
+        assert_eq!(HomeProjectCard::ALL.len(), 10);
         assert!(HomeProjectCard::ALL.contains(&HomeProjectCard::LarpAmd));
         assert!(HomeProjectCard::ALL.contains(&HomeProjectCard::MiniXs));
         assert!(HomeProjectCard::ALL.contains(&HomeProjectCard::Vodka));
@@ -13158,7 +13236,7 @@ mod release_compatibility_tests {
     fn external_console_defaults_and_persists_independently() {
         let mut config = UserConfig::default();
         let engines = [
-            HomeProjectCard::MiniXs, HomeProjectCard::Vodka, HomeProjectCard::Jaxe,
+            HomeProjectCard::MiniXs, HomeProjectCard::Vodka, HomeProjectCard::VodkaRdna, HomeProjectCard::Jaxe,
             HomeProjectCard::SherexAmd, HomeProjectCard::ProjectKovak, HomeProjectCard::Shadder,
         ];
         for project in engines { assert_eq!(config.engine_console(project), EngineConsoleMode::SeriesS); }

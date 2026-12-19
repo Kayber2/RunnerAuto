@@ -1,11 +1,11 @@
 {
   "schema_version": "1.0.0",
   "document_title": "GTA VI PC Port — Base de memória para filtros de RAM e VRAM",
-  "generated_at": "2026-12-15",
+  "generated_at": "2026-12-18",
   "language": "pt-BR",
   "scope": {
-    "description": "Inclui exclusivamente os nove projetos suportados no catálogo RunnerAuto.",
-    "project_count": 9,
+    "description": "Inclui exclusivamente os dez projetos suportados no catálogo RunnerAuto.",
+    "project_count": 10,
     "excludes_other_projects": true
   },
   "units_and_semantics": {
@@ -247,6 +247,23 @@
       "evidence_status": "reported_unverified",
       "evidence_source_id": "runnerauto_benchmarks_json",
       "metric_note": "Valores agregados da base de benchmarks; não são requisitos oficiais mínimos.",
+      "declared_vram_profiles_gb": [],
+      "declared_ram_profiles_gb": [],
+      "profile_evidence_source_id": null
+    },
+    {
+      "id": "vodka_rdna",
+      "name": "VODKA RDNA",
+      "repository_url": "https://github.com/VGLALALA/vodka-rdna",
+      "gpu_compatibility": {
+        "amd": "documented",
+        "nvidia": "unsupported"
+      },
+      "vram_used_gb": null,
+      "process_ram_gb": null,
+      "evidence_status": "insufficient_data",
+      "evidence_source_id": null,
+      "metric_note": "Sem medição de consumo de memória publicada para este teste.",
       "declared_vram_profiles_gb": [],
       "declared_ram_profiles_gb": [],
       "profile_evidence_source_id": null

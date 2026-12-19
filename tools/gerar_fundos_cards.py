@@ -131,3 +131,15 @@ img = stripe(img, (255, 385), (440, 110), 21, "256b0c", .55, soft=9)
 img = stripe(img, (405, 385), (500, 215), 16, "1c500a", .45, soft=10)
 save("vodka", img)
 
+
+# VODKA RDNA — variação Radeon do fundo VODKA, com faixas nos cantos.
+img = vertical([(0, "361122"), (.55, "1b101c"), (1, "100f18")])
+img = blend(img, "ae092a", glow(W, 20, 340, 235) * .55)
+for a,b,w,c,opacity in [
+    ((-12,138),(102,-12),24,"eb1639",.93),
+    ((-4,202),(63,113),9,"942447",.78),
+    ((312,382),(504,128),31,"e4133d",.85),
+    ((262,392),(451,141),9,"ff5124",.69),
+    ((399,394),(507,250),16,"8c153d",.66)]:
+    img = stripe(img,a,b,w,c,opacity,halo=.32)
+save("vodka_rdna",img)

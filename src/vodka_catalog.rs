@@ -125,3 +125,21 @@ pub const OPTIONS: &[(&str, &str, &[&str])] = &[
 ];
 
 pub const RESOLUTIONS: &[&str] = &["3840x2400", "3840x2160", "3440x1440", "2560x1600", "2560x1440", "1920x1200", "1920x1080", "1680x1050", "1664x936", "1280x800", "1280x720"];
+
+type OptionRow = (&'static str, &'static str, &'static [&'static str]);
+
+pub fn options(rdna: bool, neural: bool) -> Vec<OptionRow> {
+    OPTIONS.iter().copied().filter_map(|(key, section, values)| {
+        if !rdna { return Some((key, section, values)); }
+        let choices: &'static [&'static str] = match key {
+            "reflex" | "frame_warp" | "frame_warp_reach" | "ray_reconstruction" => return None,
+            "neural_rendering" | "neural_rendering_scale" if !neural => return None,
+            "upscaler" => &["off", "fsr"],
+            "frame_generator" => &["fsr"],
+            "frame_generation" => &["off", "2x"],
+            "frame_rate" => &["20","25","30","35","40","45","50","55","60"],
+            _ => values,
+        };
+        Some((key,section,choices))
+    }).collect()
+}

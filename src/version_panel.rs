@@ -205,7 +205,9 @@ impl RunnerAutoApp {
                 "Paquetes para NVIDIA, AMD y Linux / Proton.",
             ),
             _ => {
-                if project == HomeProjectCard::SherexAmd {
+                if project == HomeProjectCard::VodkaRdna {
+                    self.tr("Fork de VGLALALA para Radeon. Média de 41,6 FPS na RX 7900 XTX em 1080p, Series X, sem upscaling ou geração de quadros.", "Radeon fork by VGLALALA. Average of 41.6 FPS on RX 7900 XTX at 1080p, Series X, without upscaling or frame generation.", "Fork de VGLALALA para Radeon. Media de 41,6 FPS en RX 7900 XTX a 1080p, Series X, sin reescalado ni generación de fotogramas.")
+                } else if project == HomeProjectCard::SherexAmd {
                     self.tr(
                     "Projeto AMD derivado de VODKA; perfis e opções suportados são aplicados pelo RunnerAuto, sem abrir o launcher gráfico.",
                     "AMD project derived from VODKA; supported profiles and settings are applied by RunnerAuto without opening the graphical launcher.",
@@ -245,6 +247,7 @@ impl RunnerAutoApp {
                 "CLI engine installation is available only on Windows x64 in this version.",
                 "La instalación del motor CLI solo está disponible en Windows x64 en esta versión.",
             )),
+            (HomeProjectCard::VodkaRdna, _, _) => Some(self.tr("VODKA RDNA requer Windows x64, AVX2 e Radeon RDNA2+.", "VODKA RDNA requires Windows x64, AVX2 and Radeon RDNA2+.", "VODKA RDNA requiere Windows x64, AVX2 y Radeon RDNA2+.")),
             (HomeProjectCard::Vodka, _, GpuVendor::Nvidia) => Some(self.tr(
                 "VODKA exige CPU x64 com AVX2. Instalação bloqueada neste processador.",
                 "VODKA requires an x64 CPU with AVX2. Installation is blocked on this processor.",
@@ -743,6 +746,7 @@ mod unified_tests {
         }];
         app.minixs_releases = vec![release("MiniXS.exe")];
         app.vodka_releases = vec![release("vodka-win64.zip")];
+        app.vodka_rdna_releases = vec![release("vodka-rdna-win64.zip")];
         app.sherex_releases = vec![release("Sherex-AMD-2.5.28-win64.zip")];
         app.jaxe_releases = vec![release("jaxe-v2026.12.18.6.zip")];
         app.kovak_releases = vec![release("kovak-win64.zip")];
