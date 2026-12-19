@@ -1614,6 +1614,25 @@ fn sha256_file(path: &Path) -> Result<String> {
     Ok(hex::encode(hasher.finalize()))
 }
 
+fn integrity_message(locale: UiLocale, raw: String) -> String {
+    let mut lines = raw.lines();
+    if lines.next() != Some("RA-INTEGRITY-FAILED") { return raw; }
+    lines.next();
+    let mut message = format!("RA-INTEGRITY-FAILED\n{}",i18n::ui_text(locale,"Installation stopped. The package SHA-256 does not match the expected value."));
+    for line in lines {
+        let key = match line.split_once(": ") {
+            Some(("Pacote", value)) => ("Package: {value}", value),
+            Some(("SHA-256 esperado" | "SHA-256 oficial", value)) => ("Expected SHA-256: {value}", value),
+            Some(("SHA-256 calculado", value)) => ("Calculated SHA-256: {value}", value),
+            _ => { message.push('\n'); message.push_str(line); continue; }
+        };
+        message.push('\n');
+        message.push_str(&i18n::ui_message(locale,key.0,&[("value",key.1)]));
+    }
+    message
+}
+
+
 /// Exige uma fonte oficial de hash: digest estruturado da API ou sidecar da mesma release.
 /// A leitura e o cálculo ocorrem na thread de instalação, nunca na thread da UI egui.
 fn verify_release_asset_sha256(
@@ -1625,9 +1644,7 @@ fn verify_release_asset_sha256(
     tx: &Sender<WorkerEvent>,
 ) -> Result<Option<String>> {
     if !enabled {
-        let _ = tx.send(WorkerEvent::Status(
-            "Validação automática SHA-256 desativada nas Preferências. O pacote continuará sem verificação de hash.".to_string(),
-        ));
+        let _ = tx.send(WorkerEvent::ChecksumNotice("Automatic SHA-256 verification is disabled in Preferences. This package will not be verified.", String::new(), String::new(), false));
         return Ok(None);
     }
 
@@ -1645,7 +1662,7 @@ fn verify_release_asset_sha256(
         });
         if let Some(sidecar) = sidecar {
             let sidecar_path = download_dir.join(ops::safe_filename(&sidecar.name));
-            let _ = tx.send(WorkerEvent::Status(format!("Obtendo checksum oficial {}...", sidecar.name)));
+            let _ = tx.send(WorkerEvent::ChecksumNotice("Fetching official checksum {file}…", sidecar.name.to_owned(), String::new(), false));
             download_asset(sidecar, &sidecar_path, tx)?;
             let checksum_text = fs::read_to_string(&sidecar_path)
                 .with_context(|| format!("O checksum oficial {} não é um arquivo de texto legível.", sidecar.name))?;
@@ -1654,20 +1671,17 @@ fn verify_release_asset_sha256(
     }
 
     let Some(expected) = expected else {
-        let _ = tx.send(WorkerEvent::Status(format!(
-            "AVISO: {} não publica um SHA-256 oficial verificável. A instalação continuará sem validação de hash e não receberá o selo SHA-256.",
-            asset.name
-        )));
+        let _ = tx.send(WorkerEvent::ChecksumNotice("No official SHA-256 is available for {file}. Installation will continue without hash verification or a SHA-256 badge.", asset.name.clone(), String::new(), true));
         return Ok(None);
     };
 
-    let _ = tx.send(WorkerEvent::Status(format!("Verificando SHA-256 de {}...", asset.name)));
+    let _ = tx.send(WorkerEvent::ChecksumNotice("Checking SHA-256 for {file}…", asset.name.to_owned(), String::new(), false));
     install_step(tx, InstallStage::Integrity, false);
     let actual = sha256_file(downloaded_file)?;
     if actual != expected {
         bail!("RA-INTEGRITY-FAILED\nFalha na verificação de integridade. O arquivo foi corrompido ou modificado. Instalação abortada.\nPacote: {}\nSHA-256 oficial: {}\nSHA-256 calculado: {}", asset.name, expected, actual);
     }
-    let _ = tx.send(WorkerEvent::Status(format!("SHA-256 confirmado para {}.", asset.name)));
+    let _ = tx.send(WorkerEvent::ChecksumNotice("SHA-256 verified for {file}.", asset.name.to_owned(), String::new(), false));
     Ok(Some(actual))
 }
 
@@ -1681,9 +1695,7 @@ fn verify_local_asset_sha256(
 ) -> Result<Option<String>> {
     let asset_name = source.file_name().and_then(|name| name.to_str()).unwrap_or("pacote local");
     if !enabled {
-        let _ = tx.send(WorkerEvent::Status(
-            "Validação automática SHA-256 desativada nas Preferências. O pacote local continuará sem verificação de hash.".to_string(),
-        ));
+        let _ = tx.send(WorkerEvent::ChecksumNotice("Automatic SHA-256 verification is disabled in Preferences. This package will not be verified.", String::new(), String::new(), false));
         return Ok(None);
     }
 
@@ -1701,30 +1713,24 @@ fn verify_local_asset_sha256(
     candidates.dedup();
 
     let Some(sidecar_path) = candidates.into_iter().find(|candidate| candidate.is_file()) else {
-        let _ = tx.send(WorkerEvent::Status(format!(
-            "AVISO: nenhum checksum SHA-256 foi encontrado junto ao arquivo selecionado ({}). A instalação continuará sem validação de hash e não receberá o selo SHA-256.",
-            asset_name
-        )));
+        let _ = tx.send(WorkerEvent::ChecksumNotice("No SHA-256 file found next to {file}. Installation will continue without hash verification or a SHA-256 badge.", asset_name.to_owned(), String::new(), true));
         return Ok(None);
     };
 
     let checksum_text = fs::read_to_string(&sidecar_path)
         .with_context(|| format!("Não foi possível ler o checksum local {}.", sidecar_path.display()))?;
     let Some(expected) = checksum_for_asset(&checksum_text, asset_name) else {
-        let _ = tx.send(WorkerEvent::Status(format!(
-            "AVISO: o checksum {} não contém um SHA-256 válido para {}. A instalação continuará sem validação de hash.",
-            sidecar_path.file_name().unwrap_or_default().to_string_lossy(), asset_name
-        )));
+        let _ = tx.send(WorkerEvent::ChecksumNotice("{checksum} has no valid SHA-256 for {file}. Installation will continue without hash verification.", asset_name.to_owned(), sidecar_path.file_name().unwrap_or_default().to_string_lossy().into_owned(), true));
         return Ok(None);
     };
 
-    let _ = tx.send(WorkerEvent::Status(format!("Verificando SHA-256 de {}...", asset_name)));
+    let _ = tx.send(WorkerEvent::ChecksumNotice("Checking SHA-256 for {file}…", asset_name.to_owned(), String::new(), false));
     install_step(tx, InstallStage::Integrity, false);
     let actual = sha256_file(source)?;
     if actual != expected {
         bail!("RA-INTEGRITY-FAILED\nO SHA-256 do arquivo local não corresponde ao checksum fornecido. A instalação foi abortada.\nPacote: {}\nSHA-256 esperado: {}\nSHA-256 calculado: {}", asset_name, expected, actual);
     }
-    let _ = tx.send(WorkerEvent::Status(format!("SHA-256 confirmado para {}.", asset_name)));
+    let _ = tx.send(WorkerEvent::ChecksumNotice("SHA-256 verified for {file}.", asset_name.to_owned(), String::new(), false));
     Ok(Some(actual))
 }
 
@@ -1807,7 +1813,7 @@ impl PreferencesTab {
             Self::Language => i18n::tr(locale, "IDIOMA", "LANGUAGE", "IDIOMA"),
             Self::Appearance => i18n::tr(locale, "APARÊNCIA", "APPEARANCE", "APARIENCIA"),
             Self::Notifications => i18n::tr(locale, "NOTIFICAÇÕES", "NOTIFICATIONS", "NOTIFICACIONES"),
-            Self::Shortcuts => i18n::tr(locale, "ATALHOS DO APP", "APP SHORTCUTS", "ATAJOS DE LA APP"),
+            Self::Shortcuts => i18n::tr(locale, "ATALHOS", "SHORTCUTS", "ATAJOS"),
             Self::Behavior => i18n::tr(locale, "COMPORTAMENTO", "BEHAVIOR", "COMPORTAMIENTO"),
             Self::Install => i18n::tr(locale, "ARMAZENAMENTO", "STORAGE", "ALMACENAMIENTO"),
             Self::Hardware => i18n::tr(locale, "HARDWARE", "HARDWARE", "HARDWARE"),
@@ -1939,6 +1945,7 @@ enum WorkerEvent {
     NativeBackupReady(Installation, XboxMode),
     CatalogLoaded(std::result::Result<Vec<GithubRelease>, String>, std::result::Result<Vec<GithubRelease>, String>, std::result::Result<Vec<GithubRelease>, String>, std::result::Result<Vec<GithubRelease>, String>),
     Status(String),
+    ChecksumNotice(&'static str, String, String, bool),
     Progress(u64, u64),
     InstallStep(InstallStage, bool),
     InstallFinished(std::result::Result<Installation, String>),
@@ -2856,9 +2863,9 @@ impl RunnerAutoApp {
             }
         }
         let root_layout_error = case_error.or_else(|| ensure_runnerauto_layout(&config.install_root).err()).map(|error| {
-            format!("RA-FOLDER-001\nNão foi possível criar a estrutura de pastas do RunnerAuto.\n{error:#}")
+            format!("RA-FOLDER-001\n{}\n{error:#}", i18n::ui_text(config.language.resolve(),"Could not create the RunnerAuto folders."))
         }).or_else(|| migrate_legacy_port_layout(&config.install_root, &mut config.installations, &mut config.external_engine_installations, detected_gpu.vendor).err().map(|error| {
-            format!("RA-FOLDER-002\nNão foi possível centralizar as instalações antigas na pasta de projetos. Nenhum arquivo foi apagado intencionalmente.\n{error:#}")
+            format!("RA-FOLDER-002\n{}\n{error:#}", i18n::ui_text(config.language.resolve(),"Could not move older installations to the projects folder. No files were deliberately deleted."))
         }));
         // Registros do settings.json não são prova de instalação: confirma pasta, GPU, port e
         // executável. Em uma migração malsucedida, ao menos elimina referências a arquivos ausentes.
@@ -3203,15 +3210,15 @@ impl RunnerAutoApp {
         if self.working { return; }
         if (option.project == ProjectKind::LarpZero && !larp_zero::hardware(self.gpu.vendor, &self.gpu.names, cpu_supports_avx2()))
             || !asset_is_compatible(option.project, &option.release, &option.asset, self.config.platform, self.gpu.vendor) {
-            self.error_dialog = Some("RA-INSTALL-GPU-001\nEste pacote não é compatível com a GPU/plataforma detectada. A instalação foi bloqueada.".to_string());
+            self.error_dialog = Some(format!("RA-INSTALL-GPU-001\n{}", self.tr_source("Installation blocked. This package is incompatible with your GPU or platform.")));
             return;
         }
         if self.game_process.is_some() || self.external_game_pid.is_some() {
-            self.error_dialog = Some("RA-INSTALL-001\nFeche o jogo pelo botão STOP antes de instalar ou atualizar uma distribuição.".to_string());
+            self.error_dialog = Some(format!("RA-INSTALL-001\n{}", self.tr_source("Use STOP to close the game before installing or updating.")));
             return;
         }
         if option.asset.name.to_ascii_lowercase().contains("update") && !update_existing {
-            self.error_dialog = Some("RA-INSTALL-002\nEsta release oferece somente um pacote UPDATE. Instale primeiro uma versão FULL.".to_string());
+            self.error_dialog = Some(format!("RA-INSTALL-002\n{}", self.tr_source("This release only provides an UPDATE package. Install a FULL release first.")));
             return;
         }
         self.retry_action = Some(RetryAction::Install(option.clone(), update_existing));
@@ -3234,7 +3241,7 @@ impl RunnerAutoApp {
             ops::available_drives(&preferred)
         };
         if drives.is_empty() {
-            self.error_dialog = Some("RA-DISK-001\nNão foi possível localizar um disco disponível. Verifique a unidade e as permissões do destino em Preferências.".to_string());
+            self.error_dialog = Some(format!("RA-DISK-001\n{}", self.tr_source("No available drive found. Check the destination drive and permissions in Preferences.")));
             return;
         }
         drives.sort_by_key(|d| (d.writable && d.free >= required_bytes, d.writable, d.media == "SSD", d.free));
@@ -3263,7 +3270,7 @@ impl RunnerAutoApp {
                 if record.install_root != root {
                     self.install_location_dialog = Some(dialog);
                     self.error_dialog = Some(
-                        "RA-INSTALL-003\nAtualizações preservam o destino original da instalação. Para mover o projeto, use a reinstalação guiada.".to_string(),
+                        format!("RA-INSTALL-003\n{}", self.tr_source("Updates keep the original folder. Use guided reinstallation to move the project.")),
                     );
                     return;
                 }
@@ -3396,7 +3403,7 @@ impl RunnerAutoApp {
 
     fn set_global_game_root(&mut self, game_dir: PathBuf) {
         if !game_dir.join("game_scarlett_master.exe").is_file() {
-            self.error_dialog = Some("RA-GAME-003\nA pasta selecionada não contém game_scarlett_master.exe. Selecione a pasta raiz correta do jogo.".to_string());
+            self.error_dialog = Some(format!("RA-GAME-003\n{}", self.tr_source("Select the game root folder containing game_scarlett_master.exe.")));
             return;
         }
         self.config.game_root_dir = Some(game_dir.clone());
@@ -3441,7 +3448,7 @@ impl RunnerAutoApp {
         self.config.active_id = Some(record.id.clone());
         save_config(&self.config);
         self.working = true;
-        self.status = "Aplicando o caminho do jogo sem abrir o console...".to_string();
+        self.status = self.tr_source("Applying the game path without opening the console…");
         self.notifications.push(NotificationKind::Info, i18n::ui_message(self.locale, "Operation started: {action} · {project}", &[("action", &i18n::ui_text(self.locale, "Game folder")), ("project", &record.project.label())]));
         let tx = self.tx.clone();
         thread::spawn(move || {
@@ -3629,7 +3636,7 @@ impl RunnerAutoApp {
         let project_label = self.active_game_session_key.as_deref()
             .and_then(|key| self.config.installations.iter().find(|record| record.id == key).map(|record| format!("{} {}", record.project.label(), record.version)))
             .or_else(|| self.config.external_engine_installations.iter().find(|record| external_engine_key(record) == self.active_game_session_key.as_deref().unwrap_or_default()).map(|record| format!("{} {}", record.project.label(), record.version)))
-            .unwrap_or_else(|| "Projeto não identificado".to_string());
+            .unwrap_or_else(|| self.tr_source("Unknown project"));
         let pipeline_incomplete = self.pipeline_installation_id.is_some() && !self.pipeline_completion_notified;
         let pipeline_context = if pipeline_incomplete {
             "\n\nO RunnerAuto não conseguiu confirmar a conclusão da compilação inicial de shaders/pipelines antes do encerramento. Isso não prova que essa etapa causou a falha, mas pode ser uma pista útil para o diagnóstico."
@@ -3637,11 +3644,11 @@ impl RunnerAutoApp {
         let code = formatted_exit_code(effective_exit_code);
         self.finish_game_session_after_failure();
         self.retry_action = retry;
-        self.status = "O jogo foi encerrado após uma falha. Você pode tentar iniciar novamente.".to_string();
+        self.status = self.tr_source("The game crashed. You can try launching it again.");
         self.notifications.push(NotificationKind::Warning, i18n::ui_text(self.locale, "The game closed unexpectedly. Details and retry are available."));
-        let log_tail = if logs.trim().is_empty() { "Nenhum detalhe adicional foi gravado nos logs desta sessão.".to_string() } else { logs };
+        let log_tail = if logs.trim().is_empty() { self.tr_source("No additional details were recorded for this session.") } else { logs };
         self.error_dialog = Some(format!(
-            "RA-GAME-006\nO jogo foi encerrado inesperadamente durante a sessão de {}. Fique tranquilo: isso não significa, por si só, que a instalação ou os arquivos estejam danificados. Em algumas primeiras inicializações, shaders e pipelines ainda estão sendo preparados. Feche aplicativos pesados em segundo plano e tente iniciar novamente; os caches já gravados poderão ser reaproveitados pelo próprio projeto.\n\nMotivo identificado: {}{}\nCódigo de saída: {}\nTempo até o encerramento: {} s\n\nOs detalhes técnicos foram preservados para ajudar a identificar a causa caso aconteça novamente:\n{}",
+            "RA-GAME-006\n{}\n{}\n{}{}\n{} · {} s\n\n{}", self.tr_source("The game closed unexpectedly. Close demanding background apps and try again. The project may reuse cached shaders and pipelines."),
             project_label, reason, pipeline_context, code, duration, log_tail
         ));
         true
@@ -3803,7 +3810,7 @@ impl RunnerAutoApp {
         if let Some(pid) = self.native_launcher_game_pid().or_else(|| ops::find_game_process(&game_dirs)) {
             self.external_game_pid = Some(pid);
             self.adopt_active_session_key();
-            self.status = "Jogo detectado em execução. Use STOP para encerrar.".into();
+            self.status = self.tr_source("Game detected. Use STOP to end the session.");
             return;
         }
         let launch_index = if self.screen == Screen::Home {
@@ -3811,21 +3818,21 @@ impl RunnerAutoApp {
         } else { self.active_installation_index() };
         let Some(index) = launch_index else {
             self.status = self.tr("Nenhum projeto instalado para iniciar.", "No installed project to launch.", "No hay ningún proyecto instalado para iniciar.").to_string();
-            self.error_dialog = Some("RA-GAME-000\nNenhum projeto foi instalado. Abra o Catálogo e instale um pacote antes de iniciar.".to_string());
+            self.error_dialog = Some(format!("RA-GAME-000\n{}", self.tr_source("No project installed. Install a package from the catalog before playing.")));
             return;
         };
         let mut record = self.config.installations[index].clone();
         if record.game_dir.is_none() { record.game_dir = self.config.game_root_dir.clone(); }
         let Some(game_dir) = record.game_dir.as_ref() else {
             self.status = self.tr("Configure a pasta do jogo antes de iniciar.", "Set the game folder before launching.", "Configure la carpeta del juego antes de iniciar.").to_string();
-            self.error_dialog = Some("RA-GAME-001\nDefina a pasta raiz do jogo no início da Biblioteca Local ou use Pasta do Game no projeto. A indicação visual foi ativada.".to_string());
+            self.error_dialog = Some(format!("RA-GAME-001\n{}", self.tr_source("Choose the game folder in the local library or use the highlighted game folder button.")));
             self.highlight_game_folder = true;
             self.screen = Screen::Installed;
             return;
         };
         if !game_dir.join("game_scarlett_master.exe").is_file() {
             self.status = self.tr("O executável do jogo não foi encontrado na pasta configurada.", "The game executable was not found in the selected folder.", "No se encontró el ejecutable del juego en la carpeta configurada.").to_string();
-            self.error_dialog = Some("RA-GAME-002\nA Pasta do Game configurada não contém game_scarlett_master.exe. Selecione novamente a pasta correta; o botão foi destacado.".to_string());
+            self.error_dialog = Some(format!("RA-GAME-002\n{}", self.tr_source("The configured folder does not contain game_scarlett_master.exe. Use the highlighted button to select the correct folder.")));
             self.highlight_game_folder = true;
             self.screen = Screen::Installed;
             return;
@@ -3837,7 +3844,7 @@ impl RunnerAutoApp {
         if launchers.iter().all(|(_, path)| path.is_none()) {
             self.status = self.tr("Nenhum launcher compatível foi encontrado nesta instalação.", "No compatible launcher was found in this installation.", "No se encontró un launcher compatible en esta instalación.").to_string();
             self.error_dialog = Some(format!(
-                "RA-GAME-006\nOs arquivos de inicialização não foram encontrados. Reinstale ou repare o pacote selecionado.\nLocal verificado: {}",
+                "RA-GAME-006\n{}\n{}", self.tr_source("Startup files missing. Reinstall or repair the selected package."),
                 record.path.display()
             ));
             return;
@@ -3845,7 +3852,7 @@ impl RunnerAutoApp {
         if launchers.iter().any(|(mode, path)| *mode == selected_mode && path.is_some()) {
             self.start_game_mode(&record.id, selected_mode);
         } else if let Some((mode, _)) = launchers.iter().find(|(_, path)| path.is_some()) {
-            self.status = format!("O launcher do perfil {} não existe neste pacote; iniciando com {}.", selected_mode.label(), mode.label());
+            self.status = i18n::ui_message(self.locale, "This package has no launcher for {mode}. Starting with {fallback}.", &[("mode",selected_mode.label()),("fallback",mode.label())]);
             self.start_game_mode(&record.id, *mode);
         }
     }
@@ -3864,7 +3871,7 @@ impl RunnerAutoApp {
             return;
         };
         let Some(integration) = project_registry::get(project) else {
-            self.status = "Não existe registro de integração para este projeto.".to_string();
+            self.status = self.tr_source("This project has no registered integration.");
             return;
         };
         let gpu = external_engine_record_gpu(&record).unwrap_or(GpuVendor::Unknown);
@@ -3911,7 +3918,7 @@ impl RunnerAutoApp {
                             return;
                         }
                         if !file.is_file() || !file.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("exe")) {
-                            self.error_dialog = Some("RA-PORT-GAME-002\nSelecione um executável .exe válido.".into());
+                            self.error_dialog = Some(format!("RA-PORT-GAME-002\n{}", self.tr_source("Select a valid .exe file.")));
                             return;
                         }
                         file
@@ -3922,7 +3929,7 @@ impl RunnerAutoApp {
                 executable
             }
             project_registry::GamePathMode::NativeLauncher => {
-                self.error_dialog = Some("RA-PORT-GAME-003\nEste adaptador não suporta inicialização direta.".into());
+                self.error_dialog = Some(format!("RA-PORT-GAME-003\n{}", self.tr_source("This adapter does not support direct launch.")));
                 return;
             }
         };
@@ -3988,14 +3995,14 @@ impl RunnerAutoApp {
     fn start_game_mode(&mut self, id: &str, mode: XboxMode) {
         self.last_game_action_at = Some(Instant::now());
         if self.working || self.game_launch_pending || self.game_workload_active() {
-            self.status = "O jogo está em execução ou encerrando. Aguarde ou use STOP para encerrar.".into();
+            self.status = self.tr_source("The game is running or closing. Wait or use STOP.");
             return;
         }
         let game_dirs = self.monitored_game_dirs();
         if let Some(pid) = ops::find_game_process(&game_dirs) {
             self.external_game_pid = Some(pid);
             self.adopt_active_session_key();
-            self.status = "O jogo já está em execução. Use STOP para encerrar.".into();
+            self.status = self.tr_source("The game is already running. Use STOP to close it.");
             return;
         }
         self.retry_action = Some(RetryAction::Play(id.to_string(), mode));
@@ -4050,13 +4057,13 @@ impl RunnerAutoApp {
                 save_config(&self.config);
                 self.retry_action = None;
                 self.minimize_after_game_launch = self.config.minimize_on_game_start;
-                self.status = format!("Launcher iniciado em {} por {}. Detectando o processo do jogo...", mode.label(), launcher);
+                self.status = i18n::ui_message(self.locale, "Launcher started in {mode} via {launcher}. Detecting the game process…", &[("mode",mode.label()),("launcher",&launcher)]);
                 self.notifications.push(NotificationKind::Success, i18n::ui_message(self.locale, "{project} started via launcher {runtime}.", &[("project", record.project.label()), ("runtime", &launcher)]));
             }
             Err(error) => {
                 self.active_game_session_key = None;
-                self.status = "Não foi possível iniciar o jogo.".to_string();
-                self.error_dialog = Some(format!("RA-GAME-005\nO jogo não conseguiu iniciar. Verifique a pasta do projeto e os arquivos do launcher.\n\n{:#}", error));
+                self.status = self.tr_source("Could not start the game.");
+                self.error_dialog = Some(format!("RA-GAME-005\n{}\n\n{:#}", self.tr_source("The game could not start. Check the project folder and launcher files."), error));
             }
         }
     }
@@ -4173,6 +4180,7 @@ impl RunnerAutoApp {
                         Ok(releases) => { self.larp_neo_releases = releases; self.catalog_release_errors.remove(&ProjectKind::LarpNeo); }
                         Err(err) => { failures.push(format!("LarpCity Neo: {}", err)); self.catalog_release_errors.insert(ProjectKind::LarpNeo, err); }
                     }
+                    self.notify_project_updates(None);
                     if failures.is_empty() {
                         self.retry_action = None;
                         self.connection.apply_probe(true, Instant::now());
@@ -4186,13 +4194,6 @@ impl RunnerAutoApp {
                             self.tr("Há atualizações para os projetos instalados", "Updates are available for installed projects", "Hay actualizaciones para los proyectos instalados")
                                 .to_string()
                         };
-                        if updates > 0 {
-                            self.notifications.push(NotificationKind::Info, self.tr(
-                                "{updates} instalação(ões) têm uma nova versão disponível.",
-                                "{updates} installation(s) have a new version available.",
-                                "{updates} instalación(es) tienen una nueva versión disponible.")
-                                .replace("{updates}", &updates.to_string()));
-                        }
                         self.selected_release_tag.clear();
                     } else {
                         // Falha por repositório não significa necessariamente que o PC esteja offline.
@@ -4226,13 +4227,14 @@ impl RunnerAutoApp {
                         }
                     }
                 }
+                WorkerEvent::ChecksumNotice(key, file, checksum, warn) => {
+                    self.progress = None;
+                    let text = i18n::ui_message(self.locale, key, &[("file",&file),("checksum",&checksum)]);
+                    if warn { self.notifications.push(NotificationKind::Warning, &text); }
+                    if !self.installing { self.status = text; }
+                }
                 WorkerEvent::Status(message) => {
                     if !message.starts_with("Baixando") { self.progress = None; }
-                    if message.contains("AVISO:") {
-                        // O status seguinte (por exemplo, extração) pode substituir a mensagem,
-                        // então avisos de ausência de checksum também ficam na central de notificações.
-                        self.notifications.push(NotificationKind::Warning, message.clone());
-                    }
                     if !self.installing { self.status = message; }
                 }
                 WorkerEvent::InstallStep(label, done) => {
@@ -4289,7 +4291,7 @@ impl RunnerAutoApp {
                                 self.error_dialog=Some(format!("{}\n{}",self.status,err));
                             } else if err.starts_with("RA-INTEGRITY-FAILED") || err.starts_with("RA-INTEGRITY-MISSING") {
                                 self.status = format!("{} · SHA-256",self.operation.failed(self.locale));
-                                self.error_dialog = Some(err);
+                                self.error_dialog = Some(integrity_message(self.locale, err));
                             } else if err.starts_with("RA-DISK-002") {
                                 self.status = install_display(self.locale, i18n::installation_text(self.locale, "The selected destination failed the space/permission pre-check.").to_owned());
                                 self.error_dialog = Some(err);
@@ -4319,6 +4321,7 @@ impl RunnerAutoApp {
                                 HomeProjectCard::Shadder => self.shadder_releases = releases,
                                 _ => {}
                             }
+                            self.notify_project_updates(Some(card));
                         }
                         Err(error) => {
                             // Keep the previous result; the card displays this refresh error.
@@ -4381,7 +4384,7 @@ impl RunnerAutoApp {
                                 self.error_dialog=Some(format!("{}\n{}",self.status,error));
                             } else if error.starts_with("RA-INTEGRITY-FAILED") || error.starts_with("RA-INTEGRITY-MISSING") {
                                 self.status = format!("{} · SHA-256",self.operation.failed(self.locale));
-                                self.error_dialog = Some(error);
+                                self.error_dialog = Some(integrity_message(self.locale, error));
                             } else {
                                 self.status = self.operation.failed(self.locale).into();
                                 self.error_dialog = Some(format!("RA-ENGINE-INSTALL-001\n{}\n\n{}", self.tr(
@@ -4584,12 +4587,12 @@ impl RunnerAutoApp {
                     self.kofi_opening = false;
                     match result {
                         Ok(()) => {
-                            self.status = "Página de apoio Ko-fi aberta no navegador padrão.".to_string();
+                            self.status = self.tr_source("The Ko-fi support page opened in your default browser.");
                         }
                         Err(error) => {
                             self.error_dialog = Some(format!(
-                                "RA-KOFI-001\nNão foi possível abrir o navegador padrão. Copie o link abaixo e abra-o manualmente.\n{}\nURL: {}",
-                                error, configured_kofi_url().unwrap_or_else(|| "Link do Ko-fi ainda não configurado".to_string())
+                                "RA-KOFI-001\n{}\n{}\nURL: {}", self.tr_source("Could not open the default browser. Copy the link below and open it manually."),
+                                error, configured_kofi_url().unwrap_or_else(|| self.tr_source("Ko-fi link not configured"))
                             ));
                         }
                     }
@@ -4638,10 +4641,10 @@ impl RunnerAutoApp {
                             if still_running.is_empty() {
                                 self.finish_game_session();
                             } else {
-                                self.status = "Não foi possível confirmar o encerramento de todos os processos.".to_string();
+                                self.status = self.tr_source("Could not confirm that all processes stopped.");
                                 self.error_dialog = Some(format!(
-                                    "RA-GAME-004\nO RunnerAuto tentou encerrar o jogo e seus subprocessos, mas ainda detecta processos ativos: {:?}.\n\nPort/sessão associada: {}\n\n{}",
-                                    still_running, self.active_game_session_key.as_deref().unwrap_or("não identificada"), error
+                                    "RA-GAME-004\n{}\n{:?}\n\n{}\n\n{}", self.tr_source("RunnerAuto tried to stop the game and its child processes. Some are still active."),
+                                    still_running, self.active_game_session_key.as_deref().unwrap_or("—"), error
                                 ));
                                 self.process_scan_checked = Instant::now() - Duration::from_secs(5);
                             }
@@ -4947,7 +4950,7 @@ impl RunnerAutoApp {
             } else { style::icon_button_sized(ui, &pal, Icon::Pin, &label, true, style::TAB_ICON_SIZE) };
             if response.clicked() { self.edge_dock.pinned = !self.edge_dock.pinned; ui.ctx().request_repaint(); }
         }
-        let shortcuts = self.tr("Atalhos do app", "App shortcuts", "Atajos de la app");
+        let shortcuts = self.tr("Atalhos", "Shortcuts", "Atajos");
         if style::icon_button_sized(ui, &pal, Icon::Help, shortcuts, true, style::TAB_ICON_SIZE).clicked() {
             self.open_guide();
         }
@@ -6656,8 +6659,8 @@ impl RunnerAutoApp {
                 }
                 if let Some(parent) = path.parent() { fs::create_dir_all(parent)?; }
                 fs::write(&path, ini.to_text()).with_context(|| format!("Não foi possível salvar o preset em {}", path.display()))?;
-                let backup_note = backup_path.map(|path| format!(" Backup anterior: {}.", path.display())).unwrap_or_else(|| " O arquivo settings.ini foi criado agora; não havia configuração anterior para copiar.".to_string());
-                Ok(format!("Preset de {} importado: {} opções aplicadas.{}", record.project.label(), payload.settings.len(), backup_note))
+                let backup_note = backup_path.map(|path| i18n::ui_message(self.locale,"Previous settings saved to {path}.",&[("path",&path.display().to_string())])).unwrap_or_else(|| self.tr_source("Created settings.ini. There were no previous settings to back up."));
+                Ok(format!("{} {backup_note}", i18n::ui_message(self.locale, "Imported preset for {project}. Options applied: {count}.", &[("count",&payload.settings.len().to_string()),("project",record.project.label())])))
             }
             LibraryTarget::ExternalEngine(path) => {
                 let record = self.config.external_engine_installations.iter().find(|item| &item.path == path).cloned()
@@ -6693,8 +6696,8 @@ impl RunnerAutoApp {
                     _ => bail!("Este projeto não possui formato de preset importável."),
                 }
                 if persist_config { save_config(&self.config); }
-                let backup_note = backup_path.map(|path| format!(" Backup anterior: {}.", path.display())).unwrap_or_default();
-                Ok(format!("Preset de {} importado e salvo no RunnerAuto.{}", record.project.label(), backup_note))
+                let backup_note = backup_path.map(|path| i18n::ui_message(self.locale,"Previous settings saved to {path}.",&[("path",&path.display().to_string())])).unwrap_or_default();
+                Ok(format!("{} {backup_note}", i18n::ui_message(self.locale, "Imported and saved the preset for {project} in RunnerAuto.", &[("project",record.project.label())])).trim_end().to_owned())
             }
         }
     }
@@ -6703,8 +6706,8 @@ impl RunnerAutoApp {
         let safe_id = project_id.chars().map(|ch| if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.') { ch } else { '-' }).collect::<String>();
         let folder = self.config.install_root.join("Presets").join(ops::safe_filename(&safe_id));
         match create_and_open_folder(&folder) {
-            Ok(()) => self.status = format!("Pasta de presets aberta: {}", folder.display()),
-            Err(error) => self.error_dialog = Some(format!("RA-PRESET-FOLDER-001\nNão foi possível abrir a pasta de presets.\n{error:#}")),
+            Ok(()) => self.status = i18n::ui_message(self.locale, "Opened presets folder: {path}", &[("path",&folder.display().to_string())]),
+            Err(error) => self.error_dialog = Some(format!("RA-PRESET-FOLDER-001\n{}\n{error:#}", self.tr_source("Could not open the presets folder."))),
         }
     }
 
@@ -6727,7 +6730,7 @@ impl RunnerAutoApp {
                 self.notifications.push(NotificationKind::Info, i18n::ui_text(self.locale, "Export cancelled. No file was created."));
             }
             Err(error) => {
-                self.error_dialog = Some(format!("RA-PRESET-EXPORT-001\nNão foi possível exportar o preset.\n{error:#}"));
+                self.error_dialog = Some(format!("RA-PRESET-EXPORT-001\n{}\n{error:#}", self.tr_source("Could not export the preset.")));
             }
         }
     }
@@ -6753,7 +6756,7 @@ impl RunnerAutoApp {
                 self.preset_import_dialog = Some(PendingPresetImport { target, source, document });
                 self.notifications.push(NotificationKind::Info, i18n::ui_text(self.locale, "Preset JSON validated. Review the data and confirm to apply."));
             }
-            Err(error) => self.error_dialog = Some(format!("RA-PRESET-IMPORT-001\nO preset foi recusado e nenhuma configuração foi alterada.\n{error:#}")),
+            Err(error) => self.error_dialog = Some(format!("RA-PRESET-IMPORT-001\n{}\n{error:#}", self.tr_source("Preset rejected. No settings were changed."))),
         }
     }
 
@@ -6822,7 +6825,7 @@ impl RunnerAutoApp {
         let bundle = match self.build_selected_port_bundle() {
             Ok(bundle) => bundle,
             Err(error) => {
-                self.error_dialog = Some(format!("RA-PORT-BUNDLE-EXPORT-001\nNão foi possível preparar o pacote. Nenhum arquivo foi gravado.\n{error:#}"));
+                self.error_dialog = Some(format!("RA-PORT-BUNDLE-EXPORT-001\n{}\n{error:#}", self.tr_source("Could not prepare the package. No file was written.")));
                 return;
             }
         };
@@ -6871,7 +6874,7 @@ impl RunnerAutoApp {
                 self.status = i18n::ui_message(self.locale, "{count} project(s) exported to {path}.", &[("count", &bundle.ports.len().to_string()), ("path", &destination.display().to_string())]);
                 self.notifications.push(NotificationKind::Success, i18n::ui_message(self.locale, "{count} project(s) exported to {path}.", &[("count", &bundle.ports.len().to_string()), ("path", &destination.display().to_string())]));
             }
-            Err(error) => self.error_dialog = Some(format!("RA-PORT-BUNDLE-EXPORT-002\nFalha ao gravar o pacote JSON. As instalações não foram alteradas.\n{error:#}")),
+            Err(error) => self.error_dialog = Some(format!("RA-PORT-BUNDLE-EXPORT-002\n{}\n{error:#}", self.tr_source("Could not save the JSON package. Installations were unchanged."))),
         }
     }
 
@@ -6918,20 +6921,20 @@ impl RunnerAutoApp {
                 return;
             };
         let parsed = (|| -> Result<PendingPortBundleImport> {
-            let metadata = fs::metadata(&source).with_context(|| format!("Não foi possível acessar {}", source.display()))?;
+            let metadata = fs::metadata(&source).with_context(|| i18n::ui_message(self.locale,"Could not access {path}",&[("path",&source.display().to_string())]))?;
             if metadata.len() as usize > port_bundle::MAX_BUNDLE_BYTES {
-                bail!("O arquivo excede o limite de {} MB.", port_bundle::MAX_BUNDLE_BYTES / 1024 / 1024);
+                bail!("{}",i18n::ui_message(self.locale,"File exceeds the {size} MB limit.",&[("size",&(port_bundle::MAX_BUNDLE_BYTES / 1024 / 1024).to_string())]));
             }
             // Limita também a leitura efetiva, não apenas o metadata inicial (que pode mudar
             // entre a checagem e a abertura do arquivo).
             let mut bytes = Vec::with_capacity(metadata.len().min(port_bundle::MAX_BUNDLE_BYTES as u64) as usize);
             let mut limited_reader = File::open(&source)
-                .with_context(|| format!("Não foi possível abrir {}", source.display()))?
+                .with_context(|| i18n::ui_message(self.locale,"Could not open {path}",&[("path",&source.display().to_string())]))?
                 .take(port_bundle::MAX_BUNDLE_BYTES as u64 + 1);
             limited_reader.read_to_end(&mut bytes)
                 .with_context(|| format!("Não foi possível ler {}", source.display()))?;
             if bytes.len() > port_bundle::MAX_BUNDLE_BYTES {
-                bail!("O arquivo excede o limite de {} MB.", port_bundle::MAX_BUNDLE_BYTES / 1024 / 1024);
+                bail!("{}",i18n::ui_message(self.locale,"File exceeds the {size} MB limit.",&[("size",&(port_bundle::MAX_BUNDLE_BYTES / 1024 / 1024).to_string())]));
             }
             let bundle = PortBundle::decode(&bytes)?;
             let mut matched = Vec::new();
@@ -6956,7 +6959,7 @@ impl RunnerAutoApp {
                 self.port_bundle_import_dialog = Some(pending);
                 self.notifications.push(NotificationKind::Info, i18n::ui_message(self.locale, "Package validated. Settings available to import: {count}.", &[("count", &applicable.to_string())]));
             }
-            Err(error) => self.error_dialog = Some(format!("RA-PORT-BUNDLE-IMPORT-001\nO pacote foi recusado na pré-validação. Nenhuma instalação foi modificada.\n{error:#}")),
+            Err(error) => self.error_dialog = Some(format!("RA-PORT-BUNDLE-IMPORT-001\n{}\n{error:#}", self.tr_source("Package rejected during validation. No installations were changed."))),
         }
     }
 
@@ -7090,9 +7093,8 @@ impl RunnerAutoApp {
         let count = operations.len();
         let native_only = pending.matched.iter().filter(|(entry, _)| entry.preset.is_none()).count();
         let missing = pending.unmatched.len();
-        Ok(format!(
-            "Pacote importado: {count} configuração(ões) aplicada(s) com preservação prévia dos dados existentes; {native_only} projeto(s) mantido(s) com configuração nativa; {missing} item(ns) sem correspondência foram ignorados."
-        ))
+        Ok(i18n::ui_message(self.locale, "Package imported. Settings applied: {count}. Projects using native settings: {native}. Unmatched items skipped: {missing}.",
+            &[("count",&count.to_string()),("native",&native_only.to_string()),("missing",&missing.to_string())]))
     }
 
     /// Biblioteca de ports externos: runtimes CLI e scripts de execução direta independentes.
@@ -7468,7 +7470,7 @@ impl RunnerAutoApp {
             if let Err(error) = result {
                 self.error_dialog = Some(format!("RA-ENGINE-SETTINGS-001\n{:#}", error));
             } else {
-                self.status = format!("Pasta real de configuração de {} aberta. Nenhum launcher externo foi iniciado.", record.project.label());
+                self.status = i18n::ui_message(self.locale, "Opened the settings folder for {project}. No external launcher was started.", &[("project",record.project.label())]);
             }
         }
     }
@@ -7807,7 +7809,7 @@ impl RunnerAutoApp {
                 if let Some(destination) = rfd::FileDialog::new().set_file_name("runnerauto-diagnostico.txt").save_file() {
                     match self.export_diagnostic(&destination) {
                         Ok(()) => self.status = i18n::ui_message(self.locale, "Diagnostics exported to {path}.", &[("path", &destination.display().to_string())]),
-                        Err(error) => self.error_dialog = Some(format!("RA-HELP-001\nNão foi possível exportar o diagnóstico. Verifique a pasta de destino.\n\n{}", error)),
+                        Err(error) => self.error_dialog = Some(format!("RA-HELP-001\n{}\n\n{}", self.tr_source("Could not export diagnostics. Check the destination folder."), error)),
                     }
                 }
             }
@@ -8036,7 +8038,7 @@ impl RunnerAutoApp {
     fn start_kofi_open(&mut self) {
         if self.kofi_opening { return; }
         let Some(url) = configured_kofi_url() else {
-            self.status = "O link do Ko-fi será adicionado após a criação da conta.".to_string();
+            self.status = self.tr_source("The Ko-fi link will be added after account creation.");
             return;
         };
         self.kofi_opening = true;
@@ -8135,7 +8137,7 @@ impl RunnerAutoApp {
                             self.config.background_image = Some(path.clone());
                             save_config(&self.config);
                             self.notifications.push(NotificationKind::Success, i18n::ui_message(self.locale, "Background image applied: {file}.", &[("file", &path.file_name().unwrap_or_default().to_string_lossy())]));
-                            self.status = "Imagem de fundo atualizada.".to_string();
+                            self.status = i18n::ui_message(self.locale, "Background image applied: {file}.", &[("file", &path.file_name().unwrap_or_default().to_string_lossy())]);
                             ui.ctx().request_repaint();
                         }
                         Err(error) => {
@@ -8153,7 +8155,7 @@ impl RunnerAutoApp {
                 self.aurora_background.clear_custom_image();
                 save_config(&self.config);
                 self.notifications.push(NotificationKind::Success, i18n::ui_text(self.locale, "Custom image removed. Default background restored."));
-                self.status = "Fundo Fundo padrão restaurado.".to_string();
+                self.status = self.tr_source("Custom image removed. Default background restored.");
                 ui.ctx().request_repaint();
             }
         });
@@ -8482,7 +8484,7 @@ impl RunnerAutoApp {
                         ) {
                             self.notifications.push(
                                 NotificationKind::Warning,
-                                format!("Não foi possível recompor o fundo para o novo tema: {error:#}"),
+                                i18n::ui_message(self.locale, "Could not rebuild the background for the new theme: {error}", &[("error", &format!("{error:#}"))]),
                             );
                         }
                     }
@@ -8507,7 +8509,7 @@ impl RunnerAutoApp {
                         ui.vertical(|ui| {
                             ui.set_max_width((ui.available_width() - 72.0).max(220.0));
                             ui.label(RichText::new(self.tr(
-                                "MULTI CARD GLOW HOVER", "MULTI CARD GLOW HOVER", "MULTI CARD GLOW HOVER"
+                                "BRILHO NOS CARTÕES AO PASSAR O MOUSE", "CARD GLOW ON HOVER", "BRILLO AL PASAR EL CURSOR SOBRE LAS TARJETAS"
                             )).font(style::mono(style::FS_11)).color(pal.text_primary));
                             ui.add(egui::Label::new(RichText::new(self.tr(
                                 "Ativa o brilho interativo individual dos cartões em todas as páginas do RunnerAuto.",
@@ -8788,10 +8790,10 @@ impl RunnerAutoApp {
                                     self.config.minimize_to_tray = enabled;
                                     if enabled {
                                         self.start_tray(ui.ctx().clone());
-                                        self.status = "Minimização para a bandeja ativada.".to_string();
+                                        self.status = self.tr_source("Minimize to tray enabled.");
                                     } else {
                                         self.stop_tray();
-                                        self.status = "Minimização para a bandeja desativada.".to_string();
+                                        self.status = self.tr_source("Minimize to tray disabled.");
                                     }
                                     save_config(&self.config);
                                 }
@@ -9377,7 +9379,7 @@ impl RunnerAutoApp {
                         format!("Predefinições restauradas em {} projeto(s).", restored)
                     };
                 } else {
-                    self.status = "Falha ao restaurar predefinições de projetos.".to_string();
+                    self.status = self.tr_source("Could not restore project defaults.");
                     self.error_dialog = Some(format!("RA-RESET-001\n{}", errors.join("\n")));
                 }
             }
@@ -9901,7 +9903,7 @@ impl RunnerAutoApp {
                         self.notifications.push(NotificationKind::Success, message);
                     }
                     Err(error) => {
-                        self.error_dialog = Some(format!("RA-PRESET-IMPORT-002\nO preset passou pela pré-validação, mas não pôde ser aplicado. Nenhuma confirmação de sucesso foi registrada.\n{error:#}"));
+                        self.error_dialog = Some(format!("RA-PRESET-IMPORT-002\n{}\n{error:#}", self.tr_source("The preset passed validation but could not be applied.")));
                     }
                 }
             }
@@ -9977,7 +9979,7 @@ impl RunnerAutoApp {
                         self.notifications.push(NotificationKind::Success, message);
                     }
                     Err(error) => self.error_dialog = Some(format!(
-                        "RA-PORT-BUNDLE-IMPORT-002\nA importação foi interrompida. O RunnerAuto tentou restaurar todas as configurações anteriores.\n{error:#}"
+                        "RA-PORT-BUNDLE-IMPORT-002\n{}\n{error:#}", self.tr_source("Import interrupted. RunnerAuto tried to restore all previous settings.")
                     )),
                 }
             }
@@ -10061,7 +10063,7 @@ impl RunnerAutoApp {
             if copy_kofi_link {
                 if let Some(url) = configured_kofi_url() {
                     ctx.output_mut(|output| output.copied_text = url);
-                    self.status = "Link do Ko-fi copiado para a área de transferência.".to_string();
+                    self.status = self.tr_source("Ko-fi link copied to clipboard.");
                 }
             }
             if retry {
@@ -10678,10 +10680,9 @@ impl eframe::App for RunnerAutoApp {
                 if let Some(path) = self.game_log.as_ref() {
                     let _ = ops::append_launch_diagnostic(path, &diagnostic_block);
                 }
-                self.status = format!("Falha: {} ({}) após {}s.", hresult_name, code_text, secs);
+                self.status = i18n::ui_message(self.locale, "Failure: {name} ({code}) after {seconds} s.", &[("name",&hresult_name.to_string()),("code",&code_text.to_string()),("seconds",&secs.to_string())]);
                 self.error_dialog = Some(format!(
-                    "{}\n{} Fique tranquilo: uma falha ao iniciar não significa necessariamente que a instalação ou os arquivos do jogo estejam danificados. Na primeira execução, shaders e pipelines podem ainda estar sendo preparados. Tente novamente; os caches já gravados poderão ser reaproveitados.\n\nCódigo: {}\nDuração: {} s\nLauncher: {}\n{}\n\n{}\n\nTrecho final do log do launcher:\n{}\n\nLog de diagnóstico: {}",
-                    error_id, friendly, code_text, secs,
+                    "{}\n{} {}\n\n{} · {} s\nLauncher: {}\n{}\n\n{}\n\n{}\n\n{}", error_id, self.tr_source("A launch failure does not necessarily mean the installation is damaged. Try again. The game may reuse cached shaders and pipelines."), friendly, code_text, secs,
                     launcher_name, install_context,
                     runtime_summary,
                     if launch_tail.is_empty() { "(nenhuma saída capturada pelo launcher)".to_string() } else { launch_tail },
@@ -15534,7 +15535,16 @@ mod integrity_tests {
         let result = verify_release_asset_sha256(&asset, &[], &archive, dir.path(), true, &tx)
             .expect("a missing upstream checksum should warn instead of failing");
         assert_eq!(result, None);
-        assert!(rx.try_iter().any(|event| matches!(event, super::WorkerEvent::Status(message) if message.contains("não publica um SHA-256"))));
+        let key = rx.try_iter().find_map(|event| match event {
+            super::WorkerEvent::ChecksumNotice(key, file, _, true) if file == "payload.zip" => Some(key),
+            _ => None,
+        }).expect("missing checksum must warn for the correct package");
+        assert_eq!(key, "No official SHA-256 is available for {file}. Installation will continue without hash verification or a SHA-256 badge.");
+        use super::UiLocale::*;
+        for (locale, expected) in [(PtBr,"sem verificar o hash"),(En,"without hash verification"),(Es,"sin verificar el hash")] {
+            let text = super::i18n::ui_message(locale, key, &[("file","payload.zip")]);
+            assert!(text.contains(expected) && text.contains("payload.zip") && text.contains("SHA-256"));
+        }
     }
 
     #[test]
@@ -15588,7 +15598,16 @@ mod integrity_tests {
         let result = verify_local_asset_sha256(&asset, true, &tx)
             .expect("missing local checksum should warn and continue");
         assert_eq!(result, None);
-        assert!(rx.try_iter().any(|event| matches!(event, super::WorkerEvent::Status(message) if message.contains("nenhum checksum SHA-256 foi encontrado"))));
+        let key = rx.try_iter().find_map(|event| match event {
+            super::WorkerEvent::ChecksumNotice(key, file, _, true) if file == "manual.zip" => Some(key),
+            _ => None,
+        }).expect("missing checksum must warn for the correct package");
+        assert_eq!(key, "No SHA-256 file found next to {file}. Installation will continue without hash verification or a SHA-256 badge.");
+        use super::UiLocale::*;
+        for (locale, expected) in [(PtBr,"sem verificar o hash"),(En,"without hash verification"),(Es,"sin verificar el hash")] {
+            let text = super::i18n::ui_message(locale, key, &[("file","manual.zip")]);
+            assert!(text.contains(expected) && text.contains("manual.zip") && text.contains("SHA-256"));
+        }
     }
 }
 

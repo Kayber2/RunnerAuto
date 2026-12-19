@@ -1,5 +1,16 @@
 # Histórico de alterações
 
+## [1.3.2] - 2026-12-19
+
+- Revisão em português do Brasil, inglês dos EUA e espanhol da Espanha. O atualizador acompanha a troca de idioma e mantém os números de versão, os caminhos e os códigos de erro.
+- Traduções de avisos de integridade SHA-256, importação e exportação de presets, mensagens de instalação e inicialização, opções de aparência, atalhos e armazenamento. Os registros técnicos originais são preservados.
+
+- **Runner FPS+** e **Runner Qualidade** aparecem primeiro no seletor ao lado de **Jogar** e no painel **Perfil**. A ordem nova preserva as escolhas salvas.
+- A aba **Atalhos do app** passou a se chamar **Atalhos**.
+- A Central de notificações informa o nome e a versão disponível de cada projeto assim que a consulta termina. A mesma versão de um projeto aparece uma vez no histórico.
+- No Windows, **Baixar e instalar** inicia o download. Após validar o SHA-256, o RunnerAuto pede a confirmação em **Instalar agora** e preserva as configurações antes de fechar.
+- O README em português inclui a imagem dos perfis Runner e uma comparação dos ajustes de desempenho e qualidade.
+
 ## [1.3.1] - 2026-12-19
 
 ### Perfis gráficos

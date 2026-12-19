@@ -5,7 +5,7 @@
 <p align="center"><a href="README.md">Português</a> · <a href="README_EN.md">English</a> · <a href="README_ES.md">Español</a></p>
 <p align="center"><a href="https://github.com/Kayber2/RunnerAuto/releases"><img src="https://img.shields.io/badge/RunnerAuto-Download-13F9C0?style=for-the-badge&amp;logo=github&amp;logoColor=black" alt="Baixar RunnerAuto"></a></p>
 <p align="center">Windows 10/11 x64 · Linux x86_64 (experimental)</p>
-<p align="center"><a href="#player">Usuário / Player</a> · <a href="#developer">Desenvolvedor / Dev</a></p>
+<p align="center"><a href="#perfis-runner">Perfis Runner</a> · <a href="#player">Usuário / Player</a> · <a href="#developer">Desenvolvedor / Dev</a></p>
 
 **RunnerAuto** é um aplicativo desktop desenvolvido em **Rust**, com interface **egui/eframe**. Reúne catálogo de versões, downloads, instalação, atualizações, configuração, gerenciamento de saves, cache e diagnóstico de projetos independentes.
 
@@ -13,6 +13,39 @@
 > **Crédito original**
 >
 > RunnerAuto foi criado originalmente por **Kayber**. Consulte a seção de licença e créditos para informações sobre forks.
+
+<a id="perfis-runner"></a>
+
+## Dois perfis, um clique
+
+Na **versão 1.3.2**, **Runner FPS+** e **Runner Qualidade** aparecem no topo do seletor ao lado de **JOGAR** e do painel **Perfil**. A atualização mantém o perfil que você já escolheu.
+
+![Perfis Runner FPS+ e Runner Qualidade no seletor ao lado de Jogar](assets/runnerauto-perfis-runner-mockup.webp)
+
+*Ilustração da estreia dos perfis na versão 1.3.1. O exemplo de 32 para 64 FPS inclui quadros gerados. O desempenho real varia conforme o PC e o projeto.*
+
+**Quer mais fluidez nas ruas movimentadas?** Antes de iniciar o jogo, abra o seletor ao lado de **JOGAR** e escolha **Runner FPS+**. Se preferir uma imagem mais nítida e mais movimento nas ruas, experimente **Runner Qualidade**.
+
+| Perfil | Prioridade | Modo de upscaling | Pedestres e tráfego |
+| --- | --- | --- | --- |
+| **Runner FPS+** | Mais fluidez | Desempenho | 50% |
+| **Runner Qualidade** | Mais detalhes na imagem | Qualidade | 75% |
+
+O **Runner FPS+** já vem selecionado em instalações limpas de projetos compatíveis. Ele reduz a quantidade de pedestres e veículos para aliviar a carga da CPU em cenas movimentadas. O **Runner Qualidade** usa uma resolução interna maior para preservar detalhes da imagem. Ambos mantêm a resolução de saída escolhida.
+
+- **AMD Radeon** usa FSR para upscaling.
+- **NVIDIA RTX** usa DLSS para upscaling e ativa o NVIDIA Reflex sem Boost nos dois perfis, quando disponível.
+
+Os dois perfis usam **Series S**, modo janela, limite de **60 FPS** e **geração de quadros 2×** com XeSS ou, quando necessário, FSR. A geração de quadros intercala imagens entre os quadros renderizados pelo jogo para suavizar o movimento.
+
+> [!TIP]
+> Compare os dois perfis no mesmo trecho do jogo. Observe a fluidez ao girar a câmera e a nitidez dos detalhes à distância. O resultado depende do hardware, da resolução e do projeto. As densidades da tabela só se aplicam a motores que oferecem esses controles.
+
+### O que mais mudou na 1.3.2
+
+- A **Central de notificações** mostra o nome de cada projeto e a versão disponível para download.
+- Em **Preferências → Atalhos**, consulte os comandos do teclado.
+- Para atualizar o RunnerAuto no Windows, escolha **Baixar e instalar**. Após a verificação SHA-256, confirme em **Instalar agora**. O aplicativo salva uma cópia das configurações antes de fechar e abrir o instalador.
 
 ## Sobre o projeto
 
@@ -64,7 +97,7 @@ Compatibilidade prevista (não testada): Ubuntu 24.04/26.04, Mint 22.x, Debian 1
 1. Na tela **Início**, confira a GPU e o sistema operacional detectados/selecionados.
 2. Escolha um dos projetos compatíveis e uma versão disponível no catálogo. Leia os requisitos e as notas de release.
 3. Clique em **Instalar**. O RunnerAuto baixa o pacote da fonte configurada, verifica o SHA-256 quando disponível e prepara a instalação. Aguarde a conclusão.
-4. Selecione a instalação em **Instalados** ou no catálogo. Caso necessário, revise **Pasta do Game** e o preset gráfico.
+4. Selecione a instalação em **Instalados** ou no catálogo. Confira **Pasta do Game** e escolha um dos [perfis gráficos](#perfis-runner) no seletor ao lado de **JOGAR**.
 5. Clique em **JOGAR**. Para encerrar uma sessão gerenciada, use **STOP** quando disponível ou feche o jogo normalmente.
 
 **Pronto!** Não é necessário baixar os treze projetos: instale apenas o que for compatível com seu PC.
@@ -91,7 +124,7 @@ Abra Instalados, escolha Salvar → Importar save, selecione a pasta e confirme.
 <details>
 <summary><strong>Presets inteligentes</strong></summary>
 
-Explore os perfis de desempenho e os ajustes gráficos disponíveis para o motor selecionado.
+Você também pode trocar de perfil pelo painel **Perfil**. A animação ilustra o seletor de uma versão anterior. Na versão 1.3.1, **Runner FPS+** substitui **Sport** e **Normal** passa a se chamar **Equilibrado**.
 
 <p align="center"><img src="assets/smart-presets.gif" width="100%" alt="Presets inteligentes"></p>
 
@@ -111,7 +144,7 @@ Explore os perfis de desempenho e os ajustes gráficos disponíveis para o motor
 | --- | --- |
 | Catálogo com 13 projetos | Seleção por GPU/SO, releases principais e experimentais. |
 | Smart Filters | Filtros de VRAM, RAM, perfil do PC e requisitos de hardware. |
-| Smart Performance Profiles | Padrão, Sport, Normal e Quality; Personalizado é identificado pelos ajustes gerenciados. Preserva resolução, provedor de upscaling, Frame Generation, limite de FPS e modo de janela. |
+| Smart Performance Profiles | **Runner FPS+**, **Runner Qualidade**, Padrão, Performance, Equilibrado, Quality e Personalizado. **Performance** seleciona Series S e restaura os ajustes gráficos originais do motor. |
 | Smart Game Mode | Ativado por padrão; projetado para reduzir o trabalho do launcher durante o jogo, sem prometer ganho de FPS ou economia fixa de RAM. |
 | Modo Lateral Inteligente | Encaixe lateral experimental no Windows (Smart Edge Docking), desativado por padrão. A janela pode ser revelada pela borda da tela. |
 | Comportamento da janela | Minimização ao iniciar ou fechar; a bandeja usa minimização nativa do Windows, com restauração pela bandeja e fallback para a barra de tarefas. O usuário confirmou CPU de 0% no cenário testado; não é garantia universal. |
@@ -135,7 +168,7 @@ Os modos inteligentes dependem do motor e da plataforma. Os ajustes recentes sã
 - Backups separados em `Backup/Save` e `Backup/Preset`, por GPU, projeto e release; migração sem mesclar snapshots conflitantes.
 - Armazenamento ordenado por espaço utilizado, com categorias Cache, Game Cache, Data, Project, Logs, Download e Backup.
 - Biblioteca local com arte e logotipo dos projetos, pesquisa por nome (Ctrl+F), seleção preservada entre pesquisas, seleção coletiva dos resultados visíveis e ações de presets portáveis na barra de ferramentas; caminho do jogo alinhado ao botão de pasta.
-- Restauração do último perfil personalizado pelo cabeçalho ou painel Perfil; refinamento de Sport, Normal e Quality. Sport reduz distância de desenho a 50% e densidade de pedestres e tráfego a 25% onde esses controles existem. Sherex AMD recebe a escala de renderização selecionada.
+- Para recuperar os últimos ajustes manuais, selecione **Personalizado** no cabeçalho ou no painel **Perfil**. Atualizações preservam a escolha salva. Sherex AMD recebe a escala de renderização selecionada.
 - Seletor de gerador de quadros na família Larp; opções 2x, 3x e 4x após seleção explícita do gerador. Automático limpa o multiplicador manual; trocar multiplicador preserva o gerador. Motores podem ignorar ou limitar solicitações não suportadas. Registro do gerador e multiplicador solicitados no log de execução.
 - Limite experimental de 120 FPS em VODKA, Sherex AMD, KOVAK e SHADDER; Padrão redefine ajustes gráficos gerenciados, incluindo upscaler e gerador. Sherex AMD recebe ajustes de geração de quadros separados do upscaling.
 - Verificação de releases estáveis na inicialização e acesso ao atualizador pela notificação; refinamento da detecção RTX, filtragem gráfica e fade do carrossel com ou sem fundo personalizado, usando gradientes curvos até a borda de recorte.

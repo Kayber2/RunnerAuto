@@ -108,39 +108,42 @@ impl RunnerAutoApp {
             .filter(|r| engine_release_installable(card, gpu, r))
             .min_by_key(|r| (r.prerelease, std::cmp::Reverse(published(r))))
     }
-    pub(crate) fn pending_updates(&self) -> usize {
-        let native = self
-            .config
-            .installations
-            .iter()
-            .filter(|r| {
-                self.latest_for_install(r).is_some_and(|v| {
-                    self.package_action(
-                        port_manager::native_card(r.project),
-                        &v.release,
-                        Some(&r.version),
-                    ) == Operation::Update
-                })
-            })
-            .count();
-        native
-            + self
-                .config
-                .external_engine_installations
-                .iter()
-                .filter(|r| {
-                    !r.linked
-                        && self.external_engine_supported(r.project)
-                        && external_engine_record_gpu(r) == Some(self.gpu.vendor)
-                        && self
-                            .newest_engine(r.project, self.gpu.vendor)
-                            .is_some_and(|latest| {
-                                self.package_action(r.project, latest, Some(&r.version))
-                                    == Operation::Update
-                            })
-                })
-                .count()
+    fn pending_releases(&self) -> impl Iterator<Item = (HomeProjectCard, String)> + '_ {
+        let native = self.config.installations.iter().filter_map(|r| {
+            let card = port_manager::native_card(r.project);
+            let latest = self.latest_for_install(r)?.release;
+            (self.package_action(card, &latest, Some(&r.version)) == Operation::Update)
+                .then_some((card, latest.tag_name))
+        });
+        let external = self.config.external_engine_installations.iter().filter_map(|r| {
+            if r.linked || !self.external_engine_supported(r.project)
+                || external_engine_record_gpu(r) != Some(self.gpu.vendor) {
+                return None;
+            }
+            let latest = self.newest_engine(r.project, self.gpu.vendor)?;
+            (self.package_action(r.project, latest, Some(&r.version)) == Operation::Update)
+                .then(|| (r.project, latest.tag_name.clone()))
+        });
+        native.chain(external)
     }
+
+    pub(crate) fn pending_updates(&self) -> usize {
+        self.pending_releases().count()
+    }
+
+    // Native sources arrive together. Each external catalog completes independently.
+    pub(crate) fn notify_project_updates(&mut self, external: Option<HomeProjectCard>) {
+        let changes: Vec<_> = self.pending_releases().filter(|(card, _)| {
+            match external {
+                Some(project) => *card == project,
+                None => card.larp_kind().is_some_and(|k| !self.catalog_release_errors.contains_key(&k)),
+            }
+        }).collect();
+        for (card, tag) in changes {
+            self.notifications.push_project_update(self.locale, card.label(), &tag);
+        }
+    }
+
     fn package_selection(&self) -> Option<Selection> {
         let card = self.selected_home_project;
         if let Some(project) = card.larp_kind() {
@@ -743,6 +746,46 @@ mod unified_tests {
             "Desinstalando"
         );
     }
+    #[test]
+    fn project_notices_follow_each_catalog_and_skip_failed_sources() {
+        let temp = tempfile::tempdir().unwrap();
+        let ctx = egui::Context::default();
+        let mut app = RunnerAutoApp::new_with_config(&ctx, UserConfig {
+            install_root: temp.path().into(), ..Default::default()
+        }, false);
+        app.locale = UiLocale::PtBr;
+        app.config.platform = TargetOs::Windows;
+        app.gpu.vendor = GpuVendor::Amd;
+        app.notifications.clear();
+        app.config.installations.push(Installation {
+            id: "city".into(), project: ProjectKind::LarpCity, version: "v0.9.9".into(),
+            platform: TargetOs::Windows, gpu: GpuVendor::Amd, path: temp.path().into(),
+            install_root: temp.path().into(), installed_at: String::new(), game_dir: None,
+            applied_profile: None, applied_profile_revision: 0,
+        });
+        app.larp_city_releases = vec![release("larp-windows-amd-FULL.zip")];
+        app.catalog_release_errors.insert(ProjectKind::LarpCity, "offline".into());
+        app.notify_project_updates(None);
+        assert!(app.notifications.is_empty());
+        app.catalog_release_errors.clear();
+        app.notify_project_updates(None);
+        assert_eq!(app.notifications.entries()[0].message, "LarpCity · Nova versão disponível: v1.0.0");
+        app.config.external_engine_installations.push(ExternalEngineInstallation {
+            project: HomeProjectCard::MiniXs, gpu: Some(GpuVendor::Amd), version: "v0.9.9".into(),
+            executable: temp.path().join("MiniXS.exe"), path: temp.path().into(),
+            installed_at: String::new(), game_dir: None, game_executable: None, linked: false,
+        });
+        app.minixs_releases = vec![release("MiniXS.exe")];
+        app.notify_project_updates(Some(HomeProjectCard::Clancy));
+        assert_eq!(app.notifications.len(), 1);
+        app.notify_project_updates(Some(HomeProjectCard::MiniXs));
+        assert_eq!(app.notifications.entries()[0].message, "MiniXS · Nova versão disponível: v1.0.0");
+        app.config.external_engine_installations[0].version = "v1.0.0".into();
+        app.notifications.clear();
+        app.notify_project_updates(Some(HomeProjectCard::MiniXs));
+        assert!(app.notifications.is_empty());
+    }
+
     #[test]
     fn package_fields_render_for_every_project() {
         let temp = tempfile::tempdir().unwrap();

@@ -125,7 +125,7 @@ impl RunnerAutoApp {
             if let Some(base) = directories::BaseDirs::new() {
                 let path = base.config_dir().join("RunnerAuto");
                 if path.is_dir() &&
-                    style::button_dense(ui, &pal, "Roaming / RunnerAuto", BtnKind::Ghost, Icon::Folder, true).clicked() { open(&path, &mut self.error_dialog); }
+                    style::button_dense(ui, &pal, &self.tr_source("Settings folder"), BtnKind::Ghost, Icon::Folder, true).clicked() { open(&path, &mut self.error_dialog); }
             }
         });
         if refresh && self.storage_page.worker.is_none() {

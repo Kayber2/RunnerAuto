@@ -8,6 +8,7 @@ pub(super) enum Profile { Default, RunnerFps, Normal, Quality, RunnerQuality, Or
 impl Profile {
     // The first four persisted IDs must remain compatible with older 1.3.1 installs.
     const SELECTABLE: [Self; 6] = [Self::Default, Self::RunnerFps, Self::Normal, Self::Quality, Self::RunnerQuality, Self::Original];
+    const MENU: [Self; 6] = [Self::RunnerFps, Self::RunnerQuality, Self::Default, Self::Original, Self::Normal, Self::Quality];
     fn runner(self) -> bool { matches!(self, Self::RunnerFps | Self::RunnerQuality) }
     fn series_s(self) -> bool { self.runner() || self == Self::Original }
     fn index(self) -> Option<usize> { Self::SELECTABLE.iter().position(|&p|p==self) }
@@ -544,7 +545,7 @@ impl RunnerAutoApp {
         let reason = snapshot.as_ref().and_then(|s| s.reason).or_else(|| target.is_none().then_some("profile.no_installation"));
         let busy = self.working || self.game_workload_active() || self.screen == Screen::GameSettings;
         let enabled = reason.is_none() && !busy;
-        let mut options: Vec<_> = [Profile::Default,Profile::Original,Profile::RunnerFps,Profile::Normal,Profile::RunnerQuality,Profile::Quality].into_iter().map(|p| {
+        let mut options: Vec<_> = Profile::MENU.into_iter().map(|p| {
             let option=style::SelectOption::new(p,p.label(locale));
             if p.runner() && target.as_ref().is_some_and(|t|providers(t).is_none()){
                 option.unavailable(i18n::ui_text(locale,"profile.runner_unavailable"))
@@ -878,5 +879,10 @@ mod tests {
         assert_eq!(Profile::RunnerFps.label(UiLocale::PtBr),"Runner FPS+");
         assert_eq!(Profile::RunnerQuality.label(UiLocale::PtBr),"Runner Qualidade");
         Ok(())
+    }
+
+    #[test]
+    fn runner_menu_keeps_persisted_ids() {
+        assert_eq!(Profile::MENU.map(|p| p.index().unwrap()), [1,4,0,5,2,3]);
     }
 }

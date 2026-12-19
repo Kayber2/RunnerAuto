@@ -21,12 +21,48 @@ pub(super) struct State {
     bytes: Arc<AtomicU64>,
     staged: Option<Staged>,
     dialog: bool,
-    message: String,
+    message: Option<UpdateMessage>,
     failed: bool,
     last_notified_tag: Option<String>,
     next_check: Option<Instant>,
 }
+enum UpdateMessage {
+    Text(&'static str),
+    Release(&'static str, String),
+    Failure(&'static str, String),
+}
+
+fn localized_detail(locale: UiLocale, raw: &str) -> String {
+    if let Some(time) = raw.strip_prefix("HTTP 429 / 403: retry after Unix time ") {
+        return i18n::ui_message(locale, "HTTP 429 / 403: retry after Unix time {time}", &[("time",time)]);
+    }
+    if let Some(path) = raw.strip_prefix("Update blocked. The application folder overlaps protected data (")
+        .and_then(|s| s.strip_suffix(").")) {
+        return i18n::ui_message(locale, "Update blocked. The application folder overlaps protected data ({path}).", &[("path",path)]);
+    }
+    // Preserve OS diagnostics, paths and URLs unless the whole message is known.
+    if let Some((context, cause)) = raw.split_once(": ") {
+        if let Some(label) = i18n::translate_source(locale, context) {
+            return format!("{label}: {}", localized_detail(locale, cause));
+        }
+    }
+    i18n::ui_text(locale, raw)
+}
+
+impl UpdateMessage {
+    fn text(&self, locale: UiLocale) -> String {
+        match self {
+            Self::Text(key) => i18n::ui_text(locale, key),
+            Self::Release(key, tag) => i18n::ui_message(locale, key, &[("tag",tag)]),
+            Self::Failure(key, raw) => i18n::ui_message(locale, key, &[("error",&localized_detail(locale, raw))]),
+        }
+    }
+}
 impl State {
+    fn message_text(&self, locale: UiLocale) -> String {
+        self.message.as_ref().map(|m| m.text(locale)).unwrap_or_default()
+    }
+
     pub(super) fn dialog_open(&self) -> bool { self.dialog }
     fn can_install(&self) -> bool {
         cfg!(all(windows, target_arch = "x86_64"))
@@ -151,13 +187,13 @@ fn latest(mode: Check) -> Result<Option<Release>> {
         return newer(release, installed);
     }
     if let Some(p) = &path { let _ = save_update_cache(p, &cache); }
-    if now < cache.retry_at { bail!("HTTP 429 / 403: rate limit; retry after Unix time {}", cache.retry_at); }
+    if now < cache.retry_at { bail!("HTTP 429 / 403: retry after Unix time {}", cache.retry_at); }
     bail!("Update sources unavailable; cached information may be outdated")
 }
 fn download(asset: Installer, progress: Arc<AtomicU64>) -> Result<Staged> {
     let base = update_storage::local().context("LocalAppData")?.join("Updates");
     fs::create_dir_all(&base)?;
-    if !is_plain_layout_directory(&base) { bail!("A pasta de atualizações não é um diretório comum."); }
+    if !is_plain_layout_directory(&base) { bail!("The update folder is not a regular directory."); }
     let folder = tempfile::Builder::new().prefix("runnerauto-update-").tempdir_in(&base)?;
     let path = folder.path().join(&asset.name);
     let client = Client::builder().https_only(true).connect_timeout(Duration::from_secs(20))
@@ -165,11 +201,11 @@ fn download(asset: Installer, progress: Arc<AtomicU64>) -> Result<Staged> {
         .redirect(reqwest::redirect::Policy::custom(|attempt| {
             let url = attempt.url();
             if attempt.previous().len() >= 5 || url.scheme() != "https" ||
-                !matches!(url.host_str(), Some("github.com" | "release-assets.githubusercontent.com" | "objects.githubusercontent.com")) { attempt.error("Redirecionamento não autorizado") }
+                !matches!(url.host_str(), Some("github.com" | "release-assets.githubusercontent.com" | "objects.githubusercontent.com")) { attempt.error("Unauthorized redirect") }
             else { attempt.follow() }
         })).build()?;
     let mut response = client.get(&asset.url).send()?.error_for_status()?;
-    if response.content_length().is_some_and(|n| n != asset.size) { bail!("Tamanho anunciado do instalador divergente."); }
+    if response.content_length().is_some_and(|n| n != asset.size) { bail!("The reported installer size does not match."); }
     let mut file = OpenOptions::new().create_new(true).write(true).open(&path)?;
     let mut buf = [0u8; 65536];
     let mut count = 0u64;
@@ -177,19 +213,19 @@ fn download(asset: Installer, progress: Arc<AtomicU64>) -> Result<Staged> {
     loop {
         let n = response.read(&mut buf)?;
         if n == 0 { break; }
-        count = count.checked_add(n as u64).context("Tamanho inválido")?;
-        if count > asset.size { bail!("Instalador excedeu o tamanho autorizado."); }
+        count = count.checked_add(n as u64).context("Invalid size")?;
+        if count > asset.size { bail!("The installer exceeded the allowed size."); }
         hash.update(&buf[..n]);
         file.write_all(&buf[..n])?;
         progress.store(count, Ordering::Relaxed);
     }
     file.sync_all()?;
     drop(file);
-    if count != asset.size || hex::encode(hash.finalize()) != asset.sha256 { bail!("Tamanho ou SHA-256 do instalador divergente; download bloqueado."); }
+    if count != asset.size || hex::encode(hash.finalize()) != asset.sha256 { bail!("Download blocked. Installer size or SHA-256 mismatch."); }
     let mut magic = [0u8; 8];
     File::open(&path)?.read_exact(&mut magic)?;
     if (asset.msi && magic != [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]) || (!asset.msi && &magic[..2] != b"MZ") {
-        bail!("Formato do instalador não confere.");
+        bail!("Unexpected installer format.");
     }
     Ok(Staged { installer:path, folder:folder.path().to_owned(), temporary:Some(folder), asset })
 }
@@ -209,7 +245,7 @@ fn backup(mut staged: Staged) -> Result<Staged> {
 
 fn safe_program_location(config: &UserConfig) -> Result<()> {
     let exe = fs::canonicalize(std::env::current_exe()?)?;
-    let program = exe.parent().context("Pasta do programa indisponível")?;
+    let program = exe.parent().context("Application folder unavailable")?;
     let mut protected = vec![config.install_root.clone()];
     protected.extend(config.installations.iter().flat_map(|r| [r.install_root.clone(), r.path.clone()]));
     protected.extend(config.external_engine_installations.iter().map(|r| r.path.clone()));
@@ -227,7 +263,7 @@ fn safe_program_location(config: &UserConfig) -> Result<()> {
     for path in protected {
         if let Ok(path) = fs::canonicalize(path) {
             if path.starts_with(program) || program.starts_with(&path) {
-                bail!("A pasta do programa se sobrepõe a dados protegidos ({}). Atualização integrada bloqueada.", path.display());
+                bail!("Update blocked. The application folder overlaps protected data ({}).", path.display());
             }
         }
     }
@@ -239,7 +275,7 @@ fn schedule(staged: &Staged) -> Result<()> {
     use std::process::Stdio;
     let script = staged.folder.join("install-update.ps1");
     fs::write(&script, include_str!("../scripts/install-update.ps1"))?;
-    let system = PathBuf::from(std::env::var_os("SystemRoot").context("SystemRoot indisponível")?);
+    let system = PathBuf::from(std::env::var_os("SystemRoot").context("SystemRoot unavailable")?);
     let log = OpenOptions::new().create_new(true).write(true).open(staged.folder.join("install.log"))?;
     writeln!(&log, "{} RunnerAuto v{} -> {} | SHA-256 {}",
         Local::now().to_rfc3339(), env!("CARGO_PKG_VERSION"), staged.asset.tag, staged.asset.sha256)?;
@@ -256,7 +292,7 @@ fn schedule(staged: &Staged) -> Result<()> {
     Ok(())
 }
 #[cfg(not(windows))]
-fn schedule(_: &Staged) -> Result<()> { bail!("A atualização por instalador é exclusiva do Windows.") }
+fn schedule(_: &Staged) -> Result<()> { bail!("Installer updates are only available on Windows.") }
 
 impl RunnerAutoApp {
     /// Shared startup/manual check. Network failure never blocks the local library.
@@ -264,7 +300,7 @@ impl RunnerAutoApp {
         if self.app_update.check.is_some() || self.app_update.download.is_some()
             || self.app_update.snapshot.is_some() || self.app_update.dialog { return; }
         self.app_update.next_check = None;
-        self.app_update.message = self.tr_source("Checking official releases...");
+        self.app_update.message = Some(UpdateMessage::Text("Checking official releases..."));
         self.app_update.failed = false;
         self.app_update.release = None;
         self.app_update.selected = None;
@@ -294,7 +330,7 @@ impl RunnerAutoApp {
     pub(super) fn poll_app_update(&mut self, ctx: &egui::Context) {
         if let Some(rx) = &self.app_update.check {
             let result = match rx.try_recv() {
-                Ok(v) => Some(v), Err(mpsc::TryRecvError::Disconnected) => Some(Err("Verificação interrompida.".into())),
+                Ok(v) => Some(v), Err(mpsc::TryRecvError::Disconnected) => Some(Err("Update check interrupted.".into())),
                 Err(mpsc::TryRecvError::Empty) => None,
             };
             if let Some(result) = result {
@@ -305,18 +341,18 @@ impl RunnerAutoApp {
                 self.app_update.failed = result.is_err();
                 match result {
                     Ok(Some(release)) => {
-                        self.app_update.message = if release.installers.is_empty() {
-                            self.tr("{tag} disponível; nenhum instalador x64 com SHA-256 foi publicado.", "{tag} is available; no x64 installer with SHA-256 was published.", "{tag} está disponible; no se publicó ningún instalador x64 con SHA-256.").replace("{tag}", &release.tag)
+                        self.app_update.message = Some(UpdateMessage::Release(if release.installers.is_empty() {
+                            "{tag} is available; no x64 installer with SHA-256 was published."
                         } else {
-                            self.tr("{tag} disponível no GitHub oficial.", "{tag} is available on the official GitHub.", "{tag} está disponible en el GitHub oficial.").replace("{tag}", &release.tag)
-                        };
+                            "{tag} is available on the official GitHub."
+                        }, release.tag.clone()));
                         if self.app_update.should_notify(&release.tag) {
                             self.notifications.push_app_update(self.locale, &release.tag);
                         }
                         self.app_update.release = Some(release);
                     }
-                    Ok(None) => self.app_update.message = self.tr_source("You are on the latest stable version.").into(),
-                    Err(err) => self.app_update.message = self.tr("Não foi possível verificar atualizações: {error}", "Could not check for updates: {error}", "No se pudieron comprobar las actualizaciones: {error}").replace("{error}", &err.to_string()),
+                    Ok(None) => self.app_update.message = Some(UpdateMessage::Text("You are on the latest stable version.")),
+                    Err(err) => self.app_update.message = Some(UpdateMessage::Failure("Could not check for updates: {error}", err.to_string())),
                 }
             }
         }
@@ -328,7 +364,7 @@ impl RunnerAutoApp {
         }
         if let Some(rx) = &self.app_update.download {
             let result = match rx.try_recv() {
-                Ok(v) => Some(v), Err(mpsc::TryRecvError::Disconnected) => Some(Err("Download interrompido.".into())),
+                Ok(v) => Some(v), Err(mpsc::TryRecvError::Disconnected) => Some(Err("Download interrupted.".into())),
                 Err(mpsc::TryRecvError::Empty) => None,
             };
             if let Some(result) = result {
@@ -336,14 +372,14 @@ impl RunnerAutoApp {
                 self.working = false;
                 self.app_update.failed = result.is_err();
                 match result {
-                    Ok(staged) => { self.app_update.staged = Some(staged); self.app_update.message = self.tr_source("Installer downloaded; SHA-256 verified.").into(); }
-                    Err(err) => self.app_update.message = self.tr("Atualização bloqueada: {error}", "Update blocked: {error}", "Actualización bloqueada: {error}").replace("{error}", &err.to_string()),
+                    Ok(staged) => { self.app_update.staged = Some(staged); self.app_update.message = Some(UpdateMessage::Text("Installer downloaded; SHA-256 verified.")); }
+                    Err(err) => self.app_update.message = Some(UpdateMessage::Failure("Update blocked: {error}", err.to_string())),
                 }
             }
         }
         if let Some(rx) = &self.app_update.snapshot {
             let result = match rx.try_recv() {
-                Ok(v) => Some(v), Err(mpsc::TryRecvError::Disconnected) => Some(Err("Backup interrompido.".into())),
+                Ok(v) => Some(v), Err(mpsc::TryRecvError::Disconnected) => Some(Err("Backup interrupted.".into())),
                 Err(mpsc::TryRecvError::Empty) => None,
             };
             if let Some(result) = result {
@@ -358,7 +394,7 @@ impl RunnerAutoApp {
                     Err(err) => {
                         self.app_update.failed = true;
                         self.app_update.staged = None; // a fresh download gets a fresh backup directory
-                        self.app_update.message = self.tr("Instalação não iniciada: {error}", "Installation did not start: {error}", "La instalación no se inició: {error}").replace("{error}", &err);
+                        self.app_update.message = Some(UpdateMessage::Failure("Installation did not start: {error}", err));
                     }
                 }
             }
@@ -388,20 +424,20 @@ impl RunnerAutoApp {
             (self.tr("INSTALAR ATUALIZAÇÃO", "INSTALL UPDATE", "INSTALAR ACTUALIZACIÓN"), pal.success, true)
         } else if available {
             (self.tr("ATUALIZAÇÃO INDISPONÍVEL", "UPDATE UNAVAILABLE", "ACTUALIZACIÓN NO DISPONIBLE"), pal.warning, false)
-        } else if !self.app_update.message.is_empty() {
+        } else if !self.app_update.message.is_none() {
             (self.tr("ATUALIZADO · VERIFICAR", "UP TO DATE · CHECK", "AL DÍA · COMPROBAR"), pal.success, false)
         } else {
             (self.tr("VERIFICAR ATUALIZAÇÃO", "CHECK FOR UPDATE", "BUSCAR ACTUALIZACIÓN"), pal.success, false)
         };
         let enabled = !busy && (!install_action || idle);
-        let tooltip = if self.app_update.message.is_empty() {
+        let tooltip = if self.app_update.message.is_none() {
             self.tr("Consultar releases oficiais no GitHub.", "Check official GitHub releases.", "Consultar releases oficiales en GitHub.").to_owned()
         } else if install_action && !idle {
-            format!("{}\n{}", self.app_update.message, self.tr("Encerre o jogo e outras operações antes de instalar.", "Close the game and other operations before installing.", "Cierre el juego y otras operaciones antes de instalar."))
+            format!("{}\n{}", self.app_update.message_text(self.locale), self.tr("Encerre o jogo e outras operações antes de instalar.", "Close the game and other operations before installing.", "Cierre el juego y otras operaciones antes de instalar."))
         } else if available && !can_install {
-            format!("{}\n{}", self.app_update.message, self.tr("Instalação integrada requer Windows x64 e um instalador verificável. Clique para consultar novamente.", "Integrated installation requires Windows x64 and a verifiable installer. Click to check again.", "La instalación integrada requiere Windows x64 y un instalador verificable. Pulse para comprobar de nuevo."))
+            format!("{}\n{}", self.app_update.message_text(self.locale), self.tr("Instalação integrada requer Windows x64 e um instalador verificável. Clique para consultar novamente.", "Integrated installation requires Windows x64 and a verifiable installer. Click to check again.", "La instalación integrada requiere Windows x64 y un instalador verificable. Pulse para comprobar de nuevo."))
         } else {
-            self.app_update.message.clone()
+            self.app_update.message_text(self.locale)
         };
         let response = ui.add(egui::Label::new(RichText::new(label).font(style::sans_medium(9.5)).color(if enabled || busy { color } else { pal.text_disabled }))
             .sense(if enabled { egui::Sense::click() } else { egui::Sense::hover() }));
@@ -429,6 +465,9 @@ impl RunnerAutoApp {
             ui.label(style::body(&pal, &self.tr_source("The official installer starts after RunnerAuto closes. Use the same installer type and application folder; do not uninstall the current version.")));
             ui.label(style::body(&pal, self.tr("Suas configurações e dados serão preservados automaticamente. Saves e presets permanecem nas pastas dos projetos.", "Your settings and data will be preserved automatically. Saves and presets stay in their project folders.", "Tus ajustes y datos se conservarán automáticamente. Las partidas y los presets permanecen en sus carpetas.")));
             if self.app_update.staged.is_none() {
+                if !busy {
+                    ui.label(style::body(&pal, &self.tr_source("After verification, confirm the installation before RunnerAuto closes.")));
+                }
                 ui.label(style::caps(&pal, &self.tr_source("Choose the installer used for your current installation")));
                 ui.add_enabled_ui(!busy, |ui| {
                     for (i, asset) in release.installers.iter().enumerate() {
@@ -437,7 +476,7 @@ impl RunnerAutoApp {
                 });
             }
             ui.separator();
-            ui.label(RichText::new(&self.app_update.message).color(if self.app_update.failed { pal.warning } else { pal.text_secondary }));
+            ui.label(RichText::new(self.app_update.message_text(self.locale)).color(if self.app_update.failed { pal.warning } else { pal.text_secondary }));
             if self.app_update.download.is_some() {
                 let total = self.app_update.selected.and_then(|i| release.installers.get(i)).map(|a| a.size).unwrap_or(1);
                 let read = self.app_update.bytes.load(Ordering::Relaxed);
@@ -449,14 +488,14 @@ impl RunnerAutoApp {
             } else if let Some(staged) = &self.app_update.staged {
                 ui.label(RichText::new(self.tr_source("✓ Download and SHA-256 verified")).color(pal.success));
                 ui.label(style::body(&pal, &format!("{} · {}", self.tr("Instalador", "Installer", "Instalador"), staged.installer.display())));
-                if style::button(ui, &pal, self.tr("Atualizar agora", "Update now", "Actualizar ahora"), BtnKind::Success, Icon::Install, idle).clicked() { install_now = true; }
-            } else if style::button(ui, &pal, &self.tr_source("Download installer"), BtnKind::Success, Icon::Download, idle && self.app_update.selected.is_some()).clicked() { download_now = true; }
+                if style::button(ui, &pal, &self.tr_source("Install now"), BtnKind::Success, Icon::Install, idle).clicked() { install_now = true; }
+            } else if style::button(ui, &pal, &self.tr_source("Download and install"), BtnKind::Success, Icon::Download, idle && self.app_update.selected.is_some()).clicked() { download_now = true; }
         });
         if closed && !busy { self.app_update.dialog = false; self.app_update.staged = None; return; }
         if download_now {
             if let Some(asset) = self.app_update.selected.and_then(|i| release.installers.get(i)).cloned() {
                 self.working = true; self.app_update.failed = false;
-                self.app_update.message = self.tr_source("Downloading the official installer...").into();
+                self.app_update.message = Some(UpdateMessage::Text("Downloading the official installer..."));
                 self.app_update.bytes.store(0, Ordering::Relaxed);
                 let progress = self.app_update.bytes.clone();
                 let (tx, rx) = mpsc::channel(); self.app_update.download = Some(rx);
@@ -467,11 +506,11 @@ impl RunnerAutoApp {
             match safe_program_location(&self.config).and_then(|_| save_config_checked(&self.config)) {
                 Ok(()) => if let Some(staged) = self.app_update.staged.take() {
                     self.working = true; self.app_update.failed = false;
-                    self.app_update.message = self.tr_source("Creating a safety backup...").into();
+                    self.app_update.message = Some(UpdateMessage::Text("Creating a safety backup..."));
                     let (tx, rx) = mpsc::channel(); self.app_update.snapshot = Some(rx);
                     thread::spawn(move || { let _ = tx.send(backup(staged).map_err(|e| format!("{e:#}"))); });
                 },
-                Err(e) => { self.app_update.failed = true; self.app_update.message = self.tr("Atualização bloqueada: {error}", "Update blocked: {error}", "Actualización bloqueada: {error}").replace("{error}", &format!("{e:#}")); }
+                Err(e) => { self.app_update.failed = true; self.app_update.message = Some(UpdateMessage::Failure("Update blocked: {error}", format!("{e:#}"))); }
             }
         }
     }
@@ -578,5 +617,19 @@ mod tests {
         a.digest = None; assert!(installer_asset("v1.1.0", &a).is_none());
         a.name = "RunnerAuto-portable.exe".into(); a.digest = Some("a".repeat(64));
         assert!(installer_asset("v1.1.0", &a).is_none());
+    }
+
+    #[test]
+    fn updater_changes_language_without_changing_paths_or_versions() {
+        let msg = UpdateMessage::Failure("Update blocked: {error}", "Download interrupted.".into());
+        assert_eq!(msg.text(UiLocale::PtBr), "Atualização bloqueada: Download interrompido.");
+        assert_eq!(msg.text(UiLocale::Es), "Actualización bloqueada: Descarga interrumpida.");
+        assert_eq!(msg.text(UiLocale::En), "Update blocked: Download interrupted.");
+        let path = r"C:\Jogos\Ação (RTX)\settings.json";
+        for locale in [UiLocale::PtBr, UiLocale::En, UiLocale::Es] {
+            assert!(localized_detail(locale, &format!("Update blocked. The application folder overlaps protected data ({path}).")).contains(path));
+            assert!(UpdateMessage::Release("{tag} is available on the official GitHub.", "v1.3.2".into()).text(locale).contains("v1.3.2"));
+            assert!(localized_detail(locale,"HTTP 429 / 403: retry after Unix time 123456").contains("123456"));
+        }
     }
 }

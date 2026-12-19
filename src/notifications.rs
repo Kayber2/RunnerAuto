@@ -28,6 +28,7 @@ pub struct AppNotification {
     pub kind: NotificationKind,
     pub created_at: Instant,
     pub app_update_tag: Option<String>,
+    project_update: Option<(String, String)>,
 }
 
 /// Máximo de eventos guardados; o mais antigo sai quando a lista lota.
@@ -64,10 +65,27 @@ impl NotificationLedger {
             kind,
             created_at: Instant::now(),
             app_update_tag: None,
+            project_update: None,
         });
         self.entries.truncate(MAX_ENTRIES);
         self.unread = self.unread.saturating_add(1).min(99);
         true
+    }
+
+    fn project_message(locale: crate::i18n::UiLocale, project: &str, version: &str) -> String {
+        crate::i18n::ui_message(locale, "{project} · New version available: {version}",
+            &[("project", project), ("version", version)])
+    }
+
+    pub fn push_project_update(&mut self, locale: crate::i18n::UiLocale, project: &str, tag: &str) {
+        let tag = tag.trim();
+        if tag.is_empty() || self.entries.iter().any(|e| e.project_update.as_ref()
+            .is_some_and(|(name, version)| name == project && version == tag)) {
+            return;
+        }
+        if self.push(NotificationKind::Info, Self::project_message(locale, project, tag)) {
+            self.entries[0].project_update = Some((project.to_owned(), tag.to_owned()));
+        }
     }
 
     pub fn push_app_update(&mut self, locale: crate::i18n::UiLocale, tag: &str) {
@@ -119,6 +137,10 @@ impl NotificationLedger {
         let en = "{updates} installation(s) have a new version available.";
         let es = "{updates} instalación(es) tienen una nueva versión disponible.";
         for entry in &mut self.entries {
+            if let Some((name, tag)) = &entry.project_update {
+                entry.message = Self::project_message(locale, name, tag);
+                continue;
+            }
             if let Some(tag) = &entry.app_update_tag {
                 entry.message = crate::i18n::ui_message(locale, "RunnerAuto {version} is available. Click to view the update.", &[("version", tag.as_str())]);
                 continue;
@@ -169,5 +191,24 @@ mod tests {
         assert_eq!(ledger.entries()[0].message, "2 instalación(es) tienen una nueva versión disponible.");
         ledger.retranslate_update_notice(UiLocale::En);
         assert_eq!(ledger.entries()[0].message, "2 installation(s) have a new version available.");
+    }
+
+    #[test]
+    fn distinguishes_project_tags_across_refreshes_and_locales() {
+        let mut ledger = NotificationLedger::default();
+        for project in ["JAXE", "MiniXS", "JAXE"] {
+            ledger.push_project_update(UiLocale::PtBr, project, "v2.1-rc.3");
+        }
+        assert_eq!(ledger.unread(), 2);
+        assert_eq!(ledger.entries()[0].message, "MiniXS · Nova versão disponível: v2.1-rc.3");
+        assert_eq!(ledger.entries()[1].message, "JAXE · Nova versão disponível: v2.1-rc.3");
+        ledger.retranslate_update_notice(UiLocale::Es);
+        assert_eq!(ledger.entries()[1].message, "JAXE · Nueva versión disponible: v2.1-rc.3");
+        ledger.push_project_update(UiLocale::Es, "JAXE", "v2.1-rc.3");
+        ledger.push_project_update(UiLocale::Es, "JAXE", "v2.1");
+        ledger.retranslate_update_notice(UiLocale::En);
+        assert_eq!(ledger.unread(), 3);
+        assert_eq!(ledger.entries()[0].message, "JAXE · New version available: v2.1");
+        assert!(ledger.entries()[0].app_update_tag.is_none());
     }
 }
