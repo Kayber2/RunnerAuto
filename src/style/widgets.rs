@@ -266,6 +266,15 @@ pub fn nav_tab_accent(ui: &mut Ui, pal: &Palette, label: &str, icon: Icon, activ
 
 /// Interruptor mecânico: trilho em pílula, polegar circular, transição de 150 ms.
 pub fn toggle(ui: &mut Ui, pal: &Palette, on: &mut bool) -> Response {
+    toggle_with_track(ui, pal, on, if pal.dark { pal.text_display } else { pal.success })
+}
+
+/// Switch for positive/active status using the same accent as success buttons.
+pub fn toggle_success(ui: &mut Ui, pal: &Palette, on: &mut bool) -> Response {
+    toggle_with_track(ui, pal, on, pal.success)
+}
+
+fn toggle_with_track(ui: &mut Ui, pal: &Palette, on: &mut bool, track_on: Color32) -> Response {
     let (rect, mut resp) = ui.allocate_exact_size(Vec2::new(SWITCH_WIDTH + 8.0, SWITCH_HIT_HEIGHT), Sense::click());
     if resp.clicked() {
         *on = !*on;
@@ -279,7 +288,7 @@ pub fn toggle(ui: &mut Ui, pal: &Palette, on: &mut bool) -> Response {
     } else {
         (Color32::from_rgb(208, 208, 208), Color32::WHITE, Color32::WHITE)
     };
-    p.rect_filled(track, Rounding::same(SWITCH_HEIGHT / 2.0), mix(track_off, if pal.dark { pal.text_display } else { pal.success }, t));
+    p.rect_filled(track, Rounding::same(SWITCH_HEIGHT / 2.0), mix(track_off, track_on, t));
     let x = egui::lerp((track.left() + 12.0)..=(track.right() - 12.0), t);
     p.circle_filled(Pos2::new(x, track.center().y), 8.0, mix(knob_off, knob_on, t));
     if resp.hovered() {

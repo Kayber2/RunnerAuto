@@ -1,19 +1,17 @@
 //! As três colunas da Home: VERSÕES, PERFIL e HARDWARE.
 //!
 //! Visual: design system Nothing do app (`src/style/`), com o verde-turquesa (`pal.success`) como único
-//! acento. As referências da coluna HARDWARE são lidas de `data/benchmarks.json`; não são telemetria local.
+//! acento. O painel HARDWARE exibe medições locais do monitor de desempenho.
 
 use super::*;
 #[path="version_panel.rs"]
 mod version_panel;
-use crate::benchmarks;
 use crate::quick_settings::{self, QuickChange, QuickSettings, UPSCALE_OPTIONS};
 use eframe::egui::{Color32, Rect, Sense, Shape, Vec2};
 
 const HOME_PANEL_HEADER_HEIGHT: f32 = 28.0;
 const HOME_PANEL_HEADER_ICON_SIZE: f32 = 22.0;
 const HOME_PANEL_BODY_SIZE: f32 = style::FS_12;
-const HOME_PANEL_META_SIZE: f32 = style::FS_10_5;
 
 const CONSOLE_PRESETS: [EngineConsoleMode; 2] = [EngineConsoleMode::SeriesS, EngineConsoleMode::SeriesX];
 
@@ -31,7 +29,7 @@ fn ellipsize(text: &str, max_chars: usize) -> String {
 
 // ───────────────────────────── glifos ─────────────────────────────
 #[derive(Clone, Copy)]
-enum Glyph {
+pub(super) enum Glyph {
     Cube,
     Monitor,
     Chip,
@@ -39,7 +37,6 @@ enum Glyph {
     Check,
     Bars,
     Diamond,
-    Gamepad,
 }
 
 fn paint_glyph(p: &egui::Painter, glyph: Glyph, area: Rect, color: Color32) {
@@ -57,14 +54,6 @@ fn paint_glyph(p: &egui::Painter, glyph: Glyph, area: Rect, color: Color32) {
             let at = |x: f32, y: f32| c + Vec2::new(x * r, y * r);
             p.add(Shape::closed_line(vec![at(-0.5, -0.7), at(0.5, -0.7), at(0.95, -0.15), at(0.0, 0.85), at(-0.95, -0.15)], s));
             p.line_segment([at(-0.95, -0.15), at(0.95, -0.15)], s);
-        }
-        Glyph::Gamepad => {
-            let at = |x: f32, y: f32| c + Vec2::new(x * r, y * r);
-            p.rect_stroke(Rect::from_min_max(at(-1.0, -0.6), at(1.0, 0.6)), Rounding::same(r * 0.55), s);
-            p.line_segment([at(-0.68, 0.0), at(-0.24, 0.0)], s);
-            p.line_segment([at(-0.46, -0.22), at(-0.46, 0.22)], s);
-            p.circle_filled(at(0.34, 0.12), r * 0.13, color);
-            p.circle_filled(at(0.64, -0.14), r * 0.13, color);
         }
         Glyph::Cube => {
             let pts: Vec<Pos2> = (0..6)
@@ -303,7 +292,7 @@ fn value_job(text: &str, size: f32, color: Color32) -> egui::text::LayoutJob {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn metric_tile(ui: &mut egui::Ui, pal: &Palette, size: Vec2, glyph: Glyph, title: &str, value: Option<&str>, unit: &str, color: Color32, tooltip: &str) {
+pub(super) fn metric_tile(ui: &mut egui::Ui, pal: &Palette, size: Vec2, glyph: Glyph, title: &str, value: Option<&str>, unit: &str, color: Color32, tooltip: &str) {
     let (rect, resp) = ui.allocate_exact_size(size, Sense::focusable_noninteractive());
     let p = ui.painter();
     let border = if resp.has_focus() { pal.success } else if resp.hovered() { tint(color, 140) } else { pal.border };
@@ -348,41 +337,6 @@ fn metric_tile(ui: &mut egui::Ui, pal: &Palette, size: Vec2, glyph: Glyph, title
     }
 }
 
-
-fn reference_memory_tile(
-    ui: &mut egui::Ui,
-    pal: &Palette,
-    title: &str,
-    value: &str,
-    color: Color32,
-    glyph: Glyph,
-    tooltip: &str,
-) {
-    style::card_frame(pal)
-    .inner_margin(Margin::symmetric(10.0, 9.0))
-    .show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.set_min_height(62.0);
-        ui.vertical(|ui| {
-            ui.horizontal(|ui| {
-                let (glyph_rect, _) = ui.allocate_exact_size(Vec2::splat(17.0), Sense::hover());
-                paint_glyph(ui.painter(), glyph, glyph_rect, color);
-                ui.label(RichText::new(title.to_uppercase())
-                    .font(style::mono(style::FS_10))
-                    .extra_letter_spacing(0.65)
-                    .color(pal.text_primary));
-            });
-            ui.add_space(5.0);
-            let number_color = if value == "N/A" { pal.text_disabled } else { color };
-            ui.add(egui::Label::new(
-                RichText::new(value)
-                    .font(style::sans_medium(style::FS_13_5))
-                    .color(number_color),
-            ).truncate())
-            .on_hover_text(tooltip);
-        });
-    });
-}
 
 impl RunnerAutoApp {
     pub(super) fn project_links(&self, ui: &mut egui::Ui, project: HomeProjectCard,
@@ -830,10 +784,6 @@ impl RunnerAutoApp {
     pub(crate) fn draw_col_info(&mut self, ui: &mut egui::Ui) {
         self.ensure_disk_scan();
         let pal = self.pal;
-        let (benchmark, benchmark_error) = match benchmarks::find(self.selected_home_project.label()) {
-            Ok(entry) => (entry, None),
-            Err(error) => (None, Some(error.to_string())),
-        };
         let title = self.tr("Hardware", "Hardware", "Hardware").to_string();
         let gpu_name = self
             .gpu
@@ -843,34 +793,6 @@ impl RunnerAutoApp {
             .unwrap_or_else(|| self.tr("GPU não identificada", "GPU not identified", "GPU no identificada").to_string());
         let updates = self.pending_updates();
         let (_,compatible) = self.package_requirements();
-        let source_line = if let Some(error) = &benchmark_error {
-            format!("{} · {}", self.tr("ERRO AO LER benchmarks.json", "COULD NOT READ benchmarks.json", "ERROR AL LEER benchmarks.json"), ellipsize(error, 52))
-        } else if benchmark.and_then(|entry| entry.metric_evidence.as_deref()) == Some("user_reported_unverified") {
-            self.tr(
-                "FONTE: RELATO DO USUÁRIO · NÃO VERIFICADO",
-                "SOURCE: USER-REPORTED · UNVERIFIED",
-                "FUENTE: INFORMADO POR EL USUARIO · NO VERIFICADO",
-            ).to_string()
-        } else if self.selected_home_project == HomeProjectCard::VodkaRdna {
-            "VGLALALA · RX 7900 XTX · 1080p · Series X · RT ON · FG OFF".to_owned()
-        } else if benchmark.is_some() {
-            self.tr(
-                "FONTE: data/benchmarks.json · DADOS MANTIDOS MANUALMENTE",
-                "SOURCE: data/benchmarks.json · MANUALLY MAINTAINED DATA",
-                "FUENTE: data/benchmarks.json · DATOS MANTENIDOS MANUALMENTE",
-            ).to_string()
-        } else {
-            self.tr(
-                "SEM REFERÊNCIA CADASTRADA EM data/benchmarks.json",
-                "NO REFERENCE ENTRY IN data/benchmarks.json",
-                "SIN REFERENCIA REGISTRADA EN data/benchmarks.json",
-            ).to_string()
-        };
-        let source_tip = self.tr(
-            "As referências exibidas vêm do arquivo data/benchmarks.json, incluído no código-fonte e embutido no aplicativo durante a compilação. Para atualizar manualmente, edite esse arquivo e gere uma nova build. Os campos aceitam números ou textos como N/A e faixas. Uma futura API poderá fornecer o mesmo formato JSON sem alterar esta interface. Estes valores não são medições em tempo real deste computador.",
-            "The displayed references come from data/benchmarks.json, included in the source and embedded into the app at build time. To update manually, edit this file and rebuild the app. Fields accept numbers or text such as N/A and ranges. A future API can provide the same JSON format without changing this interface. These values are not real-time measurements from this computer.",
-            "Las referencias mostradas provienen de data/benchmarks.json, incluido en el código fuente e integrado en la aplicación durante la compilación. Para actualizar manualmente, edite este archivo y genere una nueva compilación. Los campos aceptan números o textos como N/A y rangos. Una futura API podrá proporcionar el mismo formato JSON sin cambiar esta interfaz. Estos valores no son mediciones en tiempo real de este equipo.",
-        ).to_string();
         let status_text = if !compatible {
             Some(self.tr("GPU ou plataforma sem build compatível para este projeto.", "No compatible build for this GPU or platform.", "Sin build compatible para esta GPU o plataforma.").to_string())
         } else if updates > 0 {
@@ -894,91 +816,7 @@ impl RunnerAutoApp {
             ui.add(egui::Label::new(RichText::new(&gpu_name).font(style::mono(style::FS_10_5)).color(pal.text_primary)).truncate()).on_hover_text(&gpu_name);
             ui.add_space(style::SP_SM);
             ui.separator();
-            ui.horizontal(|ui| {
-                ui.label(style::caps(&pal, self.tr("REFERÊNCIAS DO PROJETO", "PROJECT REFERENCES", "REFERENCIAS DEL PROYECTO")));
-                ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(RichText::new(self.selected_home_project.label()).font(style::mono(style::FS_9)).color(pal.text_disabled));
-                });
-            });
-            ui.add(egui::Label::new(RichText::new(self.tr(
-                "Referências cadastradas no código-fonte — não são medições ao vivo deste PC.",
-                "References maintained in source code — not live measurements from this PC.",
-                "Referencias mantenidas en el código fuente — no son mediciones en vivo de este PC.",
-            )).font(style::sans(HOME_PANEL_META_SIZE)).color(pal.text_disabled)).wrap());
-            ui.add_space(style::SP_SM);
-
-            // Quatro indicadores editoriais em 2 × 2, lidos do JSON embutido.
-            let gap = 8.0;
-            let tile_w = ((ui.available_width() - gap) / 2.0).max(96.0);
-            let size = Vec2::new(tile_w, 64.0);
-            let fps = benchmark.map(|b| b.avg_fps.display());
-            let stability = benchmark.map(|b| b.stability.display());
-            let graphics = benchmark.map(|b| b.graphics.display());
-            let story = benchmark.map(|b| b.story.display());
-            let fps_unit = if benchmark.map(|b| b.avg_fps.is_numeric()).unwrap_or(false) { "FPS" } else { "" };
-            // O JSON não define unidades para estabilidade, gráficos e história; exiba os números sem inferir "%".
-            let stability_unit = "";
-            let graphics_unit = "";
-            let story_unit = "";
-            let hue = |dark: [u8; 3], light: [u8; 3]| {
-                let [r, g, b] = if pal.dark { dark } else { light };
-                Color32::from_rgb(r, g, b)
-            };
-            let green = hue([61, 220, 110], [18, 135, 62]);
-            let blue = hue([55, 160, 255], [20, 100, 200]);
-            let purple = hue([165, 115, 255], [112, 62, 205]);
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = gap;
-                metric_tile(ui, &pal, size, Glyph::Bars,
-                    self.tr("FPS médio", "Average FPS", "FPS promedio"),
-                    fps.as_deref(), fps_unit, green,
-                    self.tr("Média de FPS informada no benchmarks.json. Não é FPS em tempo real neste computador.", "Average FPS recorded in benchmarks.json. Not real-time FPS on this computer.", "FPS promedio informado en benchmarks.json. No es FPS en tiempo real en este equipo."));
-                metric_tile(ui, &pal, size, Glyph::Diamond,
-                    self.tr("Estabilidade", "Stability", "Estabilidad"),
-                    stability.as_deref(), stability_unit, blue,
-                    self.tr("Pontuação de estabilidade como cadastrada no benchmarks.json; nenhuma unidade adicional é presumida.", "Stability score as recorded in benchmarks.json; no additional unit is assumed.", "Puntuación de estabilidad tal como aparece en benchmarks.json; no se presupone una unidad adicional."));
-            });
-            ui.add_space(gap);
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = gap;
-                metric_tile(ui, &pal, size, Glyph::Chip,
-                    self.tr("Gráficos", "Graphics", "Gráficos"),
-                    graphics.as_deref(), graphics_unit, purple,
-                    self.tr("Pontuação gráfica como cadastrada no benchmarks.json; nenhuma unidade adicional é presumida.", "Graphics score as recorded in benchmarks.json; no additional unit is assumed.", "Puntuación gráfica tal como aparece en benchmarks.json; no se presupone una unidad adicional."));
-                metric_tile(ui, &pal, size, Glyph::Gamepad,
-                    self.tr("História", "Story", "Historia"),
-                    story.as_deref(), story_unit, green,
-                    self.tr("Valor de história como cadastrado no benchmarks.json. N/A significa que não há dado disponível.", "Story value as recorded in benchmarks.json. N/A means no data is available.", "Valor de historia tal como aparece en benchmarks.json. N/A significa que no hay datos disponibles."));
-            });
-            ui.add_space(gap);
-            // Memória em cartões lado a lado: VRAM e RAM têm áreas próprias,
-            // números destacados e alinhamento consistente em vez de linhas concatenadas.
-            ui.columns(2, |columns| {
-                reference_memory_tile(
-                    &mut columns[0], &pal,
-                    self.tr("VRAM", "VRAM", "VRAM"),
-                    benchmark.map(|b| b.memory.vram.as_str()).unwrap_or("N/A"),
-                    purple,
-                    Glyph::Chip,
-                    self.tr("Referência de memória de vídeo cadastrada em benchmarks.json; não é leitura ao vivo.", "Video memory reference recorded in benchmarks.json; not a live reading.", "Referencia de memoria de vídeo registrada en benchmarks.json; no es lectura en vivo."),
-                );
-                reference_memory_tile(
-                    &mut columns[1], &pal,
-                    self.tr("RAM", "RAM", "RAM"),
-                    benchmark.map(|b| b.memory.ram.as_str()).unwrap_or("N/A"),
-                    blue,
-                    Glyph::Diamond,
-                    self.tr("Referência de memória do sistema cadastrada em benchmarks.json; não é leitura ao vivo.", "System memory reference recorded in benchmarks.json; not a live reading.", "Referencia de memoria del sistema registrada en benchmarks.json; no es lectura en vivo."),
-                );
-            });
-            ui.add_space(style::SP_SM);
-            ui.add(egui::Label::new(
-                RichText::new(source_line.to_uppercase())
-                    .font(style::mono(style::FS_9))
-                    .extra_letter_spacing(0.35)
-                    .color(pal.text_secondary),
-            ).wrap()).on_hover_text(source_tip);
-
+            self.draw_fps(ui);
             // Armazenamento.
             ui.add_space(style::SP_SM);
             self.draw_project_usage(ui);

@@ -23,6 +23,7 @@ mod game_settings;
 mod gpu_caps;
 mod home_panels;
 pub(crate) mod ini;
+#[cfg(test)]
 mod benchmarks;
 #[allow(dead_code)]
 mod style;
@@ -39,6 +40,7 @@ mod install_details;
 mod operation;
 use operation::Operation;
 mod save_monitor;
+mod monitor;
 mod rollback;
 mod storage_layout;
 mod storage_page;
@@ -1319,6 +1321,8 @@ fn default_true() -> bool { true }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct UserConfig {
     #[serde(default)]
+    monitor: monitor::Preferences,
+    #[serde(default)]
     recovery_roots: Vec<PathBuf>,
     install_root: PathBuf,
     /// Pasta raiz do jogo compartilhada por todos os projetos instalados.
@@ -1369,7 +1373,7 @@ struct UserConfig {
     #[serde(default)]
     show_port_cmd_windows: bool,
     /// Valida automaticamente os pacotes quando o upstream fornece um checksum SHA-256.
-    #[serde(default = "default_true")]
+    #[serde(default = "default_true", skip_deserializing)]
     auto_sha256_validation: bool,
     /// Minimiza o RunnerAuto para a barra de tarefas após iniciar um jogo.
     #[serde(default = "default_true")]
@@ -1463,6 +1467,7 @@ impl UserConfig {
 impl Default for UserConfig {
     fn default() -> Self {
         Self {
+            monitor: Default::default(),
             recovery_roots: Vec::new(),
             install_root: default_install_root(),
             game_root_dir: None,
@@ -1556,6 +1561,7 @@ fn normalize_sha256(value: &str) -> Option<String> {
 }
 
 /// Lê formatos comuns de checksum: `<hex> arquivo`, `SHA256 (arquivo) = <hex>` ou `<hex>`.
+#[cfg(test)]
 fn checksum_from_text(text: &str) -> Option<String> {
     text.split(|ch: char| !ch.is_ascii_hexdigit())
         .find_map(normalize_sha256)
@@ -1563,29 +1569,27 @@ fn checksum_from_text(text: &str) -> Option<String> {
 
 /// Em manifestos com vários pacotes, só aceita a linha que identifica o asset que está sendo baixado.
 fn checksum_for_asset(text: &str, asset_name: &str) -> Option<String> {
-    let target = asset_name.to_ascii_lowercase();
-    for line in text.lines() {
-        // Aceita os formatos usuais: `HASH  arquivo`, `HASH *arquivo` e `SHA256 (arquivo) = HASH`.
-        // A comparação do nome é por token completo para não confundir `game.zip` com `old-game.zip`.
-        let references_asset = line.split_whitespace().any(|token| {
-            token.trim_matches(|ch: char| matches!(ch, '*' | '(' | ')' | '"' | '\'' | ':'))
-                .eq_ignore_ascii_case(&target)
-        });
-        if references_asset {
-            if let Some(hash) = checksum_from_text(line) { return Some(hash); }
-        }
+    let text=text.trim_start_matches('\u{feff}').trim();
+    if let Some(hash)=normalize_sha256(text){return Some(hash)}
+    let mut found=None;
+    for line in text.lines().map(str::trim) {
+        let (name,value)=if let Some((name,hash))=line.strip_prefix("SHA256 (").and_then(|v|v.split_once(") = ")){
+            (name,hash)
+        }else if let Some((hash,name))=line.split_once(char::is_whitespace){
+            (name.trim_start().trim_start_matches('*').trim_matches('"'),hash)
+        }else{continue};
+        if name!=asset_name {continue}
+        let hash=normalize_sha256(value)?;
+        if found.as_ref().is_some_and(|h|h!=&hash){return None}
+        found=Some(hash);
     }
-    // Um sidecar contendo somente um digest pode omitir o nome do arquivo.
-    // Não aceitamos uma única linha com outro nome (por exemplo `old-runner.zip`) como fallback.
-    let mut tokens = text.split_whitespace();
-    let only_token = tokens.next()?;
-    if tokens.next().is_none() { normalize_sha256(only_token) } else { None }
+    found
 }
 
 fn sha256_file(path: &Path) -> Result<String> {
     let mut file = File::open(path).with_context(|| format!("Não foi possível abrir {} para SHA-256.", path.display()))?;
     let mut hasher = Sha256::new();
-    let mut buffer = [0u8; 1024 * 1024];
+    let mut buffer = vec![0u8; 1024 * 1024];
     loop {
         let read = file.read(&mut buffer)?;
         if read == 0 { break; }
@@ -1620,33 +1624,28 @@ fn verify_release_asset_sha256(
     release_assets: &[GithubAsset],
     downloaded_file: &Path,
     download_dir: &Path,
-    enabled: bool,
+    _legacy_enabled: bool,
     tx: &Sender<WorkerEvent>,
 ) -> Result<Option<String>> {
-    if !enabled {
-        let _ = tx.send(WorkerEvent::ChecksumNotice("Automatic SHA-256 verification is disabled in Preferences. This package will not be verified.", String::new(), String::new(), false));
-        return Ok(None);
-    }
-
-    let mut expected = asset.digest.as_deref().and_then(normalize_sha256);
-
+    let mut expected=declared_sha256(asset)?;
     if expected.is_none() {
-        let asset_lower = asset.name.to_ascii_lowercase();
-        let sidecar = release_assets.iter().find(|candidate| {
-            let name = candidate.name.to_ascii_lowercase();
-            name == format!("{}.sha256", asset_lower)
-                || name == format!("{}.sha256sum", asset_lower)
-                || name == format!("{}.sha256.txt", asset_lower)
-                || name == format!("{}.sha256", asset_lower.trim_end_matches(".zip"))
-                || matches!(name.as_str(), "sha256sums" | "sha256sums.txt" | "sha256sum.txt" | "checksums.txt" | "checksums.sha256")
-        });
-        if let Some(sidecar) = sidecar {
-            let sidecar_path = download_dir.join(ops::safe_filename(&sidecar.name));
-            let _ = tx.send(WorkerEvent::ChecksumNotice("Fetching official checksum {file}…", sidecar.name.to_owned(), String::new(), false));
-            download_asset(sidecar, &sidecar_path, tx)?;
-            let checksum_text = fs::read_to_string(&sidecar_path)
-                .with_context(|| format!("O checksum oficial {} não é um arquivo de texto legível.", sidecar.name))?;
-            expected = checksum_for_asset(&checksum_text, &asset.name);
+        let name=asset.name.to_ascii_lowercase();
+        let mut seen=HashSet::new();
+        for sidecar in release_assets {
+            let n=sidecar.name.to_ascii_lowercase();
+            let specific=[format!("{name}.sha256"),format!("{name}.sha256sum"),format!("{name}.sha256.txt"),format!("{}.sha256",name.trim_end_matches(".zip"))].contains(&n);
+            let shared=matches!(n.as_str(),"sha256sums"|"sha256sums.txt"|"sha256sum.txt"|"sha256sums.sha256"|"checksums.txt"|"checksums.sha256");
+            if !(specific||shared)||!seen.insert(n){continue}
+            let tmp=tempfile::tempdir_in(download_dir)?;
+            let sidecar_path=tmp.path().join("checksums");
+            let _=tx.send(WorkerEvent::ChecksumNotice("Fetching official checksum {file}…",sidecar.name.clone(),String::new(),false));
+            download_limited(sidecar,&sidecar_path,tx,2*1024*1024)?;
+            let text=fs::read_to_string(sidecar_path)?;
+            let hash=checksum_for_asset(&text,&asset.name);
+            if !specific && !text.contains(&asset.name){continue}
+            let hash=hash.context("RA-SHA256-MANIFEST")?;
+            anyhow::ensure!(expected.as_ref().is_none_or(|v|v==&hash),"RA-SHA256-CONFLICT");
+            expected=Some(hash);
         }
     }
 
@@ -1667,18 +1666,12 @@ fn verify_release_asset_sha256(
 
 /// Valida um arquivo importado manualmente usando um sidecar local ou manifesto SHA-256 adjacente.
 /// Se nenhum checksum válido for disponibilizado, avisa o usuário e permite continuar sem selo.
-#[cfg(test)]
 fn verify_local_asset_sha256(
     source: &Path,
-    enabled: bool,
+    _legacy_enabled: bool,
     tx: &Sender<WorkerEvent>,
 ) -> Result<Option<String>> {
-    let asset_name = source.file_name().and_then(|name| name.to_str()).unwrap_or("pacote local");
-    if !enabled {
-        let _ = tx.send(WorkerEvent::ChecksumNotice("Automatic SHA-256 verification is disabled in Preferences. This package will not be verified.", String::new(), String::new(), false));
-        return Ok(None);
-    }
-
+    let asset_name=source.file_name().and_then(|name|name.to_str()).context("RA-SHA256-NAME")?;
     let parent = source.parent().unwrap_or_else(|| Path::new("."));
     let mut candidates = vec![
         parent.join(format!("{}.sha256", asset_name)),
@@ -1692,18 +1685,21 @@ fn verify_local_asset_sha256(
     ];
     candidates.dedup();
 
-    let Some(sidecar_path) = candidates.into_iter().find(|candidate| candidate.is_file()) else {
-        let _ = tx.send(WorkerEvent::ChecksumNotice("No SHA-256 file found next to {file}. Installation will continue without hash verification or a SHA-256 badge.", asset_name.to_owned(), String::new(), true));
-        return Ok(None);
+    let mut expected=None;
+    for (idx,path) in candidates.iter().enumerate(){
+        if !path.try_exists()? {continue}
+        let meta=fs::symlink_metadata(path)?;
+        anyhow::ensure!(meta.is_file() && meta.len()<=2*1024*1024,"RA-SHA256-SIDECAR");
+        let text=fs::read_to_string(path)?;
+        if idx>=2 && !text.contains(asset_name){continue}
+        let hash=checksum_for_asset(&text,asset_name).context("RA-SHA256-MANIFEST")?;
+        anyhow::ensure!(expected.as_ref().is_none_or(|x|x==&hash),"RA-SHA256-CONFLICT");
+        expected=Some(hash);
+    }
+    let Some(expected)=expected else{
+        let _=tx.send(WorkerEvent::ChecksumNotice("No SHA-256 file found next to {file}. Installation will continue without hash verification or a SHA-256 badge.",asset_name.into(),String::new(),true));
+        return Ok(None)
     };
-
-    let checksum_text = fs::read_to_string(&sidecar_path)
-        .with_context(|| format!("Não foi possível ler o checksum local {}.", sidecar_path.display()))?;
-    let Some(expected) = checksum_for_asset(&checksum_text, asset_name) else {
-        let _ = tx.send(WorkerEvent::ChecksumNotice("{checksum} has no valid SHA-256 for {file}. Installation will continue without hash verification.", asset_name.to_owned(), sidecar_path.file_name().unwrap_or_default().to_string_lossy().into_owned(), true));
-        return Ok(None);
-    };
-
     let _ = tx.send(WorkerEvent::ChecksumNotice("Checking SHA-256 for {file}…", asset_name.to_owned(), String::new(), false));
     install_step(tx, InstallStage::Integrity, false);
     let actual = sha256_file(source)?;
@@ -2636,6 +2632,7 @@ struct RunnerAutoApp {
     /// Uma chamada externa de lançamento está em preparação em uma thread de trabalho.
     game_launch_pending: bool,
     save_session: Option<Installation>,
+    fps: monitor::Monitor,
     save_monitor: Option<save_monitor::Monitor>,
     save_jobs: Vec<thread::JoinHandle<()>>,
     /// Impede comandos duplicados e impede que o monitor reative a sessão durante PARAR.
@@ -3011,6 +3008,7 @@ impl RunnerAutoApp {
             active_game_session_key: None,
             game_launch_pending: false,
             save_session: None,
+            fps: monitor::Monitor::new(egui_ctx),
             save_monitor: None,
             save_jobs: Vec::new(),
             stopping_game: false,
@@ -3070,6 +3068,7 @@ impl RunnerAutoApp {
         if app.config.minimize_to_tray {
             app.start_tray(egui_ctx.clone());
         }
+        app.fps.recover(&app.config);
         app.refresh_saves();
         app.refresh_catalog();
         app.start_app_update_check(egui_ctx, app_update::Check::Automatic);
@@ -3675,6 +3674,7 @@ impl RunnerAutoApp {
     }
 
     fn finish_save_monitor(&mut self) {
+        self.fps.finish(false);
         self.save_session = None;
         if let Some(monitor) = self.save_monitor.take() {
             self.save_jobs.push(monitor.finish());
@@ -3701,6 +3701,7 @@ impl RunnerAutoApp {
                 let _ = launcher.wait();
             }
         }
+        self.fps.finish(!notify_success);
         self.finish_save_monitor();
         self.game_process_name = None;
         self.last_game_action_at = Some(Instant::now());
@@ -4028,6 +4029,8 @@ impl RunnerAutoApp {
                 self.start_save_monitor();
                 self.game_stop_requested = false;
                 self.active_game_session_key = Some(record.id.clone());
+                #[cfg(windows)]
+                self.start_fps(child.id(), Some(mode));
                 self.game_process = Some(child);
                 self.game_process_name = Some(launcher.clone());
                 self.game_started = Some(Instant::now());
@@ -4392,6 +4395,8 @@ impl RunnerAutoApp {
                             // Todos os ports externos entram pelo runtime CLI ou pelo script sem launcher.
                             self.native_launcher_root_pid = None;
                             self.start_save_monitor();
+                            #[cfg(windows)]
+                            self.start_fps(child.id(), None);
                             self.game_process = Some(child);
                             self.game_process_name = Some(runtime_name.clone());
                             self.game_started = Some(Instant::now());
@@ -8717,34 +8722,15 @@ impl RunnerAutoApp {
                 }
                 ui.add_space(style::SP_SM);
 
-                let mut auto_sha256 = self.config.auto_sha256_validation;
-                let mut auto_sha256_changed = false;
                 style::row_card_frame(&pal).show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
-                        ui.vertical(|ui| {
-                            ui.set_max_width((ui.available_width() - 72.0).max(220.0));
-                            ui.label(RichText::new(self.tr("VALIDAÇÃO AUTOMÁTICA SHA-256", "AUTOMATIC SHA-256 VALIDATION", "VALIDACIÓN AUTOMÁTICA SHA-256")).font(style::mono(style::FS_11)).color(pal.text_primary));
-                            ui.add(egui::Label::new(RichText::new(self.tr(
-                                "Calcula e compara o SHA-256 quando o projeto fornece um checksum oficial. Se não houver checksum, o RunnerAuto avisa durante a instalação e continua sem selo de verificação. Hash divergente sempre bloqueia a instalação.",
-                                "Calculates and compares SHA-256 when the project provides an official checksum. If no checksum is available, RunnerAuto warns during installation and continues without a verification badge. A mismatched hash always blocks installation.",
-                                "Calcula y compara SHA-256 cuando el proyecto proporciona un checksum oficial. Si no hay checksum, RunnerAuto avisa durante la instalación y continúa sin sello de verificación. Un hash diferente siempre bloquea la instalación."
-                            )).font(style::sans(style::FS_12)).color(pal.text_secondary)).wrap());
-                        });
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            auto_sha256_changed = style::toggle(ui, &pal, &mut auto_sha256).changed();
-                        });
-                    });
+                    ui.label(style::caps(&pal,self.tr("VALIDAÇÃO AUTOMÁTICA SHA-256","AUTOMATIC SHA-256 VALIDATION","VALIDACIÓN AUTOMÁTICA SHA-256")));
+                    ui.label(self.tr(
+                        "A verificação é obrigatória quando há SHA-256 oficial. Um valor inválido ou divergente bloqueia a instalação. Pacotes de projetos sem hash recebem um aviso e ficam sem selo.",
+                        "Verification is mandatory when an official SHA-256 is available. An invalid or mismatched value blocks installation. Project packages without a hash get a warning and no badge.",
+                        "La verificación es obligatoria cuando hay SHA-256 oficial. Un valor inválido o diferente bloquea la instalación. Los paquetes de proyectos sin hash reciben un aviso y quedan sin distintivo."
+                    ));
                 });
-                if auto_sha256_changed {
-                    self.config.auto_sha256_validation = auto_sha256;
-                    self.status = if auto_sha256 {
-                        self.tr("Validação automática SHA-256 ativada. Hashes oficiais serão conferidos durante a instalação.", "Automatic SHA-256 validation enabled. Official hashes will be checked during installation.", "Validación automática SHA-256 activada. Los hashes oficiales se comprobarán durante la instalación.").to_string()
-                    } else {
-                        self.tr("Validação automática SHA-256 desativada. As instalações serão identificadas como não verificadas.", "Automatic SHA-256 validation disabled. Installations will be marked as unverified.", "Validación automática SHA-256 desactivada. Las instalaciones se marcarán como no verificadas.").to_string()
-                    };
-                    save_config(&self.config);
-                }
                 ui.add_space(style::SP_SM);
 
                 let mut minimize_on_start = self.config.minimize_on_game_start;
@@ -10535,6 +10521,7 @@ fn about_legal_card(
 
 impl eframe::App for RunnerAutoApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.fps.drain();
         APP_ICON_THEME_DARK.store(self.pal.dark as usize, std::sync::atomic::Ordering::Release);
         let hidden_at_frame_start = self.hidden_to_tray || self.edge_dock.hidden()
             || launcher_window_minimized(ctx);
@@ -10700,6 +10687,7 @@ impl eframe::App for RunnerAutoApp {
                     log_path
                 ));
                 self.retry_action = retry_after_failure;
+                self.fps.finish(true);
                 self.finish_save_monitor();
                 self.external_game_pid = None;
                 self.active_game_session_key = None;
@@ -11577,6 +11565,7 @@ fn install_external_engine_package(project: HomeProjectCard, source: &Path, root
     use std::io::Read;
 
     if !source.is_file() { bail!("O arquivo selecionado não existe."); }
+    if release.is_none(){verify_local_asset_sha256(source,true,tx)?;}
     ensure_runnerauto_layout(root)?;
     let install_parent = external_engine_install_parent(root, project, gpu)?;
     fs::create_dir_all(&install_parent)?;
@@ -11936,6 +11925,7 @@ fn download_and_install_engine(
     let target = folder.join(&asset.name);
     install_step(tx, InstallStage::Download, false);
     if let Err(primary_error) = download_asset(&asset, &target, tx) {
+        if primary_error.to_string().starts_with("RA-INTEGRITY-FAILED") || declared_sha256(&asset).is_err(){return Err(primary_error)}
         let client = release_client()?;
         let mut errors = vec![format!("{}: {primary_error:#}", asset.browser_download_url)];
         let candidates = alternate_engine_releases(&client, project, release, &asset, &mut errors);
@@ -12704,7 +12694,7 @@ fn fetch_repo_catalog(repo: &str, eligible: &impl Fn(&GithubRelease) -> bool, mi
 }
 
 fn release_client() -> Result<Client> {
-    Ok(Client::builder().connect_timeout(Duration::from_secs(15))
+    Ok(Client::builder().https_only(true).connect_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(45)).user_agent(USER_AGENT).build()?)
 }
 
@@ -14252,8 +14242,22 @@ fn install_release(
     Ok(record)
 }
 
+fn declared_sha256(asset:&GithubAsset)->Result<Option<String>>{
+    let Some(raw)=asset.digest.as_deref().map(str::trim).filter(|v|!v.is_empty()) else{return Ok(None)};
+    if let Some(hash)=normalize_sha256(raw){return Ok(Some(hash))}
+    if let Some((kind,_))=raw.split_once(':') {
+        if matches!(kind.to_ascii_lowercase().as_str(),"sha1"|"sha512"|"md5"){return Ok(None)}
+    }
+    bail!("RA-SHA256-INVALID · {}",asset.name)
+}
+
 fn download_asset(asset: &GithubAsset, target: &Path, tx: &Sender<WorkerEvent>) -> Result<()> {
-    let client = Client::builder().timeout(Duration::from_secs(600)).user_agent(USER_AGENT).build()?;
+    download_limited(asset,target,tx,MAX_ARCHIVE_BYTES)
+}
+fn download_limited(asset: &GithubAsset, target: &Path, tx: &Sender<WorkerEvent>,limit:u64) -> Result<()> {
+    let digest=declared_sha256(asset)?;
+    anyhow::ensure!(asset.size<=limit,"RA-ASSET-SIZE");
+    let client = Client::builder().https_only(true).timeout(Duration::from_secs(600)).user_agent(USER_AGENT).build()?;
     let mut response = None;
     let mut last_error = None;
     for attempt in 0..3 {
@@ -14277,7 +14281,7 @@ fn download_asset(asset: &GithubAsset, target: &Path, tx: &Sender<WorkerEvent>) 
     let mut response = response.context("O download não pôde ser iniciado após três tentativas.")
         .with_context(|| last_error.map(|error| format!("Última falha: {error:#}")).unwrap_or_else(|| "Nenhum detalhe adicional foi retornado.".to_string()))?;
     if let Some(length) = response.content_length() {
-        if length > MAX_ARCHIVE_BYTES { bail!("O pacote excede o limite de download configurado."); }
+        if length > limit { bail!("O pacote excede o limite de download configurado."); }
     }
     let expected = response.content_length();
     let total = expected.unwrap_or(asset.size);
@@ -14289,12 +14293,14 @@ fn download_asset(asset: &GithubAsset, target: &Path, tx: &Sender<WorkerEvent>) 
     let result = (|| -> Result<u64> {
         let mut buffer = vec![0u8; 256 * 1024];
         let mut done = 0u64;
+        let mut hash=Sha256::new();
         let mut last_sent = 0u64;
         loop {
             let count = response.read(&mut buffer)?;
             if count == 0 { break; }
             done = done.checked_add(count as u64).context("Tamanho de download inválido.")?;
-            if done > MAX_ARCHIVE_BYTES { bail!("O pacote excede o limite de download configurado."); }
+            if done > limit { bail!("O pacote excede o limite de download configurado."); }
+            hash.update(&buffer[..count]);
             file.write_all(&buffer[..count])?;
             if total > 0 && (done - last_sent).saturating_mul(200) >= total {
                 last_sent = done;
@@ -14304,7 +14310,11 @@ fn download_asset(asset: &GithubAsset, target: &Path, tx: &Sender<WorkerEvent>) 
         if expected.is_some_and(|length| length != done) || (asset.size != 0 && asset.size != done) || done == 0 {
             bail!("Download incompleto: {} bytes recebidos.", done);
         }
-        file.flush()?;
+        if let Some(value)=digest {
+            let actual=hex::encode(hash.finalize());
+            if actual!=value {bail!("RA-INTEGRITY-FAILED\nSHA-256\nPacote: {}\nSHA-256 esperado: {}\nSHA-256 calculado: {}",asset.name,value,actual)}
+        }
+        file.sync_all()?;
         Ok(done)
     })();
     drop(file);
@@ -15515,6 +15525,16 @@ mod integrity_tests {
     }
 
     #[test]
+    fn manifest_binds_exact_name_and_rejects_conflict(){
+        let a="a".repeat(64);let b="b".repeat(64);
+        assert_eq!(checksum_for_asset(&format!("{a} *my app.zip"),"my app.zip"),Some(a.clone()));
+        assert_eq!(checksum_for_asset(&format!("{a} old my app.zip"),"my app.zip"),None);
+        assert_eq!(checksum_for_asset(&format!("{a} *a.zip\\n{b} *a.zip").replace("\\n","\n"),"a.zip"),None);
+        let asset=GithubAsset{name:"a.zip".into(),browser_download_url:"https://example.invalid".into(),size:1,digest:Some("sha256:abc".into())};
+        assert!(super::declared_sha256(&asset).is_err());
+    }
+
+    #[test]
     fn computes_sha256_streaming_for_downloaded_file() {
         let mut file = tempfile::NamedTempFile::new().expect("temporary test file");
         file.write_all(b"abc").expect("write test data");
@@ -15585,7 +15605,7 @@ mod integrity_tests {
     }
 
     #[test]
-    fn skips_release_verification_when_preference_is_disabled() {
+    fn legacy_preference_cannot_skip_published_hash() {
         let dir = tempfile::tempdir().expect("temporary directory");
         let archive = dir.path().join("payload.zip");
         fs::write(&archive, b"abc").expect("write archive");
@@ -15597,8 +15617,8 @@ mod integrity_tests {
         };
         let (tx, _rx) = std::sync::mpsc::channel();
         let result = verify_release_asset_sha256(&asset, &[], &archive, dir.path(), false, &tx)
-            .expect("disabled preference should skip hash comparison");
-        assert_eq!(result, None);
+            .expect_err("published digest must be enforced");
+        assert!(result.to_string().contains("RA-INTEGRITY-FAILED"));
     }
 
     #[test]
@@ -15662,12 +15682,12 @@ mod sha256_preference_tests {
     }
 
     #[test]
-    fn sha256_validation_preference_persists_when_disabled() {
+    fn legacy_disabled_sha256_migrates_to_mandatory() {
         let mut config = UserConfig::default();
         config.auto_sha256_validation = false;
         let serialized = serde_json::to_string(&config).expect("serialize settings");
         let restored: UserConfig = serde_json::from_str(&serialized).expect("deserialize settings");
-        assert!(!restored.auto_sha256_validation);
+        assert!(restored.auto_sha256_validation);
     }
 }
 
@@ -15741,6 +15761,7 @@ mod preferences_icon_tests {
 impl Drop for RunnerAutoApp {
     fn drop(&mut self) {
         if self.guide_visible { self.dismiss_guide(); }
+        self.fps.finish(true);
         self.finish_save_monitor();
         for job in self.save_jobs.drain(..) { let _ = job.join(); }
         self.edge_dock.suspend();

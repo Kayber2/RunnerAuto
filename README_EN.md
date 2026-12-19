@@ -14,6 +14,15 @@
 >
 > RunnerAuto was originally created by **Kayber**. See the license and credits section for information about forks.
 
+## RunnerAuto 1.3.4
+
+The updater respects Windows policy. SHA-256 verification is mandatory when a hash is available. The build guide describes installer checks.
+
+[Privacy](PRIVACY.md#english) · [Security](SECURITY.md) · [Build](docs/BUILD-1.3.4.md)
+
+
+On Windows x64, **Monitor performance** and **Show live FPS** are enabled in new settings. Saved choices are preserved. The gear opens the offline PresentMon repair and ETW test, live FPS, RAM and VRAM sampling, recovery and retention settings. After exit, check the last session and per-project history under `Monitor\FPS`. Hardware shows local performance measurements only. [Measurement notes in Portuguese](docs/MONITOR-1.3.4.md).
+
 ## RunnerAuto 1.3.3
 
 Close the game and select **Repair dependencies** under **Installed** for the affected project. All three folder shortcuts remain available while playing. [Tested packages and XeSS-FG support (Portuguese)](docs/SDK-1.3.3.md).
@@ -126,7 +135,7 @@ Explore performance profiles and graphics settings available for the selected en
 | Rollback (experimental) | Version history restores local snapshots for the Larp family and activates compatible local versions for the six external projects. |
 | Portable presets | Individual or bundled JSON import and export for compatible adapters. |
 | RunnerAuto updates | Check launcher releases and prepare eligible Windows installers with integrity verification. |
-| Reference benchmarks | FPS, fidelity, memory and playability from available local catalog data; not real-time telemetry. |
+| Performance monitor | Live FPS, session results and sampled memory on Windows x64. |
 
 Smart modes depend on the engine and platform. Recent changes reflect documentation and implementation history, not certified performance or exhaustive testing.
 
@@ -204,14 +213,14 @@ cargo build --release --locked --bin runnerauto
 | --- | --- |
 | `build_windows.bat` | Prepare a Release executable. |
 | `build_installers_windows.bat` | Build installers using `packager.json`. |
-| `cargo check-SHA-256.bat` | Run compilation, integrity and SHA-256 preference persistence checks. |
+| `cargo check-SHA-256.bat` | Run compilation, integrity and SHA-256 preference migration checks. |
 
 For Linux x86_64, run `bash build_linux.sh --install-deps` (Ubuntu/Debian) and `bash build_linux.sh`. On Windows 10/11 with WSL2, use `build_linux.bat --install-deps` and `build_linux.bat` with WSL2 and Rust installed inside Linux. The binary is written to `dist/linux/runnerauto`. See the [Linux build guide](docs/BUILD-LINUX.md). Linux support remains experimental, without guaranteed Windows parity.
 
 ### Organization and integrity
 
 - Windows installations: `C:\Games\RunnerAuto\Ports\AMD` and `C:\Games\RunnerAuto\Ports\NVIDIA` where applicable; presets, saves, cache and logs follow engine-specific integrations.
-- SHA-256 validation is enabled by default under **Preferences → Behavior**. It compares the published digest before extraction when available. A mismatch blocks installation; a missing hash produces a warning and no badge.
+- SHA-256 validation is mandatory whenever available. It compares the published digest before extraction when available. A mismatch blocks installation; a missing hash produces a warning and no badge.
 - A successful comparison creates `runnerauto-integrity.json`. It records validation at installation time, not subsequent file changes. Turning off the preference skips the comparison.
 - Shared core and engine adapters retain upstream SDKs, dependencies and launch requirements. Presets and capabilities are not necessarily equivalent across engines.
 - Smart Game Mode reduces background work and releases rebuildable graphics resources after five seconds of continuous hiding during a session. The tray fix avoids the eframe 0.29.1 invisible-window path through native minimization. A test by the author reported 0% CPU in the tray; no controlled benchmark or universal RAM/CPU guarantee is available.
@@ -222,7 +231,7 @@ For Linux x86_64, run `bash build_linux.sh --install-deps` (Ubuntu/Debian) and `
 
 #### Additional documentation
 
-**Features and performance** — [Smart Performance Profiles](docs/SMART-PERFORMANCE-PROFILES.md) · [Smart Game Mode](docs/SMART-GAME-MODE.md) · [Smart Edge Docking](docs/SMART-GAME-MODE.md) · [Experimental rollback](docs/GUIA-DE-USO.md) · [Portable presets](docs/PRESETS-PORTAVEIS.md) · [Benchmarks](docs/BENCHMARKS.md) · [Performance](docs/DESEMPENHO.md) · [Tray diagnosis](docs/DIAGNOSTICOS.md)
+**Features and performance** — [Smart Performance Profiles](docs/SMART-PERFORMANCE-PROFILES.md) · [Smart Game Mode](docs/SMART-GAME-MODE.md) · [Smart Edge Docking](docs/SMART-GAME-MODE.md) · [Experimental rollback](docs/GUIA-DE-USO.md) · [Portable presets](docs/PRESETS-PORTAVEIS.md) · [Performance monitor](docs/MONITOR-1.3.4.md) · [Performance](docs/DESEMPENHO.md) · [Tray diagnosis](docs/DIAGNOSTICOS.md)
 
 **Development and publishing** — [Documentation index](docs/README.md) · [Architecture and integration](docs/ARCHITECTURE.md) · [Localization](docs/ARCHITECTURE.md) · [Agent instructions](AGENTS.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Third-party licenses](LICENSES/README.md) · [Full legal notice](LEGAL.md) · [Releases](https://github.com/Kayber2/RunnerAuto/releases) · [Issues](https://github.com/Kayber2/RunnerAuto/issues)
 

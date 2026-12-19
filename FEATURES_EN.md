@@ -80,7 +80,7 @@ RunnerAuto brings together the discovery, installation, updating, configuration 
 
 - Package downloads from configured release sources, with progress tracking.
 - Processing modal covering download, verification, extraction and finalization stages.
-- Automatic SHA-256 validation enabled by default when a usable official checksum exists.
+- Automatic SHA-256 validation is mandatory when a usable official checksum exists.
 - Blocking of packages whose hash does not match the expected checksum; a warning and no verification badge when no official hash exists.
 - Installation integrity record when SHA-256 comparison succeeds.
 - ZIP extraction safeguards against invalid paths, symbolic links, overwriting and excessive expansion.
@@ -166,19 +166,19 @@ The **VERSIONS** history shows the current release and local alternatives for th
 
 The installer remains responsible for its own execution; automatic application rollback after installer failure is not guaranteed.
 
-## 8. Hardware, benchmarks and storage
+## 8. Hardware, monitoring and storage
 
 - Hardware detection and GPU information, with refresh in Preferences.
 - VRAM/RAM filters and documented hardware profiles, without treating missing data as proof of incompatibility.
-- HUD with local performance, graphics fidelity, memory and playability references where values are available.
-- Benchmark catalog in `data/benchmarks.json`, embedded at build time and accessible offline.
+- Windows x64 performance monitor with live FPS and local session history. Both controls default to on in new settings; saved choices are preserved.
+- In Installed, the PRESET menu groups OPEN PRESET, JSON export and import.
 - In **Hardware**, expand **Storage** to see the selected project’s total and its categories sorted by size, largest first. The scan includes local versions and available backups.
 - Storage page with inventory by category, including projects and SDKs, downloads, data, caches, logs and backups.
 - Expandable details by folder, project and GPU where available.
 - Shortcuts to open directories, refresh the inventory, manage saves and maintain supported caches and dependencies.
 - On-demand background storage scanning.
 
-**Important:** benchmarks are reference values maintained in the data file, not real-time telemetry or an FPS guarantee. Storage totals are logical sizes and may differ from physically allocated space.
+**Important:** measurements depend on ETW access and process identification. Storage totals are logical sizes and may differ from physically allocated space.
 
 ## 9. Interface, personalization and languages
 
@@ -208,7 +208,7 @@ Automatic mode detects the system display language. Unsupported languages use US
 - Configurable completion sounds.
 - **Project CMD windows disabled by default**, with optional manual activation; logs remain available.
 - Minimize on game launch and option to keep the application in the Windows system tray.
-- Automatic SHA-256 validation settings.
+- Automatic SHA-256 validation details.
 - Smart filter and visual effect controls.
 - Restore default settings.
 - Local preference persistence, with backup mechanisms and handling of write failures.

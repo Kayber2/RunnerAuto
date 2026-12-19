@@ -1251,7 +1251,7 @@ pub fn wait_for_process_exit_code(pid: u32) -> std::result::Result<Option<i32>, 
 }
 
 #[cfg(target_os = "windows")]
-fn windows_taskkill_path() -> Result<PathBuf> {
+pub(crate) fn windows_system_dir() -> Result<PathBuf> {
     // Não depende do PATH herdado pelo RunnerAuto ou alterado por um launcher de jogo.
     // GetSystemDirectoryW também respeita o diretório de sistema da arquitetura do processo.
     use std::ffi::OsString;
@@ -1268,7 +1268,12 @@ fn windows_taskkill_path() -> Result<PathBuf> {
         anyhow::bail!("O Windows não informou um diretório System32 válido (GetSystemDirectoryW: {}).", length);
     }
     let directory = OsString::from_wide(&buffer[..length as usize]);
-    let executable = PathBuf::from(directory).join("taskkill.exe");
+    Ok(PathBuf::from(directory))
+}
+
+#[cfg(windows)]
+fn windows_taskkill_path() -> Result<PathBuf> {
+    let executable = windows_system_dir()?.join("taskkill.exe");
     if !executable.is_file() {
         anyhow::bail!("O utilitário de encerramento do Windows não foi encontrado em {}.", executable.display());
     }

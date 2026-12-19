@@ -1,4 +1,4 @@
-//! Referências de benchmark publicadas para os ports exibidos no RunnerAuto.
+//! Referências históricas mantidas apenas para testes do catálogo.
 //!
 //! Fonte atual: `data/benchmarks.json`, embutido no executável durante a compilação.
 //! O parser aceita o mesmo JSON vindo de uma futura API (`parse_catalog`), mantendo o
@@ -27,9 +27,6 @@ impl BenchmarkValue {
         }
     }
 
-    pub fn is_numeric(&self) -> bool {
-        matches!(self, Self::Number(_))
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]

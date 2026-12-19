@@ -1,5 +1,23 @@
 # Histórico de alterações
 
+## [1.3.4] - 2026-12-19
+
+- Monitoramento opcional no painel Hardware para os 13 projetos no Windows x64. Integra o PresentMon 2.3.1 com ETW, verificação SHA-256, reparo local e teste de acesso.
+- FPS médio e máximo, 1% Low, tempo médio entre apresentações e picos amostrados de RAM e VRAM. Controles em português, inglês e espanhol.
+- Histórico JSON por fabricante e projeto, versão por sessão, recuperação e comparação de sessões equivalentes.
+- [Metodologia e validação em jogo](docs/MONITOR-1.3.4.md).
+
+- Monitor de desempenho e FPS ao vivo ativados por padrão nas novas configurações, preservando escolhas salvas.
+- Removida a seção de referências manuais do painel Hardware.
+- Histórico de desempenho em cartões responsivos com métricas destacadas, altura automática e navegação por páginas.
+- A pasta de monitoramento agora é acessada pelas opções da engrenagem; o switch ativo usa o verde do tema.
+- Em Instalados, a opção ABRIR PRESET agora fica no menu PRESET, junto à exportação e importação JSON.
+
+- Verificação dos hashes disponíveis, inclusive após migração de preferências antigas, com bloqueio de divergências.
+- Atualizador com validação do diretório e do processo, política de execução do Windows preservada e confirmação antes de fechar o aplicativo.
+- Fluxo de build Windows x64 com dupla compilação, auditoria do instalador NSIS, hashes e atestação de origem para tags no GitHub Actions.
+- Política de privacidade em três idiomas e documentação das operações sensíveis.
+
 ## [1.3.3] - 2026-12-19
 
 - Revisão final dos avisos de compilação em Linux e Windows x64. Os catálogos de configurações passam a integrar a biblioteca Rust do projeto.

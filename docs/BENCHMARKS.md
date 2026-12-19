@@ -2,7 +2,7 @@
 
 ## Fonte atual: manual e embutida
 
-A coluna **HARDWARE → REFERÊNCIAS DO PROJETO** é alimentada por `data/benchmarks.json`. O arquivo é incluído no executável por `include_str!` em `src/benchmarks.rs`; ele não precisa ser copiado ao lado do `.exe`.
+**Arquivo histórico.** Desde a revisão 1.3.4, a seção foi removida de Hardware. O catálogo `data/benchmarks.json` permanece no repositório para consulta e testes. Para medições locais, consulte [Monitor de desempenho](MONITOR-1.3.4.md). O restante deste documento descreve o comportamento das versões anteriores.
 
 Para atualizar os dados manualmente:
 

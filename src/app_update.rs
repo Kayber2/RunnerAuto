@@ -81,6 +81,7 @@ pub(super) fn version(tag: &str) -> Option<[u64; 3]> {
     Some([parts[0].parse().ok()?, parts[1].parse().ok()?, parts[2].parse().ok()?])
 }
 fn installer_asset(tag: &str, asset: &GithubAsset) -> Option<Installer> {
+    version(tag)?;
     let name = asset.name.to_ascii_lowercase();
     // Stable names are emitted by build_installers_windows.bat; accept cargo-packager's
     // versioned x64 names as well. Never treat a portable EXE, zip, or source as an installer.
@@ -269,18 +270,53 @@ fn safe_program_location(config: &UserConfig) -> Result<()> {
     }
     Ok(())
 }
+#[cfg(any(windows,test))]
+fn validate_staged(staged:&Staged,base:&Path)->Result<()> {
+    let a=&staged.asset;
+    let name=staged.folder.file_name().and_then(|n|n.to_str()).unwrap_or("");
+    let leaf=name.strip_prefix("runnerauto-update-").unwrap_or("");
+    anyhow::ensure!(leaf.len()==6 && leaf.bytes().all(|b|b.is_ascii_alphanumeric())
+        && staged.folder.parent()==Some(base) && is_plain_layout_directory(base)
+        && is_plain_layout_directory(&staged.folder)
+        && staged.installer==staged.folder.join(&a.name), "RA-UPDATE-PATH");
+    let asset=GithubAsset{name:a.name.clone(),browser_download_url:a.url.clone(),size:a.size,digest:Some(a.sha256.clone())};
+    let checked=installer_asset(&a.tag,&asset).context("RA-UPDATE-SOURCE")?;
+    anyhow::ensure!(checked.msi==a.msi && version(&a.tag)>version(env!("CARGO_PKG_VERSION")), "RA-UPDATE-VERSION");
+    let metadata=fs::symlink_metadata(&staged.installer)?;
+    #[cfg(windows)] {
+        use std::os::windows::fs::MetadataExt;
+        anyhow::ensure!(metadata.file_attributes() & 0x400 == 0,"RA-UPDATE-REPARSE");
+    }
+    anyhow::ensure!(metadata.is_file() && metadata.len()==a.size && sha256_file(&staged.installer)?==checked.sha256,"RA-UPDATE-SHA256");
+    Ok(())
+}
+
 #[cfg(windows)]
 fn schedule(staged: &Staged) -> Result<()> {
     use std::os::windows::process::CommandExt;
     use std::process::Stdio;
     let script = staged.folder.join("install-update.ps1");
-    fs::write(&script, include_str!("../scripts/install-update.ps1"))?;
-    let system = PathBuf::from(std::env::var_os("SystemRoot").context("SystemRoot unavailable")?);
+    use std::os::windows::fs::OpenOptionsExt;
+    let base=update_storage::local().context("LocalAppData")?.join("Updates");
+    validate_staged(staged,&base)?;
+    let system=ops::windows_system_dir()?;
+    let ready=staged.folder.join("update.ready");
+    anyhow::ensure!(!ready.try_exists()?,"RA-UPDATE-READY");
+    let bytes=include_bytes!("../scripts/install-update.ps1");
+    let mut file=OpenOptions::new().write(true).create_new(true).open(&script)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    drop(file);
+    let mut script_guard=OpenOptions::new().read(true).share_mode(1).open(&script)?;
+    let mut saved=Vec::new();
+    script_guard.read_to_end(&mut saved)?;
+    anyhow::ensure!(saved==bytes,"RA-UPDATE-SCRIPT");
     let log = OpenOptions::new().create_new(true).write(true).open(staged.folder.join("install.log"))?;
     writeln!(&log, "{} RunnerAuto v{} -> {} | SHA-256 {}",
         Local::now().to_rfc3339(), env!("CARGO_PKG_VERSION"), staged.asset.tag, staged.asset.sha256)?;
-    Command::new(system.join("System32/WindowsPowerShell/v1.0/powershell.exe"))
-        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]).arg(&script)
+    let mut child=Command::new(system.join("WindowsPowerShell/v1.0/powershell.exe"))
+        .current_dir(&system).env("RA_UPDATE_SYSTEM",&system)
+        .args(["-NoProfile", "-NonInteractive", "-File"]).arg(&script)
         .env("RA_UPDATE_INSTALLER", &staged.installer)
         .env("RA_UPDATE_SHA256", &staged.asset.sha256)
         .env("RA_UPDATE_PID", std::process::id().to_string())
@@ -289,7 +325,17 @@ fn schedule(staged: &Staged) -> Result<()> {
         .env("RA_UPDATE_LOG", staged.folder.join("installer.log"))
         .stdin(Stdio::null()).stdout(Stdio::from(log.try_clone()?)).stderr(Stdio::from(log))
         .creation_flags(0x08000000).spawn()?;
-    Ok(())
+    // Never close the app until policy permits the helper and it holds the verified file open.
+    for _ in 0..300 {
+        if let Some(status)=child.try_wait()? { bail!("RA-UPDATE-POLICY · {status} · {}",staged.folder.join("install.log").display()); }
+        if fs::read(&ready).ok().as_deref()==Some(staged.asset.sha256.as_bytes()){
+            let _=fs::remove_file(&ready);
+            return Ok(());
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    let _=child.kill();let _=child.wait();
+    bail!("RA-UPDATE-TIMEOUT")
 }
 #[cfg(not(windows))]
 fn schedule(_: &Staged) -> Result<()> { bail!("Installer updates are only available on Windows.") }
@@ -385,7 +431,7 @@ impl RunnerAutoApp {
             if let Some(result) = result {
                 self.app_update.snapshot = None;
                 self.working = false;
-                match result.and_then(|staged| schedule(&staged).inspect_err(|e| update_storage::failure(&staged.folder,&format!("START ERROR {e:#}"))).map(|_| staged).map_err(|e| format!("{e:#}"))) {
+                match result {
                     Ok(_) => {
                         self.app_update.dialog = false;
                         self.exit_from_tray = true;
@@ -508,7 +554,10 @@ impl RunnerAutoApp {
                     self.working = true; self.app_update.failed = false;
                     self.app_update.message = Some(UpdateMessage::Text("Creating a safety backup..."));
                     let (tx, rx) = mpsc::channel(); self.app_update.snapshot = Some(rx);
-                    thread::spawn(move || { let _ = tx.send(backup(staged).map_err(|e| format!("{e:#}"))); });
+                    thread::spawn(move || { let _ = tx.send(backup(staged).and_then(|staged|{
+                        schedule(&staged).inspect_err(|e|update_storage::failure(&staged.folder,&format!("START ERROR {e:#}")))?;
+                        Ok(staged)
+                    }).map_err(|e| format!("{e:#}"))); });
                 },
                 Err(e) => { self.app_update.failed = true; self.app_update.message = Some(UpdateMessage::Failure("Update blocked: {error}", format!("{e:#}"))); }
             }
@@ -604,6 +653,28 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn staged_installer_is_bound_to_directory_version_and_content(){
+        let d=tempfile::tempdir().unwrap();
+        let folder=d.path().join("runnerauto-update-abc123");fs::create_dir(&folder).unwrap();
+        let name="RunnerAuto-setup-x64.exe";
+        let installer=folder.join(name);fs::write(&installer,b"MZ123").unwrap();
+        let asset=Installer{tag:"v99.1.0".into(),url:format!("{RELEASES}/download/v99.1.0/{name}"),name:name.into(),msi:false,size:5,sha256:sha256_file(&installer).unwrap()};
+        let mut s=Staged{installer,folder,asset,temporary:None};
+        validate_staged(&s,d.path()).unwrap();
+        assert!(validate_staged(&s,&s.folder).is_err());
+        fs::write(&s.installer,b"MZ124").unwrap();
+        assert!(validate_staged(&s,d.path()).is_err());
+        s.asset.sha256=sha256_file(&s.installer).unwrap();
+        s.asset.tag="v0.1.0".into();s.asset.url=format!("{RELEASES}/download/v0.1.0/{name}");
+        assert!(validate_staged(&s,d.path()).is_err());
+    }
+    #[test]
+    fn update_helper_obeys_policy(){
+        let source=include_str!("../scripts/install-update.ps1");
+        assert!(source.contains("FileShare]::Read") && source.contains("update.ready"));
+        assert!(!source.to_ascii_lowercase().contains("-verb runas"));
+    }
     #[test]
     fn stable_versions_only() {
         assert!(version("v1.10.0") > version("v1.9.0"));

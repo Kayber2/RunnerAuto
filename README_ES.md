@@ -14,6 +14,15 @@
 >
 > RunnerAuto fue creado originalmente por **Kayber**. Consulta la sección de licencia y créditos para obtener información sobre forks.
 
+## RunnerAuto 1.3.4
+
+El actualizador respeta la política de Windows. La verificación SHA-256 es obligatoria cuando hay un hash disponible. La guía de compilación explica cómo verificar el instalador.
+
+[Privacidad](PRIVACY.md#español) · [Seguridad](SECURITY.md) · [Build](docs/BUILD-1.3.4.md)
+
+
+En Windows x64, **Monitorizar rendimiento** y **Mostrar FPS en vivo** están activados en las nuevas configuraciones. Se conservan las preferencias guardadas. El engranaje permite reparar PresentMon sin conexión, probar ETW y configurar los FPS en vivo, la RAM, la VRAM, la recuperación y el historial. Al cerrar el juego, consulta la última sesión y el historial por proyecto en `Monitor\FPS`. Hardware muestra solo mediciones locales de rendimiento. [Métricas y diagnóstico en portugués](docs/MONITOR-1.3.4.md).
+
 ## RunnerAuto 1.3.3
 
 Cierra el juego y selecciona **Reparar dependencias** en **Instalados** para el proyecto afectado. Los tres accesos a carpetas siguen disponibles durante la partida. [Versiones verificadas y compatibilidad con XeSS-FG (portugués)](docs/SDK-1.3.3.md).
@@ -34,7 +43,7 @@ RunnerAuto automatiza tareas repetitivas de gestión de proyectos. Consulta las 
 
 ### 1. Descargar RunnerAuto
 
-**No necesitas Rust, Cargo ni compilar el código para jugar.** Abre [Releases de RunnerAuto](https://github.com/Kayber2/RunnerAuto/releases) y consulta **Assets** de la versión 1.3.0 o de la última versión estable.
+**No necesitas Rust, Cargo ni compilar el código para jugar.** Abre [Releases de RunnerAuto](https://github.com/Kayber2/RunnerAuto/releases) y consulta **Assets** de la última versión estable.
 
 | Archivo / plataforma | Tipo | ¿Cuál elegir? |
 | --- | --- | --- |
@@ -126,7 +135,7 @@ Explora los perfiles de rendimiento y los ajustes gráficos disponibles para el 
 | Rollback (experimental) | El historial permite restaurar copias locales de la familia Larp y activar versiones locales compatibles de los seis proyectos externos. |
 | Preajustes portátiles | Importación y exportación JSON individual o en conjunto para adaptadores compatibles. |
 | Actualización de RunnerAuto | Consulta de versiones del lanzador y preparación de instaladores Windows compatibles con comprobación de integridad. |
-| Benchmarks de referencia | FPS, fidelidad, memoria y jugabilidad según los datos disponibles del catálogo local; no son telemetría en tiempo real. |
+| Monitor de rendimiento | FPS en vivo, resultados de sesiones y memoria muestreada en Windows x64. |
 
 Los modos inteligentes dependen del motor y la plataforma. Los cambios recientes reflejan la documentación y el historial de implementación, no una certificación de rendimiento ni pruebas exhaustivas.
 
@@ -204,14 +213,14 @@ cargo build --release --locked --bin runnerauto
 | --- | --- |
 | `build_windows.bat` | Preparar el ejecutable Release. |
 | `build_installers_windows.bat` | Generar instaladores según `packager.json`. |
-| `cargo check-SHA-256.bat` | Comprobar compilación, integridad y persistencia de la preferencia SHA-256. |
+| `cargo check-SHA-256.bat` | Comprobar compilación, integridad y migración de la preferencia SHA-256. |
 
 Para Linux x86_64, ejecuta `bash build_linux.sh --install-deps` (Ubuntu/Debian) y `bash build_linux.sh`. En Windows 10/11 con WSL2, usa `build_linux.bat --install-deps` y `build_linux.bat` con WSL2 y Rust instalado dentro de Linux. El binario se guarda en `dist/linux/runnerauto`. Consulta la [guía de compilación Linux](docs/BUILD-LINUX.md). El soporte sigue siendo experimental, sin garantizar paridad con Windows.
 
 ### Organización e integridad
 
 - Instalaciones Windows en `C:\Games\RunnerAuto\Ports\AMD` y `C:\Games\RunnerAuto\Ports\NVIDIA` cuando corresponda; los perfiles, partidas, caché y registros dependen del motor.
-- SHA-256 activado por defecto en **Preferencias → Comportamiento**: compara el hash publicado antes de extraer. Una discrepancia bloquea la instalación; si falta el hash, se avisa y no se concede sello.
+- SHA-256 obligatorio cuando está disponible: compara el hash publicado antes de extraer. Una discrepancia bloquea la instalación; si falta el hash, se avisa y no se concede sello.
 - La comprobación correcta crea `runnerauto-integrity.json`, que acredita la validación inicial, no cambios posteriores. Desactivar la opción omite la comparación.
 - Los adaptadores conservan SDK, dependencias y requisitos de ejecución upstream. Los perfiles y capacidades no son necesariamente equivalentes entre motores.
 - Smart Game Mode reduce el trabajo en segundo plano y libera recursos gráficos reconstruibles tras cinco segundos de ocultación continua durante una sesión. La corrección de la bandeja evita la ruta de ventana invisible de eframe 0.29.1 mediante minimización nativa. Una prueba del autor mostró un 0% de CPU en la bandeja; no hay benchmark controlado ni garantía universal de RAM o CPU.
@@ -222,7 +231,7 @@ Para Linux x86_64, ejecuta `bash build_linux.sh --install-deps` (Ubuntu/Debian) 
 
 #### Documentación adicional
 
-**Funciones y rendimiento** — [Perfiles inteligentes](docs/SMART-PERFORMANCE-PROFILES.md) · [Smart Game Mode](docs/SMART-GAME-MODE.md) · [Anclaje lateral inteligente](docs/SMART-GAME-MODE.md) · [Rollback experimental](docs/GUIA-DE-USO.md) · [Preajustes portátiles](docs/PRESETS-PORTAVEIS.md) · [Benchmarks](docs/BENCHMARKS.md) · [Rendimiento](docs/DESEMPENHO.md) · [Diagnóstico de bandeja](docs/DIAGNOSTICOS.md)
+**Funciones y rendimiento** — [Perfiles inteligentes](docs/SMART-PERFORMANCE-PROFILES.md) · [Smart Game Mode](docs/SMART-GAME-MODE.md) · [Anclaje lateral inteligente](docs/SMART-GAME-MODE.md) · [Rollback experimental](docs/GUIA-DE-USO.md) · [Preajustes portátiles](docs/PRESETS-PORTAVEIS.md) · [Monitor de rendimiento](docs/MONITOR-1.3.4.md) · [Rendimiento](docs/DESEMPENHO.md) · [Diagnóstico de bandeja](docs/DIAGNOSTICOS.md)
 
 **Desarrollo y publicación** — [Índice de documentación](docs/README.md) · [Arquitectura e integración](docs/ARCHITECTURE.md) · [Idiomas](docs/ARCHITECTURE.md) · [Instrucciones para agentes](AGENTS.md) · [Seguridad](SECURITY.md) · [Historial de versiones](CHANGELOG.md) · [Licencias de terceros](LICENSES/README.md) · [Aviso legal (inglés)](LEGAL.md) · [Releases](https://github.com/Kayber2/RunnerAuto/releases) · [Issues](https://github.com/Kayber2/RunnerAuto/issues)
 

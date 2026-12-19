@@ -370,7 +370,7 @@ impl RunnerAutoApp {
         }
         ui.horizontal_wrapped(|ui| {
             if style::button_dense(ui, &pal, &self.tr_source("Open data"), BtnKind::Ghost, Icon::Folder, supported && profile.is_dir()).clicked() { open(profile, &mut self.error_dialog); }
-            if let Some(export) = self.library_menu(ui, &record.id, false, idle && supported, has_save,
+            if let Some(export) = self.library_menu(ui, &record.id, idle && supported, has_save,
                 self.tr("SAVES", "SAVES", "PARTIDAS")) {
                 self.choose_save_transfer(record, export);
             }

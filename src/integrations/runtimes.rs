@@ -107,6 +107,7 @@ fn component_ready(
             continue;
         }
         let expected = fields.nth(1).context("RA-SDK-SHA")?;
+        anyhow::ensure!(crate::normalize_sha256(expected).is_some(),"RA-SDK-SHA");
         let path = dir.join(file);
         if !path.try_exists()? {
             return Ok(false);
@@ -189,9 +190,7 @@ pub(crate) fn prepare(
             gpu,
             components
         )?;
-        let system_root = std::env::var_os("SystemRoot").context("SystemRoot ausente")?;
-        let powershell =
-            PathBuf::from(system_root).join("System32/WindowsPowerShell/v1.0/powershell.exe");
+        let powershell = crate::ops::windows_system_dir()?.join("WindowsPowerShell/v1.0/powershell.exe");
         // PowerShell 5.1 does not consistently accept extended-length DOS paths.
         let destination = folder.to_string_lossy();
         let destination = destination
@@ -278,6 +277,10 @@ pub(crate) fn prepare(
                 continue;
             }
             fs::write(&installer, spec)?;
+            use std::os::windows::fs::OpenOptionsExt;
+            use sha2::{Digest, Sha256};
+            let _guard=OpenOptions::new().read(true).share_mode(1).open(&installer)?;
+            anyhow::ensure!(crate::sha256_file(&installer)?==hex::encode(Sha256::digest(spec.as_bytes())),"RA-SDK-SCRIPT");
             let mut command = Command::new(&powershell);
             command
                 .args([

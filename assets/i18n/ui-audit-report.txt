@@ -20,9 +20,9 @@
   "metadata_label_occurrences": 386,
   "metadata_unique_labels": 149,
   "modular_catalog_entry_count": {
-    "en-US": 1746,
-    "es-ES": 1746,
-    "pt-BR": 1746
+    "en-US": 1779,
+    "es-ES": 1779,
+    "pt-BR": 1779
   },
   "modular_catalog_missing": {
     "en-US": 0,
@@ -38,5 +38,5 @@
     "es-ES": 0,
     "pt-BR": 0
   },
-  "tr_source_key_count": 683
+  "tr_source_key_count": 695
 }

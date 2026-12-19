@@ -931,3 +931,23 @@ mod tests {
         assert_eq!(Profile::MENU.map(|p| p.index().unwrap()), [1,4,0,5,2,3]);
     }
 }
+
+// Read the same adapter and selected preset as the profile selector. Never apply a profile here.
+#[cfg(windows)]
+pub(super) fn monitoring_profile(target:&Target,locale:UiLocale,series_s:bool)->Option<serde_json::Value>{
+    let source=read_source(&target.path,locale).ok()??;
+    let ini=IniFile::parse(&source);
+    let profile=load_memory(target,locale).ok().map(|(memory,menu)|{
+        let menu=IniFile::parse(menu.as_deref().unwrap_or_default());
+        let p=detected(target,&ini,&values(target,&ini,&menu),&memory);
+        if p.series_s()&&!series_s{Profile::Custom}else{p}
+    });
+    Some(serde_json::json!({
+        "graphics_preset":profile.map(|p|p.label_key()),
+        "upscaling":ini.get("upscaler"), "upscaling_mode":ini.get("upscaler_mode"),
+        "frame_generator":ini.get("frame_generator"), "frame_generation":ini.get("frame_generation"),
+        "fps_limit":ini.get("frame_rate").or_else(||ini.get("fps_limit")),
+        "resolution":ini.get("resolution").or_else(||Some(format!("{}x{}",ini.get("width")?,ini.get("height")?))),
+        "display_mode":ini.get("display_mode")
+    }))
+}

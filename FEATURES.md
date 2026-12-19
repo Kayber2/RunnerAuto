@@ -80,7 +80,7 @@ O RunnerAuto centraliza a descoberta, instalação, atualização, configuraçã
 
 - Download de pacotes das fontes de release configuradas, com acompanhamento de progresso.
 - Modal de processamento com etapas de download, verificação, extração e finalização.
-- Validação automática SHA-256 ativada por padrão quando existe checksum oficial utilizável.
+- Validação automática SHA-256 obrigatória quando existe checksum oficial utilizável.
 - Bloqueio de pacotes cujo hash diverge do checksum esperado; aviso e ausência de selo quando não existe hash oficial.
 - Registro de integridade da instalação quando a comparação SHA-256 é bem-sucedida.
 - Proteções na extração ZIP contra caminhos inválidos, links simbólicos, sobrescrita e expansão excessiva.
@@ -166,19 +166,19 @@ O histórico em **VERSÕES** mostra a versão atual e as alternativas locais do 
 
 O instalador continua responsável pela sua própria execução; não há garantia de rollback automático do aplicativo após falha do instalador.
 
-## 8. Hardware, benchmarks e armazenamento
+## 8. Hardware, monitoramento e armazenamento
 
 - Detecção de hardware e informações da GPU, com atualização da leitura nas Preferências.
 - Filtros por VRAM/RAM e perfis de hardware documentados, sem tratar dados ausentes como prova de incompatibilidade.
-- HUD com referências locais de desempenho, fidelidade gráfica, memória e jogabilidade quando os valores estão disponíveis.
-- Catálogo de benchmarks em `data/benchmarks.json`, incorporado na compilação e acessível offline.
+- Monitor de desempenho no Windows x64 com FPS ao vivo e histórico local. Ambos os controles vêm ativados nas novas configurações; escolhas salvas são preservadas.
+- Em Instalados, o menu PRESET reúne ABRIR PRESET, exportação e importação JSON.
 - Em **Hardware**, abra **Armazenamento** para ver o total do projeto selecionado e as categorias em ordem decrescente de tamanho. A leitura inclui as versões locais e os backups disponíveis.
 - Página de armazenamento com inventário por categoria, incluindo projetos e SDKs, downloads, dados, caches, logs e backups.
 - Expansão dos detalhes por pastas, projetos e GPU quando disponíveis.
 - Atalhos para abrir diretórios, atualizar a leitura, gerenciar saves e realizar manutenção de caches e dependências compatíveis.
 - Leitura de armazenamento em segundo plano, sob demanda.
 
-**Importante:** os benchmarks são referências mantidas no arquivo de dados; não são telemetria em tempo real nem garantia de FPS. Os totais de armazenamento são tamanhos lógicos e podem diferir do espaço físico alocado.
+**Importante:** as medições dependem de acesso ao ETW e da identificação do processo. Os totais de armazenamento são tamanhos lógicos e podem diferir do espaço físico alocado.
 
 ## 9. Interface, personalização e idiomas
 
@@ -208,7 +208,7 @@ O modo Automático detecta o idioma de exibição do sistema. Idiomas não supor
 - Avisos sonoros de conclusão configuráveis.
 - **Janelas CMD dos projetos desativadas por padrão**, com ativação manual opcional; os logs continuam disponíveis.
 - Minimização ao iniciar o jogo e opção de manter o aplicativo na bandeja do Windows.
-- Configuração da validação automática SHA-256.
+- Informações sobre a validação SHA-256.
 - Ativação dos filtros inteligentes e efeitos visuais.
 - Restauração das configurações padrão.
 - Persistência local de preferências, com mecanismos de backup e tratamento de falhas de gravação.

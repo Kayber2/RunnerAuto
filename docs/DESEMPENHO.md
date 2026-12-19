@@ -5,7 +5,7 @@
 - O RunnerAuto ativa `PROCESS_MODE_BACKGROUND_BEGIN` para reduzir prioridade de agendamento de CPU e I/O do próprio processo.
 - No Windows 10 1709 ou posterior, também solicita EcoQoS por `SetProcessInformation(ProcessPowerThrottling)`, com `PROCESS_POWER_THROTTLING_EXECUTION_SPEED`. Se o Windows não oferecer suporte, a chamada falha sem impedir o modo de prioridade em segundo plano.
 - Em repouso, o egui agenda um quadro de segurança a cada 60 segundos. Durante uma instalação ou consulta que já estava em andamento, o intervalo é de 5 segundos; durante a janela curta de detecção da inicialização do jogo, 2 segundos.
-- Novas sondagens de conectividade não são iniciadas enquanto a janela está oculta. Ao restaurá-la, apenas tarefas locais são retomadas. As referências de benchmark vêm do JSON embutido e não iniciam tarefas de rede.
+- Novas sondagens de conectividade não são iniciadas enquanto a janela está oculta. Ao restaurá-la, apenas tarefas locais são retomadas.
 - O watcher de encerramento do PID usa espera do kernel no Windows e solicita um repaint quando o processo termina. Assim, o botão JOGAR/PARAR não depende de redesenho contínuo.
 - A thread da bandeja aguarda mensagens do Windows e verifica o sinal de saída em intervalo de 2 segundos; isso mantém o menu responsivo e evita um loop de CPU ativo.
 
@@ -26,7 +26,7 @@ O RunnerAuto é um gerenciador desktop persistente: precisa continuar ativo para
 ### Quando o jogo está em execução
 
 - **Prioridade do processo:** no Windows, o RunnerAuto solicita `PROCESS_MODE_BACKGROUND_BEGIN` somente para o próprio processo. Ao sair do modo de jogo, restaura a prioridade normal. Não altera prioridade, afinidade, resolução, upscaling, FPS ou qualidade do processo do jogo.
-- **Rede:** sondagens de conectividade e consulta de catálogo ficam pausadas; as referências de benchmark são locais.
+- **Rede:** sondagens de conectividade e consulta de catálogo ficam pausadas.
 - **Armazenamento:** a medição de espaço e a varredura de diretórios para calcular uso/cache não são iniciadas durante o jogo. A varredura é retomada quando o jogo termina.
 - **Saves:** a verificação automática da tela Instalados é suspensa enquanto o jogo está ativo; fora do jogo, o intervalo é de 60 segundos.
 - **Processo do jogo:** com um PID conhecido, o RunnerAuto verifica sua existência a cada 30 segundos. O botão STOP continua acionável imediatamente; a atualização visual do estado de encerramento pode levar até esse intervalo.
@@ -36,7 +36,7 @@ O RunnerAuto é um gerenciador desktop persistente: precisa continuar ativo para
 
 ### Fora do jogo
 
-O monitoramento de processo fica em intervalo de 30 segundos quando não há inicialização em andamento. A varredura de armazenamento é feita em segundo plano no máximo a cada 10 minutos e também após operações que alteram instalações ou cache. O catálogo de releases é consultado na abertura do aplicativo ou por ação manual; as referências de benchmark são carregadas do JSON local. A reconexão e o fim do jogo não disparam verificações de versões automaticamente.
+O monitoramento de processo fica em intervalo de 30 segundos quando não há inicialização em andamento. A varredura de armazenamento é feita em segundo plano no máximo a cada 10 minutos e também após operações que alteram instalações ou cache. O catálogo de releases é consultado na abertura do aplicativo ou por ação manual. A reconexão e o fim do jogo não disparam verificações de versões automaticamente.
 
 ## Logs e falhas
 

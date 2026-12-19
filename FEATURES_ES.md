@@ -80,7 +80,7 @@ RunnerAuto centraliza el descubrimiento, la instalación, la actualización, la 
 
 - Descarga de paquetes desde las fuentes de versiones configuradas, con seguimiento del progreso.
 - Ventana modal de procesamiento con etapas de descarga, comprobación, extracción y finalización.
-- Validación automática SHA-256 activada de forma predeterminada cuando existe una suma de comprobación oficial utilizable.
+- Validación automática SHA-256 obligatoria cuando existe una suma de comprobación oficial utilizable.
 - Bloqueo de paquetes cuyo hash no coincide con el esperado; aviso y ausencia del distintivo de verificación cuando no existe un hash oficial.
 - Registro de integridad de la instalación cuando la comparación SHA-256 es correcta.
 - Protecciones en la extracción ZIP frente a rutas no válidas, enlaces simbólicos, sobrescritura y expansión excesiva.
@@ -166,19 +166,19 @@ El historial en **VERSIONES** muestra la versión actual y las alternativas loca
 
 El instalador sigue siendo responsable de su propia ejecución; no se garantiza la reversión automática de la aplicación si falla el instalador.
 
-## 8. Hardware, pruebas de rendimiento y almacenamiento
+## 8. Hardware, monitorización y almacenamiento
 
 - Detección de hardware e información de GPU, con actualización de la lectura en Preferencias.
 - Filtros de VRAM/RAM y perfiles de hardware documentados, sin considerar la ausencia de datos una prueba de incompatibilidad.
-- HUD con referencias locales de rendimiento, fidelidad gráfica, memoria y jugabilidad cuando hay valores disponibles.
-- Catálogo de pruebas de rendimiento en `data/benchmarks.json`, incorporado durante la compilación y accesible sin conexión.
+- Monitor de rendimiento para Windows x64 con FPS en vivo e historial local. Ambos controles están activados en las nuevas configuraciones; se conservan las preferencias guardadas.
+- En Instalados, el menú PRESET reúne ABRIR PRESET y la exportación e importación JSON.
 - En **Hardware**, abre **Almacenamiento** para ver el total del proyecto seleccionado y las categorías de mayor a menor tamaño. El cálculo incluye las versiones locales y las copias disponibles.
 - Página de almacenamiento con inventario por categorías, incluidos proyectos y SDK, descargas, datos, cachés, registros y copias de seguridad.
 - Detalles desplegables por carpeta, proyecto y GPU cuando están disponibles.
 - Accesos directos para abrir directorios, actualizar el inventario, gestionar partidas guardadas y mantener cachés y dependencias compatibles.
 - Lectura de almacenamiento en segundo plano, bajo demanda.
 
-**Importante:** los datos de rendimiento son referencias conservadas en el archivo de datos; no son telemetría en tiempo real ni garantizan FPS. Los totales de almacenamiento son tamaños lógicos y pueden diferir del espacio físico asignado.
+**Importante:** las mediciones dependen del acceso a ETW y de la identificación del proceso. Los totales de almacenamiento son tamaños lógicos y pueden diferir del espacio físico asignado.
 
 ## 9. Interfaz, personalización e idiomas
 
@@ -208,7 +208,7 @@ El modo Automático detecta el idioma de visualización del sistema. Los idiomas
 - Avisos sonoros de finalización configurables.
 - **Ventanas CMD de los proyectos desactivadas de forma predeterminada**, con activación manual opcional; los registros siguen disponibles.
 - Minimización al iniciar el juego y opción de mantener la aplicación en la bandeja del sistema de Windows.
-- Configuración de la validación automática SHA-256.
+- Información sobre la validación automática SHA-256.
 - Activación de filtros inteligentes y efectos visuales.
 - Restauración de la configuración predeterminada.
 - Persistencia local de preferencias, con mecanismos de copia de seguridad y gestión de fallos de escritura.

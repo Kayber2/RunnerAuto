@@ -4,7 +4,7 @@ Referências de uso e manutenção do RunnerAuto. O histórico de releases fica 
 
 ## Uso
 
-- [Benchmarks](BENCHMARKS.md)
+- [Monitor de desempenho](MONITOR-1.3.4.md)
 - [Desempenho](DESEMPENHO.md)
 - [Diagnosticos](DIAGNOSTICOS.md)
 - [Guia De Uso](GUIA-DE-USO.md)

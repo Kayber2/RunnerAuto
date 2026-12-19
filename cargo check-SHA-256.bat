@@ -88,11 +88,11 @@ if exist "%TEST_OUTPUT%" type "%TEST_OUTPUT%" >>"%LOG_FILE%"
 if not "%TEST_EXIT%"=="0" goto :test_failed
 
 rem This source currently defines ten integrity tests and two preference-persistence tests.
-findstr /C:"10 passed" "%TEST_OUTPUT%" >nul
+findstr /C:"11 passed" "%TEST_OUTPUT%" >nul
 if errorlevel 1 goto :unexpected_test_count
 
 echo.
-echo [4/4] Testando a persistencia da preferencia SHA-256...
+echo [4/4] Testando a migracao da preferencia SHA-256...
 echo Comando: cargo test --locked --bin runnerauto sha256_preference_tests -- --nocapture
 echo.
 >>"%LOG_FILE%" echo.
@@ -107,7 +107,7 @@ if errorlevel 1 goto :unexpected_preference_test_count
 
 set "RESULT=0"
 >>"%LOG_FILE%" echo.
->>"%LOG_FILE%" echo Result: SUCCESS - cargo check, 10 integrity tests and 2 preference tests passed.
+>>"%LOG_FILE%" echo Result: SUCCESS - cargo check, 11 integrity tests and 2 preference tests passed.
 >>"%LOG_FILE%" echo Finished: %DATE% %TIME%
 echo.
 echo ============================================================
@@ -115,13 +115,13 @@ echo                    VALIDACAO APROVADA
 echo ============================================================
 echo.
 echo Cargo check: OK
-echo Testes de integridade SHA-256: 10 aprovados, 0 falharam.
-echo Testes de persistencia da preferencia: 2 aprovados, 0 falharam.
+echo Testes de integridade SHA-256: 11 aprovados, 0 falharam.
+echo Testes de migracao da preferencia: 2 aprovados, 0 falharam.
 echo.
 echo Foram validados: formato do digest, leitura de checksums,
 echo calculo SHA-256, hash correspondente/divergente, opcao
 echo desativada, aviso sem checksum, importacao manual e
-echo persistencia da preferencia em configuracoes novas e antigas.
+echo migracao da preferencia em configuracoes novas e antigas.
 echo.
 echo Log completo: %LOG_FILE%
 goto :finish_screen
@@ -164,7 +164,7 @@ echo Confira a saida e o codigo-fonte antes de considerar a validacao aprovada.
 goto :fail
 :preference_test_failed
 echo.
-echo [FALHA] Os testes de persistencia da preferencia retornaram codigo %PREF_EXIT%.
+echo [FALHA] Os testes de migracao da preferencia retornaram codigo %PREF_EXIT%.
 echo O log dos testes esta em: %PREF_TEST_OUTPUT%
 goto :fail
 :unexpected_preference_test_count

@@ -1,0 +1,45 @@
+name: Verified RunnerAuto Windows builds
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check release identity
+        run: |
+          version=$(python3 -c 'import tomllib;print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+      - name: Set up pinned Rust
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target x86_64-pc-windows-gnu
+          command -v 7z
+      - name: Test, build twice and compare payloads
+        env:
+          RUSTUP_TOOLCHAIN: 1.100.1
+        run: |
+          cargo test --locked
+          bash scripts/release/tools.sh
+      - name: Attest tagged artifacts
+        if: github.ref_type == 'tag'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: 'dist/reproducible/*'
+          create-storage-record: false
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: RunnerAuto-Windows-x64-${{ github.sha }}
+          path: dist/reproducible/
+          if-no-files-found: error
+          compression-level: 0

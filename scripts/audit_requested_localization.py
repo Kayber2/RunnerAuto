@@ -32,6 +32,7 @@ areas={'storage_page':keys((root/'src/storage_page.rs').read_text(encoding='utf-
        'preset_editor':keys((root/'src/settings_page.rs').read_text(encoding='utf-8'))|keys(section('    fn draw_shared_native_settings(', '    fn library_port_heading(')),
        'notifications':{json.loads(m.group(1)) for m in simple.finditer(main) if 'ui_message' in m.group(0) or 'ui_text' in m.group(0)},
        'filters':{'PC PROFILES','Entry-level','Mid-range','Advanced','High-end','YOUR VRAM','YOUR RAM','ANY','ALL','DATA EVIDENCE','DOCUMENTED HARDWARE PROFILE','RESET ALL','CLOSE FILTERS','Documented profile only means the project published a hardware range; it is not independent validation or a compatibility guarantee. Missing data stays visible; potential pressure does not confirm incompatibility.'}}
+areas['performance_monitor'] = keys((root/'src/monitor/ui.rs').read_text(encoding='utf-8'))
 # Shared controls and session messages also appear outside the main library view.
 areas['automatic_save_backups'] = keys((root/'src/save_monitor.rs').read_text(encoding='utf-8')) | {
     'Starting the game…', 'Checking save backup…', 'Automatic save backup failed', 'Backups removed', 'Skipped or locked'}

@@ -27,3 +27,4 @@ REVISAO-EDITORIAL-E-JURIDICA.txt
 *.tar.gz
 /settings.json
 **/__pycache__/
+!/tools/PresentMon-2.3.1-x64.exe

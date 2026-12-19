@@ -14,6 +14,15 @@
 >
 > RunnerAuto foi criado originalmente por **Kayber**. Consulte a seção de licença e créditos para informações sobre forks.
 
+## RunnerAuto 1.3.4
+
+A atualização respeita a política do Windows. A verificação de SHA-256 é obrigatória quando há hash disponível. Consulte a documentação de compilação para conferir o instalador.
+
+[Privacidade](PRIVACY.md) · [Segurança](SECURITY.md) · [Build](docs/BUILD-1.3.4.md)
+
+
+No Windows x64, **Monitorar desempenho** e **Exibir FPS ao vivo** vêm ativados nas novas configurações. As escolhas já salvas são preservadas. A engrenagem permite testar o ETW, reparar o PresentMon offline, exibir FPS ao vivo e ajustar o histórico. Ao encerrar o jogo, consulte a última sessão e o histórico por projeto em `Monitor\FPS`. O painel Hardware exibe apenas medições locais de desempenho. [Métricas e diagnóstico](docs/MONITOR-1.3.4.md).
+
 ## RunnerAuto 1.3.3
 
 Em **Instalados**, feche o jogo e clique em **Reparar dependências** no projeto. Durante a partida, use os três botões de pasta para consultar os arquivos. [Versões verificadas e suporte a XeSS-FG](docs/SDK-1.3.3.md).
@@ -159,7 +168,7 @@ Você também pode trocar de perfil pelo painel **Perfil**. A animação ilustra
 | Rollback (experimental) | Histórico de versões com restauração de cópias locais na família Larp e ativação de versões locais compatíveis nos seis projetos externos. |
 | Presets portáveis | Importação e exportação JSON individual ou em conjunto para adaptadores compatíveis. |
 | Atualização do RunnerAuto | Consulta de versões do próprio aplicativo e preparação de instaladores Windows elegíveis com verificação de integridade. |
-| Benchmarks de referência | FPS, fidelidade, memória e jogabilidade conforme dados disponíveis no catálogo local; não são telemetria em tempo real. |
+| Monitor de desempenho | FPS ao vivo, resultados de sessões e memória amostrada no Windows x64. |
 
 Os modos inteligentes dependem do motor e da plataforma. Os ajustes recentes são descritos conforme a documentação e o histórico de implementação; não representam certificação de desempenho nem testes completos de todos os ambientes.
 
@@ -237,14 +246,14 @@ cargo build --release --locked --bin runnerauto
 | --- | --- |
 | `build_windows.bat` | Preparar executável Release. |
 | `build_installers_windows.bat` | Gerar instaladores conforme `packager.json`. |
-| `cargo check-SHA-256.bat` | Executar verificações de compilação, integridade e persistência da preferência SHA-256. |
+| `cargo check-SHA-256.bat` | Executar verificações de compilação, integridade e migração da preferência SHA-256. |
 
 Para Linux x86_64, execute `bash build_linux.sh --install-deps` (Ubuntu/Debian) e `bash build_linux.sh`. No Windows 10/11 com WSL2, use `build_linux.bat --install-deps` e `build_linux.bat` com WSL2 e Rust instalado dentro do Linux. O binário fica em `dist/linux/runnerauto`. Veja o [guia de compilação Linux](docs/BUILD-LINUX.md). O suporte continua experimental, sem garantia de paridade com Windows.
 
 ### Organização e integridade
 
 - Instalações Windows: `C:\Games\RunnerAuto\Ports\AMD` e `C:\Games\RunnerAuto\Ports\NVIDIA` quando aplicável; presets, saves, cache e logs são mantidos conforme a integração.
-- Verificação SHA-256 ativada por padrão em **Preferências → Comportamento**: compara o digest publicado antes da extração, quando disponível. Divergência bloqueia a instalação; ausência de hash gera aviso e instalação sem selo.
+- Verificação SHA-256 obrigatória quando disponível: compara o digest publicado antes da extração, quando disponível. Divergência bloqueia a instalação; ausência de hash gera aviso e instalação sem selo.
 - A comparação bem-sucedida gera `runnerauto-integrity.json`. O recibo comprova a comparação no momento da instalação, não monitora alterações posteriores. Desativar a preferência ignora essa comparação.
 - Núcleo compartilhado e adaptadores de motores: SDKs, dependências e execução específica permanecem sujeitos aos requisitos upstream. Presets e recursos não são necessariamente equivalentes entre motores.
 - O Smart Game Mode reduz trabalho em segundo plano e libera recursos gráficos recriáveis após cinco segundos de ocultação contínua durante uma sessão. A correção da bandeja evita o caminho de janela invisível do eframe 0.29.1 usando minimização nativa. Um teste do autor confirmou CPU de 0% na bandeja; não há benchmark controlado nem garantia de RAM/CPU para todos os sistemas.
@@ -255,7 +264,7 @@ Para Linux x86_64, execute `bash build_linux.sh --install-deps` (Ubuntu/Debian) 
 
 #### Documentação complementar
 
-**Recursos e desempenho** — [Perfis inteligentes](docs/SMART-PERFORMANCE-PROFILES.md) · [Smart Game Mode](docs/SMART-GAME-MODE.md) · [Modo lateral inteligente](docs/SMART-GAME-MODE.md) · [Rollback experimental](docs/GUIA-DE-USO.md) · [Presets portáveis](docs/PRESETS-PORTAVEIS.md) · [Benchmarks](docs/BENCHMARKS.md) · [Desempenho](docs/DESEMPENHO.md) · [Diagnóstico da bandeja](docs/DIAGNOSTICOS.md)
+**Recursos e desempenho** — [Perfis inteligentes](docs/SMART-PERFORMANCE-PROFILES.md) · [Smart Game Mode](docs/SMART-GAME-MODE.md) · [Modo lateral inteligente](docs/SMART-GAME-MODE.md) · [Rollback experimental](docs/GUIA-DE-USO.md) · [Presets portáveis](docs/PRESETS-PORTAVEIS.md) · [Monitor de desempenho](docs/MONITOR-1.3.4.md) · [Desempenho](docs/DESEMPENHO.md) · [Diagnóstico da bandeja](docs/DIAGNOSTICOS.md)
 
 **Desenvolvimento e publicação** — [Índice de documentação](docs/README.md) · [Arquitetura e integração](docs/ARCHITECTURE.md) · [Idiomas](docs/ARCHITECTURE.md) · [Instruções para agentes](AGENTS.md) · [Segurança](SECURITY.md) · [Histórico de versões](CHANGELOG.md) · [Licenças de terceiros](LICENSES/README.md) · [Aviso legal completo](AVISO-LEGAL.md) · [Releases](https://github.com/Kayber2/RunnerAuto/releases) · [Issues](https://github.com/Kayber2/RunnerAuto/issues)
 

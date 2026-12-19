@@ -19,7 +19,7 @@ A soma considera os arquivos acessíveis nas pastas conhecidas, inclusive em out
 1. Selecione o projeto e a release compatível.
 2. Clique em **Instalar** ou **Atualizar**.
 3. Acompanhe o progresso de download, checksum, extração e registro.
-4. Se o SHA-256 estiver ativado e houver hash oficial, o RunnerAuto compara o valor antes da extração.
+4. Quando houver um SHA-256 oficial, o RunnerAuto compara o valor antes da extração.
 5. Se não houver checksum, um aviso é registrado e a instalação termina sem selo de integridade. Se o valor não corresponder, a instalação é abortada.
 
 Os executáveis e arquivos de jogo não são incluídos no RunnerAuto. Os pacotes vêm dos repositórios oficiais de cada projeto.

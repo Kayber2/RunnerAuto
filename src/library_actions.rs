@@ -1,6 +1,13 @@
 //! One command row for every installed port. Adapters supply capabilities and paths.
 use super::*;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MenuAction {
+    OpenPreset,
+    Export,
+    Import,
+}
+
 fn game_folder(record:&Installation,engine:Option<&ExternalEngineInstallation>,global:Option<&Path>)->Option<PathBuf>{
     let exe_dir=engine.and_then(|r|r.game_executable.as_deref()).and_then(Path::parent);
     let local=engine.and_then(|r|r.game_dir.as_deref()).or(record.game_dir.as_deref());
@@ -96,49 +103,50 @@ impl RunnerAutoApp {
         &self,
         ui: &mut egui::Ui,
         key: &str,
-        preset: bool,
         enabled: bool,
         can_export: bool,
         save_label: &str,
     ) -> Option<bool> {
+        self.action_menu(ui, key, false, enabled, can_export, save_label)
+            .map(|action| action == MenuAction::Export)
+    }
+
+    fn action_menu(
+        &self,
+        ui: &mut egui::Ui,
+        key: &str,
+        preset: bool,
+        enabled: bool,
+        can_export: bool,
+        label: &str,
+    ) -> Option<MenuAction> {
         let popup = ui.make_persistent_id(("library-menu", key, preset));
-        let label = if preset {
-            "PRESET"
-        } else {
-            save_label
-        };
+        // Opening the preset directory must remain available during a game.
         let button = style::button_dense(
-            ui,
-            &self.pal,
-            label,
-            BtnKind::Secondary,
-            Icon::Save,
-            enabled,
-        );
-        let button = button.session_hint(self);
+            ui, &self.pal, label, BtnKind::Secondary, Icon::Save, preset || enabled,
+        ).session_hint(self);
         if button.clicked() {
             ui.memory_mut(|m| m.toggle_popup(popup));
         }
         let mut result = None;
         egui::popup::popup_below_widget(
-            ui,
-            popup,
-            &button,
+            ui, popup, &button,
             egui::popup::PopupCloseBehavior::CloseOnClickOutside,
             |ui| {
                 ui.set_min_width(210.0);
                 let (export, import) = if preset {
+                    if ui.button(self.tr("ABRIR PRESET", "OPEN PRESET", "ABRIR PRESET"))
+                        .on_hover_text(self.tr(
+                            "Abre a pasta de presets JSON do RunnerAuto para este projeto.",
+                            "Opens this project's RunnerAuto JSON preset folder.",
+                            "Abre la carpeta de presets JSON de RunnerAuto para este proyecto.",
+                        )).clicked()
+                    {
+                        result = Some(MenuAction::OpenPreset);
+                    }
                     (
-                        self.tr(
-                            "Exportar preset JSON",
-                            "Export preset JSON",
-                            "Exportar preset JSON",
-                        ),
-                        self.tr(
-                            "Importar preset JSON",
-                            "Import preset JSON",
-                            "Importar preset JSON",
-                        ),
+                        self.tr("Exportar preset JSON", "Export preset JSON", "Exportar preset JSON"),
+                        self.tr("Importar preset JSON", "Import preset JSON", "Importar preset JSON"),
                     )
                 } else {
                     (
@@ -146,14 +154,15 @@ impl RunnerAutoApp {
                         self.tr("Importar save", "Import save", "Importar partida"),
                     )
                 };
-                if ui
-                    .add_enabled(enabled && can_export, egui::Button::new(export)).session_hint(self)
-                    .clicked()
+                if ui.add_enabled(enabled && can_export, egui::Button::new(export))
+                    .session_hint(self).clicked()
                 {
-                    result = Some(true);
+                    result = Some(MenuAction::Export);
                 }
-                if ui.add_enabled(enabled, egui::Button::new(import)).session_hint(self).clicked() {
-                    result = Some(false);
+                if ui.add_enabled(enabled, egui::Button::new(import))
+                    .session_hint(self).clicked()
+                {
+                    result = Some(MenuAction::Import);
                 }
                 if result.is_some() {
                     ui.memory_mut(|m| m.close_popup());
@@ -302,45 +311,24 @@ impl RunnerAutoApp {
             );
         }
         let presets = integration.is_none_or(|p| p.supports_preset_exchange);
-        if let Some(export) = self.library_menu(ui, &record.id, true, idle && presets, true, "") {
-            if export {
-                self.export_preset_with_dialog(target.clone());
-            } else {
-                self.choose_preset_import_file(target.clone());
+        match self.action_menu(ui, &record.id, true, idle && presets, true, "PRESET") {
+            Some(MenuAction::Export) => self.export_preset_with_dialog(target.clone()),
+            Some(MenuAction::Import) => self.choose_preset_import_file(target.clone()),
+            Some(MenuAction::OpenPreset) => {
+                let folder = integration.map(|p| p.id).unwrap_or(match record.project {
+                    ProjectKind::LarpCity => "larpcity-larp",
+                    ProjectKind::LarpNeo => "larpcity-neo",
+                    ProjectKind::LarpZero => "gatewayzero-larp-zer0-amd",
+                    ProjectKind::LarpAmd => "iceboerg00-larp-amd",
+                });
+                self.open_port_preset_folder(&record.install_root, folder);
             }
-        }
-        if style::button_dense(
-            ui,
-            &pal,
-            self.tr(
-                "Abrir pasta preset",
-                "Open preset folder",
-                "Abrir carpeta de presets",
-            ),
-            BtnKind::Secondary,
-            Icon::Folder,
-            true,
-        )
-        .on_hover_text(self.tr(
-            "Abre a pasta de presets JSON do RunnerAuto para este projeto.",
-            "Opens this project's RunnerAuto JSON preset folder.",
-            "Abre la carpeta de presets JSON de RunnerAuto para este proyecto.",
-        ))
-        .clicked()
-        {
-            let folder = integration.map(|p| p.id).unwrap_or(match record.project {
-                ProjectKind::LarpCity => "larpcity-larp",
-                ProjectKind::LarpNeo => "larpcity-neo",
-                ProjectKind::LarpZero => "gatewayzero-larp-zer0-amd",
-                ProjectKind::LarpAmd => "iceboerg00-larp-amd",
-            });
-            self.open_port_preset_folder(&record.install_root,folder);
+            None => {}
         }
         let saves = self.has_saves.get(&record.id).copied().unwrap_or(false);
         if let Some(export) = self.library_menu(
             ui,
             &record.id,
-            false,
             idle && integration.is_none_or(|p| p.supports_save_management),
             saves,
             self.tr("SALVAR", "SAVE", "GUARDAR"),
@@ -439,6 +427,44 @@ mod tests {
     use super::*;
 
     #[test]
+    fn preset_popup_contains_folder_and_exchange_in_three_locales() {
+        let root = tempfile::tempdir().unwrap();
+        for (locale, open, export, import) in [
+            (UiLocale::PtBr, "ABRIR PRESET", "Exportar preset JSON", "Importar preset JSON"),
+            (UiLocale::En, "OPEN PRESET", "Export preset JSON", "Import preset JSON"),
+            (UiLocale::Es, "ABRIR PRESET", "Exportar preset JSON", "Importar preset JSON"),
+        ] {
+            let ctx = egui::Context::default();
+            let mut app = RunnerAutoApp::new_with_config(&ctx, UserConfig {
+                install_root: root.path().to_owned(), ..Default::default()
+            }, false);
+            app.locale = locale;
+            let mut labels = String::new();
+            for _ in 0..3 {
+                let output = ctx.run(egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600., 500.))),
+                    ..Default::default()
+                }, |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        let popup = ui.make_persistent_id(("library-menu", "preset-test", true));
+                        ui.memory_mut(|m| m.open_popup(popup));
+                        assert!(app.action_menu(ui, "preset-test", true, false, false, "PRESET").is_none());
+                    });
+                });
+                for shape in output.shapes {
+                    if let egui::Shape::Text(t) = shape.shape {
+                        labels.push_str(&t.galley.job.text);
+                        labels.push(' ');
+                    }
+                }
+            }
+            for label in [open, export, import] {
+                assert!(labels.contains(label), "{locale:?} {label}: {labels}");
+            }
+        }
+    }
+    
+    #[test]
     fn all_ports_render_the_same_actions_and_confirmation() {
         let ctx = egui::Context::default();
         let root = tempfile::tempdir().unwrap();
@@ -505,7 +531,7 @@ mod tests {
             };
             app.uninstall_dialog = Some(target);
             assert_eq!(game_folder(&install, external.as_ref(), Some(root.path())), Some(root.path().to_owned()));
-            let mut labels = String::new();
+            let mut labels = Vec::new();
             for _ in 0..3 {
                 let output = ctx.run(
                     egui::RawInput {
@@ -526,18 +552,18 @@ mod tests {
                 );
                 for shape in output.shapes {
                     if let egui::Shape::Text(t) = shape.shape {
-                        labels.push_str(&t.galley.job.text.to_uppercase());
-                        labels.push(' ');
+                        labels.push(t.galley.job.text.to_uppercase());
                     }
                 }
             }
-            assert!(!labels.contains("SALVAR CÓPIA DO SAVE"));
+            assert!(!labels.iter().any(|t| t.contains("SALVAR CÓPIA DO SAVE")));
+            assert!(!labels.iter().any(|t| t.trim() == "ABRIR PASTA PRESET"));
+            assert!(!labels.iter().any(|t| t.trim() == "ABRIR PRESET"));
             for label in [
                 "USAR",
                 "PASTA DO GAME",
                 "ABRIR PASTA",
                 "PRESET",
-                "ABRIR PASTA PRESET",
                 "SALVAR",
                 "CACHE",
                 "REPARAR DEPENDÊNCIAS",
@@ -545,7 +571,7 @@ mod tests {
                 "CONFIRMAR DESINSTALAÇÃO",
                 "APAGAR CACHE",
             ] {
-                assert!(labels.contains(label), "{project:?} {label}: {labels}");
+                assert!(labels.iter().any(|t| t.contains(label)), "{project:?} {label}: {labels:?}");
             }
         }
     }
