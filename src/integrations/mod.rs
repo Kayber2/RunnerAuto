@@ -125,6 +125,17 @@ pub fn launch(
     adapter.apply_settings(&context)?;
     runtimes::prepare(record.project, &record.executable, gpu, &logs_dir, root, None)?;
     let mut plan = adapter.build_launch_plan(&context)?;
+    if let Some((_,_,_,var))=crate::xess::switch(record.project) {
+        let ini=crate::external_quick::read(&context.data_dir.join(crate::SAVE_PROFILE).join("settings.ini"))?;
+        if crate::xess::selected(record.project,&ini) {
+            let folder=record.executable.parent().context("RA-XESS-PATH")?;
+            anyhow::ensure!(crate::xess::libraries(folder),"RA-XESS · libxess_fg.dll / libxell.dll");
+            plan.environment.push((var.into(),"2".into()));
+            if record.project==HomeProjectCard::Jaxe {
+                plan.environment.push(("JAXE_FRAME_GENERATION".into(),"off".into()));
+            }
+        }
+    }
     // Some forks expose numeric FPS overrides separately from their fixed menu.
     // Pass 120 only on an explicit request. Never mutate the parent environment.
     if crate::external_quick::experimental_cap(record.project, "frame_rate", "120") {
@@ -142,11 +153,15 @@ pub fn launch(
     }
     if !plan.working_dir.is_dir() { bail!("A pasta de trabalho não existe: {}", plan.working_dir.display()); }
 
-    let log_path = logs_dir.join(plan.log_name);
+    let log_path = context.logs_dir.join(plan.log_name);
     let mut log = OpenOptions::new().create(true).append(true).open(&log_path)
         .with_context(|| format!("Não foi possível abrir o log {}.", log_path.display()))?;
     writeln!(log, "\n=== RUNNERAUTO SESSION START === {} ===", Local::now().format("%Y-%m-%d %H:%M:%S"))?;
     writeln!(log, "[RunnerAuto] Project: {:?}", record.project)?;
+    writeln!(log, "[RunnerAuto] Requested window mode: {:?}", context.window_mode)?;
+    if let Some(project) = crate::project_registry::get(record.project) {
+        writeln!(log, "[RunnerAuto] Settings adapter: {:?}", project.settings_adapter)?;
+    }
     if let Ok(path) = crate::external_quick::settings_path(root, record, gpu) {
         writeln!(log, "{}", crate::quick_settings::fg_log(&path))?;
     }
@@ -156,7 +171,7 @@ pub fn launch(
     writeln!(log, "[RunnerAuto] Game: {}", game_executable.display())?;
     graphics_paths::configure(record.project, &record.executable, &mut plan.environment, &mut log)?;
     for (key, value) in &plan.environment {
-        if matches!(key.to_str(), Some("LARP_FRAME_RATE" | "KOVAK_FRAME_RATE")) {
+        if matches!(key.to_str(), Some("LARP_FRAME_RATE" | "KOVAK_FRAME_RATE" | "JAXE_XESS_FG" | "CLANCY_XESS_FG")) {
             writeln!(log, "[RunnerAuto] {}={}", key.to_string_lossy(), value.to_string_lossy())?;
         }
     }

@@ -12,7 +12,7 @@ fn validate_localization() {
     assert_eq!(catalog.len(), locales.len(), "unexpected locale count");
     let reference = catalog.get("en-US").expect("missing en-US");
     // Stable semantic UI keys must exist in every supported catalog.
-    for source in ["src/edge_docking.rs", "src/performance_profiles.rs", "src/main.rs", "src/home_panels.rs", "src/external_quick.rs"] {
+    for source in ["src/notifications.rs", "src/edge_docking.rs", "src/performance_profiles.rs", "src/main.rs", "src/home_panels.rs", "src/external_quick.rs"] {
         println!("cargo:rerun-if-changed={source}");
         let text = fs::read_to_string(source).expect("read localization consumer");
         for key in text.split('"').filter(|value| {

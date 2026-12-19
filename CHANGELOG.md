@@ -1,5 +1,16 @@
 # Histórico de alterações
 
+## [1.3.3] - 2026-12-19
+
+- Revisão final dos avisos de compilação em Linux e Windows x64. Os catálogos de configurações passam a integrar a biblioteca Rust do projeto.
+- Correções de contexto em português, inglês e espanhol. A Central de notificações atualiza os avisos dos perfis ao trocar o idioma. Importações sem configurações aplicáveis geram uma mensagem informativa.
+- A auditoria compara os textos atuais com os catálogos e identifica notificações novas ou alteradas que precisam de revisão.
+
+- Corrigida a primeira seleção de preset do VODKA no topo e no Perfil. Os dois perfis Runner avisam quais projetos oferecem XeSS-FG. JAXE e Clancy usam controles próprios para 2×.
+- Instalados permite reparar dependências por projeto com progresso e verificação SHA-256. Atualizado o reconhecimento do SHADDER v11.5.
+- Durante a partida, o cabeçalho identifica o projeto ativo e os controles bloqueados explicam o motivo. As pastas do jogo, do projeto e dos presets abrem pelo shell do Windows.
+- Novo ícone de Atalhos, textos em três idiomas e links dos 13 projetos nos READMEs. Consulte a [verificação de SDKs e DLLs](docs/SDK-1.3.3.md).
+
 ## [1.3.2] - 2026-12-19
 
 - Revisão em português do Brasil, inglês dos EUA e espanhol da Espanha. O atualizador acompanha a troca de idioma e mantém os números de versão, os caminhos e os códigos de erro.

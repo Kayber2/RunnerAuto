@@ -1,6 +1,14 @@
 //! One command row for every installed port. Adapters supply capabilities and paths.
 use super::*;
 
+fn game_folder(record:&Installation,engine:Option<&ExternalEngineInstallation>,global:Option<&Path>)->Option<PathBuf>{
+    let exe_dir=engine.and_then(|r|r.game_executable.as_deref()).and_then(Path::parent);
+    let local=engine.and_then(|r|r.game_dir.as_deref()).or(record.game_dir.as_deref());
+    let candidates=[exe_dir,local,global];
+    candidates.into_iter().flatten().find(|p|p.join("game_scarlett_master.exe").is_file())
+        .or_else(||candidates.into_iter().flatten().find(|p|p.is_dir())).map(Path::to_path_buf)
+}
+
 impl RunnerAutoApp {
     pub(super) fn save_record(&self, id: &str) -> Option<Installation> {
         self.config
@@ -107,6 +115,7 @@ impl RunnerAutoApp {
             Icon::Save,
             enabled,
         );
+        let button = button.session_hint(self);
         if button.clicked() {
             ui.memory_mut(|m| m.toggle_popup(popup));
         }
@@ -138,12 +147,12 @@ impl RunnerAutoApp {
                     )
                 };
                 if ui
-                    .add_enabled(enabled && can_export, egui::Button::new(export))
+                    .add_enabled(enabled && can_export, egui::Button::new(export)).session_hint(self)
                     .clicked()
                 {
                     result = Some(true);
                 }
-                if ui.add_enabled(enabled, egui::Button::new(import)).clicked() {
+                if ui.add_enabled(enabled, egui::Button::new(import)).session_hint(self).clicked() {
                     result = Some(false);
                 }
                 if result.is_some() {
@@ -202,7 +211,7 @@ impl RunnerAutoApp {
             },
             enabled,
         )
-        .clicked()
+        .session_hint(self).clicked()
         {
             self.config.active_id = engine.is_none().then(|| record.id.clone());
             self.config.active_engine_path = engine.map(|r| r.path.clone());
@@ -226,22 +235,30 @@ impl RunnerAutoApp {
                     .push(NotificationKind::Success, self.status.clone());
             }
         }
-        let highlight = self.highlight_game_folder && active;
+        let running=self.game_workload_active();
+        let highlight = self.highlight_game_folder && active && !running;
         if style::button_dense(
             ui,
             &pal,
-            self.tr("Pasta do Game", "Game folder", "Carpeta del juego"),
+            self.tr("Pasta do game", "Game folder", "Carpeta del juego"),
             if highlight {
                 BtnKind::Success
             } else {
                 BtnKind::Secondary
             },
             Icon::Folder,
-            idle,
+            idle || running,
         )
-        .clicked()
+        .on_hover_text(if running {self.tr_source("Open the game folder without changing the current session.")} else {self.tr_source("Game folder")}).clicked()
         {
-            self.library_game_path(record, engine);
+            if running {
+                match game_folder(record,engine,self.config.game_root_dir.as_deref()) {
+                    Some(dir)=>if let Err(e)=open_folder(&dir) {
+                        self.error_dialog=Some(format!("RA-GAME-FOLDER · {}\n{e:#}",display_path(&dir)));
+                    },
+                    None=>self.error_dialog=Some(self.tr_source("The game folder is not configured or no longer exists.")),
+                }
+            } else { self.library_game_path(record, engine); }
         }
         if style::button_dense(
             ui,
@@ -259,6 +276,8 @@ impl RunnerAutoApp {
         .clicked()
         {
             if let Err(error) = open_folder(&record.path) {
+                self.error_dialog=Some(format!("RA-FOLDER · {}\n{error:#}",display_path(&record.path)));
+                self.last_error_snapshot = self.error_dialog.clone();
                 self.notifications.push(
                     NotificationKind::Error,
                     i18n::ui_message(
@@ -315,7 +334,7 @@ impl RunnerAutoApp {
                 ProjectKind::LarpZero => "gatewayzero-larp-zer0-amd",
                 ProjectKind::LarpAmd => "iceboerg00-larp-amd",
             });
-            self.open_port_preset_folder(folder);
+            self.open_port_preset_folder(&record.install_root,folder);
         }
         let saves = self.has_saves.get(&record.id).copied().unwrap_or(false);
         if let Some(export) = self.library_menu(
@@ -336,13 +355,14 @@ impl RunnerAutoApp {
             Icon::Database,
             idle && integration.is_none_or(|p| p.supports_cache_management),
         )
-        .clicked()
+        .session_hint(self).clicked()
         {
             self.open_cache_dialog(record);
         }
+        self.dependency_repair_button(ui,record,engine,idle);
         let op=Operation::removal(engine.is_some_and(|r|r.linked));
         let remove=if self.removing_id.as_ref()==Some(&record.id){op.ongoing(self.locale)}else{op.verb(self.locale)};
-        if style::button_dense(ui, &pal, remove, BtnKind::Danger, Icon::Trash, idle).clicked() {
+        if style::button_dense(ui, &pal, remove, BtnKind::Danger, Icon::Trash, idle).session_hint(self).clicked() {
             self.removal = removal::Options::inspect(record, engine.is_some_and(|r| r.linked));
             self.uninstall_dialog = Some(target);
         }
@@ -484,6 +504,7 @@ mod tests {
                 }
             };
             app.uninstall_dialog = Some(target);
+            assert_eq!(game_folder(&install, external.as_ref(), Some(root.path())), Some(root.path().to_owned()));
             let mut labels = String::new();
             for _ in 0..3 {
                 let output = ctx.run(
@@ -519,6 +540,7 @@ mod tests {
                 "ABRIR PASTA PRESET",
                 "SALVAR",
                 "CACHE",
+                "REPARAR DEPENDÊNCIAS",
                 "DESINSTALAR",
                 "CONFIRMAR DESINSTALAÇÃO",
                 "APAGAR CACHE",

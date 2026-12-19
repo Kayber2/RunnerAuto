@@ -1,0 +1,122 @@
+{
+  "045e284d4624b21143e685ef8bbd427a0cf62a6671a2b41489cdefaa29aa0a5f": {
+    "file": "src/app_update.rs",
+    "function": "poll_app_update",
+    "origin": "NotificationLedger.push_app_update usa a versão como argumento do catálogo."
+  },
+  "ab0041fb17619104b688bbfc2a0cf6612dfe253f71bee53f8cdd19e7ad57eaec": {
+    "file": "src/dependency_repair.rs",
+    "function": "finish_dependency_repair",
+    "origin": "Operation.finished localiza a conclusão do reparo e mantém o nome e a versão."
+  },
+  "83e953d821e75aae1b571943ce7cf30c936c04b2ab2f9a09bb7e70229588bdc2": {
+    "file": "src/dependency_repair.rs",
+    "function": "finish_dependency_repair",
+    "origin": "Operation.failed localiza a falha do reparo e mantém os detalhes técnicos no diálogo."
+  },
+  "10152a454946f6ae56b2c7f691a55f3233b507363cfad01d526a8fe7d3b56e0d": {
+    "file": "src/edge_docking.rs",
+    "function": "draw_edge_docking_preferences",
+    "origin": "dock.save_failed traduz o aviso antes do diagnóstico do sistema."
+  },
+  "0dc261941ad1d923d6a327546cb2cf295a84a0a836a8de602ff8678d22f09a79": {
+    "file": "src/library_actions.rs",
+    "function": "library_actions",
+    "origin": "ui_message traduz a seleção do projeto ativo e preserva o nome."
+  },
+  "663ab8a711513a8daa481b01d0ddc4a3e0f3e909d6360bf4794404f14ee1b45a": {
+    "file": "src/main.rs",
+    "function": "notify_error",
+    "origin": "error_summary localiza textos conhecidos e mantém o identificador RA para diagnóstico."
+  },
+  "aedeebd65d5093c58be686e0c5ae5145c9e860dd444e8e41b7f61bd9b446bd52": {
+    "file": "src/main.rs",
+    "function": "finish_package",
+    "origin": "Operation.finished e tr localizam a conclusão e a orientação específica do projeto."
+  },
+  "9cee94ef5ac4aab29d552a8af28e5081df148d298ec27bfa1f1d63efdfe4bcd2": {
+    "file": "src/main.rs",
+    "function": "set_global_game_root",
+    "origin": "ui_message formata a pasta global e preserva o caminho."
+  },
+  "5f5734ecf89b6f8a1f5ea8a13a3ad3490bd3cb581bf1a3e7581d1ec540f1de81": {
+    "file": "src/main.rs",
+    "function": "configure_engine_game_path",
+    "origin": "ui_message diferencia pasta e executável pelo tipo do adaptador."
+  },
+  "837538270456c7e4ea3b50bccfdcf2838b10c0c962719da33336077f06d5d784": {
+    "file": "src/main.rs",
+    "function": "finish_game_session_inner",
+    "origin": "tr localiza o encerramento e a disponibilidade do botão de jogar."
+  },
+  "77fcdb24daa145ff1240616e0382030de641837972dbcd4f33a4bab23050b6aa": {
+    "file": "src/main.rs",
+    "function": "process_events",
+    "origin": "tr traduz o título do aviso de backup. O detalhe vem do diagnóstico."
+  },
+  "205099d31d5c618feaaaef01fc334ce6b866924f9d997f79b38acc6cf1a36628": {
+    "file": "src/main.rs",
+    "function": "process_events",
+    "origin": "WorkerEvent.ChecksumNotice fornece as chaves de SHA-256 para ui_message."
+  },
+  "3ffca3941c42cdf282ae57b82c807834a7e134a70bbe39eae006f0098f522883": {
+    "file": "src/main.rs",
+    "function": "process_events",
+    "origin": "Operation.finished e tr localizam a remoção e o caminho do save preservado."
+  },
+  "214338067bad48fcfa0ca8871a20c5a674e92e37434ce7ec8e6739e07f43a2cf": {
+    "file": "src/main.rs",
+    "function": "process_events",
+    "origin": "tr traduz os contadores de remoção e de itens bloqueados."
+  },
+  "d0f1ec76c0a6d58ed57844421e41bc2b02bc19435caebcab2f5282e9c72c4b9b": {
+    "file": "src/main.rs",
+    "function": "draw_smart_game_mode_preferences",
+    "origin": "game_mode.save_failed traduz o aviso antes do diagnóstico."
+  },
+  "3adef359bb39ac99ce7ce10b931d6cad10fd7ddefadeff85f270e8802b84a13f": {
+    "file": "src/main.rs",
+    "function": "update_game_resources",
+    "origin": "game_mode.background_failed traduz o aviso antes do diagnóstico."
+  },
+  "82f49e1aa3dc84abfa6d9794df5eb530eaff3955f8a972b0894f08ae926e3746": {
+    "file": "src/main.rs",
+    "function": "open_project_link",
+    "origin": "tr localiza a falha e preserva o endereço original."
+  },
+  "04a8952351a423b3a5c687b6b1262aaa3cf4183813ab2fb3de184ba33175b0f0": {
+    "file": "src/main.rs",
+    "function": "draw_dialogs",
+    "origin": "apply_preset_document traduz o resultado e a localização da cópia anterior."
+  },
+  "1cfd443961d6f5ae779aa203467c37825b4aab119d11b4e315fb5973d0f3d088": {
+    "file": "src/main.rs",
+    "function": "draw_dialogs",
+    "origin": "apply_port_bundle_import diferencia aviso informativo sem ajustes e importação concluída com contadores."
+  },
+  "2e4f3c572fdfb89e8e69eb86e5d60b7a77a89ccf813acf40b7686931d8b6468a": {
+    "file": "src/performance_profiles.rs",
+    "function": "draw_smart_profile",
+    "origin": "NotificationLedger.profile_message traduz profile.generator_notice e preserva a lista de projetos."
+  },
+  "00ee98308c905931ca463131e2c4655748d269be28712b73ad49f2679f05b08e": {
+    "file": "src/rollback.rs",
+    "function": "history_success",
+    "origin": "Operation.finished localiza a restauração e preserva o identificador da versão."
+  },
+  "d551505111271e71c9b8951accc0664ced28dae153c5f4bd1a8674bd3530e3bf": {
+    "file": "src/save_monitor.rs",
+    "function": "draw_backup_preferences",
+    "origin": "tr localiza a falha ao salvar as preferências de backup."
+  },
+  "9a7465f5c20ca739c8ec94d5f2d21cc2a9df59411051d0a424605fffee19fcd7": {
+    "file": "src/version_panel.rs",
+    "function": "notify_project_updates",
+    "origin": "NotificationLedger.project_message preserva nome e versão ao trocar o idioma."
+  },
+  "0872d71510ffa2b30d3179ce057cbc750214cd367a224869d5cc7ba7d66eaf45": {
+    "file": "src/main.rs",
+    "function": "process_events",
+    "origin": "Game folder set to {path}. Usa o idioma atual quando a operação termina."
+  }
+}

@@ -126,7 +126,7 @@ const RDNA: &[Field] = &[
     Field { key: "display_mode", values: &["borderless", "windowed"], env: Some("LARP_DISPLAY_MODE") },
     Field { key: "upscaler", values: &["off", "fsr"], env: Some("LARP_UPSCALER") },
     Field { key: "upscaler_mode", values: &["native", "ultra quality", "quality", "balanced", "performance", "ultra performance"], env: Some("LARP_UPSCALER_SCALE") },
-    Field { key: "frame_generator", values: &["fsr"], env: Some("LARP_FRAME_GENERATOR") },
+    Field { key: "frame_generator", values: &["fsr", "xess"], env: Some("LARP_FRAME_GENERATOR") },
     Field { key: "frame_generation", values: &["off", "2x"], env: Some("LARP_FRAME_GENERATION") },
     Field { key: "frame_rate", values: &["20","25","30","35","40","45","50","55","60"], env: Some("LARP_FRAME_RATE") },
     Field { key: "texture_detail", values: &["full", "1 level down", "2 levels down"], env: Some("LARP_TEXTURE_DETAIL") },
@@ -203,6 +203,15 @@ pub fn profile_fg_enabled(project: HomeProjectCard, generator: &str, caps: gpu_c
 }
 
 pub fn normalize(ini: &mut ini::IniFile, project: HomeProjectCard, key: &str, value: &str, caps: gpu_caps::GpuCaps) {
+    if matches!(key,"frame_generator"|"frame_generation") || (key=="upscaler" && value=="off") {
+        crate::xess::set_switch(project,ini,false);
+    }
+    if project==HomeProjectCard::Clancy && key=="CLANCY_XESS_FG" {
+        crate::xess::set_switch(project,ini,value=="2");
+    }
+    if project==HomeProjectCard::Jaxe && key=="frame_gen" && value=="xess 2x" {
+        crate::xess::set_switch(project,ini,true);
+    }
     if project==HomeProjectCard::RadeonCity && value!="default" {
         match key { "draw_scale"=>{ini.remove("rc_draw_scale");}, "rc_draw_scale"=>{ini.remove("draw_scale");}, _=>{} }
     }
@@ -269,10 +278,12 @@ pub fn preset_value(project: HomeProjectCard, key: &str, index: usize) -> Option
         _ => None,
     }
 }
+#[cfg(test)]
 pub fn preset_index(ini: &ini::IniFile, project: HomeProjectCard) -> Option<usize> {
     (0..4).find(|&index| fields(project).iter().filter_map(|f| preset_value(project, f.key, index).map(|v| (f.key,v)))
         .all(|(key,v)| ini.get(key).as_deref().unwrap_or("default") == v))
 }
+#[cfg(test)]
 pub fn apply_preset(ini: &mut ini::IniFile, project: HomeProjectCard, index: usize) {
     for f in fields(project) {
         if let Some(v) = preset_value(project, f.key, index) {

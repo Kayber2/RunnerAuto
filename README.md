@@ -14,11 +14,15 @@
 >
 > RunnerAuto foi criado originalmente por **Kayber**. Consulte a seção de licença e créditos para informações sobre forks.
 
+## RunnerAuto 1.3.3
+
+Em **Instalados**, feche o jogo e clique em **Reparar dependências** no projeto. Durante a partida, use os três botões de pasta para consultar os arquivos. [Versões verificadas e suporte a XeSS-FG](docs/SDK-1.3.3.md).
+
 <a id="perfis-runner"></a>
 
 ## Dois perfis, um clique
 
-Na **versão 1.3.2**, **Runner FPS+** e **Runner Qualidade** aparecem no topo do seletor ao lado de **JOGAR** e do painel **Perfil**. A atualização mantém o perfil que você já escolheu.
+Na **versão 1.3.3**, **Runner FPS+** e **Runner Qualidade** aparecem no topo do seletor ao lado de **JOGAR** e do painel **Perfil**. A atualização mantém o perfil que você já escolheu.
 
 ![Perfis Runner FPS+ e Runner Qualidade no seletor ao lado de Jogar](assets/runnerauto-perfis-runner-mockup.webp)
 
@@ -177,19 +181,19 @@ Os modos inteligentes dependem do motor e da plataforma. Os ajustes recentes sã
 
 | Projeto | Compatibilidade indicativa |
 | --- | --- |
-| LarpCity | AMD / NVIDIA; plataformas conforme as releases. |
-| LarpCity Neo | AMD / NVIDIA conforme pacote; experimental. |
+| [LarpCity](https://git.larpcity.xyz/larpcity/larp) | AMD / NVIDIA; plataformas conforme as releases. |
+| [LarpCity Neo](https://git.larpcity.xyz/larpcity/larpcity-neo) | AMD / NVIDIA conforme pacote; experimental. |
 | [Larp Zer0 AMD](https://github.com/Gatewayzero/larp-zer0-amd/releases) | Windows x64 · AVX2 · Radeon RDNA 2–4 / NVIDIA |
-| Larp AMD | AMD Radeon. |
-| MiniXS | Windows x64 · AMD / NVIDIA. |
-| VODKA | Windows x64 · NVIDIA RTX e CPU AVX2; outros caminhos são experimentais/não confirmados. |
+| [Larp AMD](https://git.gtahub.st/github/iceboerg00--larp-amd) | AMD Radeon. |
+| [MiniXS](https://git.gtahub.st/github/Androtim--MiniVI) | Windows x64 · AMD / NVIDIA. |
+| [VODKA](https://github.com/skuza-oss/vodka) | Windows x64 · NVIDIA RTX e CPU AVX2; outros caminhos são experimentais/não confirmados. |
 | [VODKA RDNA](https://github.com/VGLALALA/vodka-rdna/releases) | Windows x64 · AMD Radeon RDNA2+ · AVX2 |
-| Sherex AMD | Windows x64 · AMD Radeon. |
-| JAXE | Windows · AMD Radeon, RDNA2+ conforme requisitos. |
-| Project-Kovak | Windows x64 · NVIDIA / AMD; Radeon experimental. |
+| [Sherex AMD](https://github.com/lyrio4148-code/Sherex-AMD) | Windows x64 · AMD Radeon. |
+| [JAXE](https://git.gtahub.st/MrEikka/jaxe) | Windows · AMD Radeon, RDNA2+ conforme requisitos. |
+| [Project-Kovak](https://git.gtahub.st/github/wagnur--Project-Kovak) | Windows x64 · NVIDIA / AMD; Radeon experimental. |
 | [Radeon City](https://github.com/Motatech2009/RadeonCity/releases) | Windows x64 · AMD Radeon |
 | [Clancy](https://github.com/ka1qux/clancy-larp/releases) | Windows x64 · AMD / NVIDIA / Intel Arc |
-| SHADDER | Windows x64 · AMD / NVIDIA, conforme release. |
+| [SHADDER](https://github.com/shadder6/SHADDER) | Windows x64 · AMD / NVIDIA, conforme release. |
 
 A disponibilidade de cada pacote, tecnologia de upscaling e função gráfica depende da versão do motor, GPU e drivers. Consulte [Projetos e compatibilidade](docs/PORTS-E-COMPATIBILIDADE.md).
 

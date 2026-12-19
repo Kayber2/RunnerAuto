@@ -13,8 +13,6 @@ pub enum GamePathMode {
     Directory,
     /// O projeto recebe o executável principal do jogo.
     Executable,
-    /// Reservado para projetos legados sem adaptador de execução direta.
-    NativeLauncher,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -197,7 +195,7 @@ pub const EXTERNAL_PROJECTS: &[ProjectIntegration] = &[
         upstream_id: "shadder6/shadder",
         project: HomeProjectCard::Shadder,
         install_folder: "SHADDER",
-        executable: "shadder-v10-engine.exe",
+        executable: "shadder-v11-engine.exe",
         repository: "shadder6/SHADDER",
         repository_url: "https://github.com/shadder6/SHADDER",
         releases_url: "https://github.com/shadder6/SHADDER/releases",
@@ -213,6 +211,13 @@ pub const EXTERNAL_PROJECTS: &[ProjectIntegration] = &[
 ];
 
 /// Official runtime package names. Do not confuse a GUI launcher or source archive with the runtime.
+pub fn runtime_matches(project: HomeProjectCard, name: &str, expected: &str) -> bool {
+    if project == HomeProjectCard::Shadder {
+        return ["shadder-v10-engine.exe","shadder-v11-engine.exe"].iter().any(|v|name.eq_ignore_ascii_case(v));
+    }
+    name.eq_ignore_ascii_case(expected)
+}
+
 pub fn package_name_matches(project: HomeProjectCard, name: &str) -> bool {
     let name = name.to_ascii_lowercase();
     match project {
@@ -224,7 +229,7 @@ pub fn package_name_matches(project: HomeProjectCard, name: &str) -> bool {
         HomeProjectCard::SherexAmd => name.starts_with("sherex-amd-") && name.ends_with("-win64.zip") && !name.contains("-nvidia"),
         HomeProjectCard::Jaxe => name.starts_with("jaxe-v") && name.ends_with(".zip") && !name.contains("source"),
         HomeProjectCard::ProjectKovak => name == "kovak-win64.zip",
-        HomeProjectCard::Shadder => name == "shadder-v10.0-windows.zip",
+        HomeProjectCard::Shadder => matches!(name.as_str(),"shadder-v10.0-windows.zip"|"shadder-v11.5-windows.zip"),
         _ => false,
     }
 }
@@ -233,10 +238,12 @@ pub fn get(project: HomeProjectCard) -> Option<&'static ProjectIntegration> {
     EXTERNAL_PROJECTS.iter().find(|entry| entry.project == project)
 }
 
+#[cfg(test)]
 pub fn by_id(id: &str) -> Option<&'static ProjectIntegration> {
     EXTERNAL_PROJECTS.iter().find(|entry| entry.id.eq_ignore_ascii_case(id))
 }
 
+#[cfg(test)]
 pub fn by_upstream_id(id: &str) -> Option<&'static ProjectIntegration> {
     EXTERNAL_PROJECTS.iter().find(|entry| entry.upstream_id.eq_ignore_ascii_case(id))
 }
@@ -345,7 +352,10 @@ mod tests {
         assert_eq!(kovak.game_path_mode, GamePathMode::Directory);
         assert_eq!(kovak.settings_adapter, SettingsAdapter::KovakCli);
         let shadder = get(HomeProjectCard::Shadder).expect("SHADDER must be registered");
-        assert_eq!(shadder.executable, "shadder-v10-engine.exe");
+        assert_eq!(shadder.executable, "shadder-v11-engine.exe");
+        assert!(runtime_matches(shadder.project,"SHADDER-v10-engine.exe",shadder.executable));
+        assert!(!runtime_matches(shadder.project,"Shadder.exe",shadder.executable));
+        assert!(package_name_matches(shadder.project,"SHADDER-v11.5-Windows.zip"));
         assert_eq!(shadder.game_path_mode, GamePathMode::Directory);
         assert_eq!(shadder.settings_adapter, SettingsAdapter::ShadderRuntime);
         assert!(!kovak.supports_preset_exchange && !shadder.supports_preset_exchange);

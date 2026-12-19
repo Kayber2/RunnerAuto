@@ -11,6 +11,7 @@
   "profile.experimental_cap": "Experimental. The engine may ignore 120 FPS.",
   "profile.failed": "Could not apply the profile. See details.",
   "profile.fsr_limit": "FSR: up to 2x.",
+  "profile.generator_notice": "{profile} requests {generator} 2x for {project}. XeSS frame generation requires a compatible version, GPU and Intel DLLs. Confirmed projects — {projects}.",
   "profile.help": "On supported clean installs, Runner FPS+ uses Series S, windowed mode, a 60 FPS cap, 2x frame generation and 50% crowd and traffic density. Runner Quality uses 75% density and higher upscaling quality. Both use FSR on AMD or DLSS on NVIDIA RTX. Frame generation uses XeSS where available and FSR on other supported projects. Each engine applies only supported settings. Performance uses Series S with engine defaults. Default keeps your console choice. Balanced and Quality adjust detail. Custom restores your last manual settings. Both profiles enable NVIDIA Reflex on supported NVIDIA cards.",
   "profile.initialize": "Initialize native settings using the editor or the first engine run.",
   "profile.interrupted": "An interrupted write may have occurred. Review the backup before editing: {path}.",

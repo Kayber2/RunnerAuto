@@ -3,7 +3,7 @@ import json,re
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 keys=set()
-for file in ['src/performance_profiles.rs','src/main.rs','src/home_panels.rs','src/external_quick.rs']:
+for file in ['src/notifications.rs','src/performance_profiles.rs','src/main.rs','src/home_panels.rs','src/external_quick.rs']:
     keys.update(re.findall(r'"(profile\.[a-z_]+)"',(root/file).read_text(encoding='utf-8')))
 assert keys
 catalog=json.loads((root/'assets/i18n/catalog.json').read_text(encoding='utf-8'))

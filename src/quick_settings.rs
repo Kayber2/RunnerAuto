@@ -111,6 +111,11 @@ pub fn read(record: &Installation) -> QuickSettings {
 }
 
 /// Grava uma alteração. Devolve um aviso curto quando precisou ajustar uma opção dependente.
+pub fn generator_allowed(project: crate::ProjectKind, caps: GpuCaps, generator: &str) -> bool {
+    if generator == "xess" { crate::xess::supported(crate::port_manager::native_card(project)) }
+    else { caps.profile_generator_allowed(generator) }
+}
+
 pub fn apply(record: &Installation, caps: GpuCaps, change: QuickChange, locale: UiLocale) -> Result<Option<String>> {
     let path = ops::settings_ini_path(record);
     let _ = crate::backup::snapshot(record);
@@ -146,9 +151,10 @@ pub fn apply(record: &Installation, caps: GpuCaps, change: QuickChange, locale: 
             if generator == "default" {
                 ini.remove_in_section("frame_generator", SECTION);
                 ini.remove_in_section("frame_generation", SECTION);
-            } else if caps.profile_generator_allowed(generator) {
+            } else if generator_allowed(record.project,caps,generator) {
                 ini.set("frame_generator", generator, SECTION);
-                if !caps.frame_multipliers().contains(&parse_multiplier(&ini.get_in_section("frame_generation", SECTION).unwrap_or_default())) {
+                let existing = parse_multiplier(&ini.get_in_section("frame_generation", SECTION).unwrap_or_default());
+                if !caps.frame_multipliers().contains(&existing) || (generator=="xess" && existing!=2) {
                     ini.set("frame_generation", "off", SECTION);
                 }
             }
@@ -158,7 +164,7 @@ pub fn apply(record: &Installation, caps: GpuCaps, change: QuickChange, locale: 
         }
         QuickChange::FrameGeneration(multiplier) => {
             let current = ini.get_in_section("frame_generator", SECTION).unwrap_or_default();
-            if !caps.profile_generator_allowed(&current) || !caps.frame_multipliers().contains(&multiplier) {
+            if !generator_allowed(record.project,caps,&current) || (current=="xess" && multiplier!=2) || !caps.frame_multipliers().contains(&multiplier) {
                 anyhow::bail!("{}", i18n::tr(locale, "Confira o gerador e o multiplicador.", "Check the generator and multiplier.", "Comprueba el generador y el multiplicador."));
             }
             ini.set("frame_generation", &format!("{multiplier}x"), SECTION);
@@ -201,6 +207,9 @@ pub fn fg_log(path: &std::path::Path) -> String {
         return "[RunnerAuto] FG settings.ini unavailable".into();
     };
     let ini = IniFile::parse(&text);
+    if crate::xess::selected(crate::HomeProjectCard::Jaxe,&ini) || crate::xess::selected(crate::HomeProjectCard::Clancy,&ini) {
+        return "[RunnerAuto] FG requested (settings.ini): frame_generator=xess frame_generation=2x".into();
+    }
     let field = |key: &str, allowed: &[&str]| match ini.get(key) {
         None => "default".to_string(),
         Some(value) if allowed.contains(&value.as_str()) => value,

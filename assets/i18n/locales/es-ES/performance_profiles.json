@@ -11,6 +11,7 @@
   "profile.experimental_cap": "Experimental. El motor puede ignorar 120 FPS.",
   "profile.failed": "No se pudo aplicar el perfil. Consulta los detalles.",
   "profile.fsr_limit": "FSR: máximo de 2x.",
+  "profile.generator_notice": "{profile} solicita {generator} 2x para {project}. La generación de fotogramas XeSS depende de la versión, la GPU y las DLL de Intel. Proyectos compatibles — {projects}.",
   "profile.help": "En instalaciones nuevas compatibles, Runner FPS+ usa Series S, ventana, límite de 60 FPS, generación 2x y un 50% de peatones y tráfico. Runner Calidad usa un 75% y mejora la calidad del escalado. Ambos usan FSR en AMD o DLSS en NVIDIA RTX. La generación usa XeSS si está disponible y FSR en los demás proyectos compatibles. Cada motor aplica solo los ajustes disponibles. Rendimiento usa Series S con los valores del motor. Predeterminado mantiene la consola elegida. Equilibrado y Quality ajustan los detalles. Personalizado recupera los últimos ajustes manuales. Ambos perfiles activan NVIDIA Reflex en tarjetas NVIDIA compatibles.",
   "profile.initialize": "Inicializa los ajustes nativos mediante el editor o la primera ejecución del motor.",
   "profile.interrupted": "Puede haberse interrumpido una escritura. Revisa la copia de seguridad antes de editar: {path}.",

@@ -33,31 +33,6 @@ pub fn snapshot(r: &Installation) -> Result<()> {
     Ok(())
 }
 
-pub fn mark_preset(r: &Installation) -> Result<()> {
-    snapshot(r)?;
-    fs::write(dir_for(r).join("preset-ativo"), "")?;
-    Ok(())
-}
-
-/// Só restaura se um preset foi aplicado, para não apagar ajustes feitos no modo Normal.
-pub fn restore(r: &Installation) -> Result<bool> {
-    let dir = dir_for(r);
-    let flag = dir.join("preset-ativo");
-    if !flag.exists() { return Ok(false); }
-    for (name, target) in files(r) {
-        let copy = dir.join(name);
-        if target.is_file() { fs::copy(&target, target.with_extension("ini.bak"))?; }
-        if copy.is_file() {
-            if let Some(parent) = target.parent() { fs::create_dir_all(parent)?; }
-            fs::copy(&copy, &target)?;
-        } else if dir.join(format!("{name}.ausente")).exists() && target.is_file() {
-            fs::remove_file(&target)?;
-        }
-    }
-    fs::remove_file(flag)?;
-    Ok(true)
-}
-
 /// Leva o original para a versão nova após uma atualização.
 pub fn carry_over(old: &Installation, new: &Installation) {
     let (from, to): (PathBuf, PathBuf) = (dir_for(old), dir_for(new));

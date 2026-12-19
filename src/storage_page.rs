@@ -351,22 +351,7 @@ impl RunnerAutoApp {
                         let core = record.executable.parent().is_some_and(|p| p.join("D3D12/D3D12Core.dll").is_file());
                         ui.label(RichText::new(self.tr_source(if exe { "Executable found" } else { "Executable missing" })).color(if exe { pal.success } else { pal.warning }));
                         ui.label(RichText::new(self.tr_source(if core { "D3D12Core.dll found" } else { "D3D12Core.dll not found next to the engine" })).color(if core { pal.success } else { pal.warning }));
-                        if style::button_dense(ui, &pal, &self.tr_source("Prepare dependencies"), BtnKind::Secondary, Icon::Gear, cfg!(windows) && idle && exe && !record.linked && external_engine_record_gpu(&record).is_some_and(|g| g != GpuVendor::Unknown)).clicked() {
-                            let root = storage_layout::engine_root(&self.config.install_root, &record).to_path_buf();
-                            let gpu = external_engine_record_gpu(&record).unwrap_or(GpuVendor::Unknown);
-                            let logs = storage_layout::engine_dir(&root, "logs", &record, gpu);
-                            let record = record.clone();
-                            let tx = self.tx.clone();
-                            let success_template = self.tr_source("Preparation of dependencies for {project} is complete.");
-                            self.working = true;
-                            self.status = self.tr_source("Preparing project dependencies...");
-                            thread::spawn(move || {
-                                let project_name = record.project.label().to_owned();
-                                let result = integrations::runtimes::prepare(record.project, &record.executable, gpu, &logs, &root, None)
-                                    .map(|_| success_template.replace("{project}", &project_name)).map_err(|err| format!("{err:#}"));
-                                let _ = tx.send(WorkerEvent::ConfigureFinished(result));
-                            });
-                        }
+                        self.dependency_repair_button(ui,install,Some(&record),idle);
                     });
                 });
             }

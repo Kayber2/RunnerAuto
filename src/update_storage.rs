@@ -70,6 +70,7 @@ fn publish(source: &Path, dest: &Path) -> Result<()> {
     Ok(())
 }
 
+#[cfg(any(windows, test))]
 fn migrate(old: &Path, new: &Path) -> Result<()> {
     let src = old.join("settings.json");
     let dst = new.join("settings.json");

@@ -122,3 +122,23 @@ mod requested_localization_tests {
         }
     }
 }
+
+pub(crate) fn localized_detail(locale: UiLocale, detail: &str) -> Option<String> {
+    let code = locale_code(locale);
+    if let Some(text) = embedded_translation(code, detail) {
+        return Some(text.to_owned());
+    }
+    let entries = match locale { UiLocale::PtBr => PT.get(), UiLocale::En => EN.get(), UiLocale::Es => ES.get() }?;
+    entries.values().any(|s| s == detail).then(|| detail.to_owned())
+}
+
+#[test]
+fn localized_operation_messages_preserve_paths_and_context() {
+    let path = r"C:\Jogos\São Paulo";
+    for (locale, tab, saved) in [(UiLocale::PtBr,"Instalados","Pasta do jogo"),(UiLocale::En,"Installed","Game folder"),(UiLocale::Es,"Instalados","Carpeta del juego")] {
+        assert_eq!(ui_text(locale,"navigation.installed"),tab);
+        let msg = ui_message(locale,"Game folder set to {path}.",&[("path",path)]);
+        assert!(msg.starts_with(saved) && msg.contains(path));
+        assert_ne!(ui_text(locale,"bundle.no_applicable_settings"),"bundle.no_applicable_settings");
+    }
+}

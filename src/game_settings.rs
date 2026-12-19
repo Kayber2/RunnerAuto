@@ -10,6 +10,14 @@ pub struct GameSetting {
     pub choices: &'static [&'static str],
 }
 
+impl GameSetting {
+    pub(crate) fn for_project(&self, project: crate::ProjectKind) -> &'static [&'static str] {
+        if self.key == "frame_generator" && crate::xess::supported(crate::port_manager::native_card(project)) {
+            &["dlss", "fsr", "xess"]
+        } else { self.choices }
+    }
+}
+
 pub static GAME_SETTINGS: &[GameSetting] = &[
     // Display/HUD options confirmed against the current LarpCity settings catalog.
     GameSetting { key: "hud_placement", section: "picture", label: "HUD placement", about: "Experimental radar placement on native ultrawide output.", choices: &["centered", "screen edges"] },

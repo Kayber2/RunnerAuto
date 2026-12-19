@@ -120,7 +120,7 @@
   "Windows x64 runtime CLI. Radeon RDNA2+ may be unstable on some versions; on AMD, start with FSR and Frame Generation off.": "Runtime CLI Windows x64. Radeon RDNA2+ puede presentar inestabilidad en algunas versiones; en AMD, empieza con FSR y Frame Generation desactivado.",
   "Xbox Series compatibility for Windows, tuned for AMD Radeon RX 6000 or newer. RunnerAuto downloads the official release and launches through its CLI.": "Compatibilidad Xbox Series para Windows, optimizada para AMD Radeon RX 6000 o más nuevas. RunnerAuto descarga la release oficial e inicia por CLI.",
   "[INSTALL THE PROJECT TO ADJUST]": "[INSTALE EL PROYECTO PARA AJUSTAR]",
-  "[LOADING] CHECKING RELEASES": "[LOADING] BUSCANDO RELEASES",
+  "[LOADING] CHECKING RELEASES": "[CARGANDO] BUSCANDO VERSIONES",
   "[LOADING] Calculating project + cache...": "[LOADING] Calculando proyecto + caché...",
   "is set; the engine may prioritize the environment.": "está definida; el motor puede priorizar el entorno.",
   "update(s) available.": "actualización(es) disponible(s)."

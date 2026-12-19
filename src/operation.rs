@@ -8,6 +8,7 @@ pub(super) enum Operation {
     Uninstall,
     Unlink,
     Restore,
+    Repair,
 }
 impl Operation {
     pub(super) fn removal(linked: bool) -> Self {
@@ -27,6 +28,7 @@ impl Operation {
                 Self::Version => "Version destination",
                 Self::Uninstall => "Confirm uninstall",
                 Self::Unlink => "Confirm unlink",
+                Self::Repair => "Repair dependencies",
                 Self::Restore => "Version history",
             },
         )
@@ -41,6 +43,7 @@ impl Operation {
                 Self::Version => "Install version",
                 Self::Uninstall => "Uninstall",
                 Self::Unlink => "Unlink",
+                Self::Repair => "Repair dependencies",
                 Self::Restore => "Restore version",
             },
         )
@@ -55,6 +58,7 @@ impl Operation {
                 Self::Version => "Version installation",
                 Self::Uninstall => "Uninstall in progress",
                 Self::Unlink => "Unlink in progress",
+                Self::Repair => "Dependency repair",
                 Self::Restore => "Version restoration",
             },
         )
@@ -69,6 +73,7 @@ impl Operation {
                 Self::Version => "Installing version",
                 Self::Uninstall => "Uninstalling",
                 Self::Unlink => "Unlinking",
+                Self::Repair => "Checking and repairing",
                 Self::Restore => "Restoring",
             },
         )
@@ -83,6 +88,7 @@ impl Operation {
                 Self::Version => "Version installed",
                 Self::Uninstall => "Uninstall finished",
                 Self::Unlink => "Project unlinked",
+                Self::Repair => "Dependencies verified",
                 Self::Restore => "Version restored.",
             },
         )
@@ -97,6 +103,7 @@ impl Operation {
                 Self::Version => "Version installation failed.",
                 Self::Uninstall => "Uninstall failed.",
                 Self::Unlink => "Unlink failed.",
+                Self::Repair => "Dependency repair failed.",
                 Self::Restore => "Version restoration failed.",
             },
         )
@@ -111,6 +118,7 @@ impl Operation {
                 Self::Version => "Version installation canceled.",
                 Self::Uninstall => "Uninstall canceled.",
                 Self::Unlink => "Unlink canceled.",
+                Self::Repair => "Dependency repair canceled.",
                 Self::Restore => "Restoration canceled.",
             },
         )

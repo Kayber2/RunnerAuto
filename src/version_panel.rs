@@ -717,7 +717,7 @@ mod unified_tests {
             name: None,
             body: None,
             published_at: Some("2026-12-18T03:00:00Z".into()),
-            html_url: None,
+
             prerelease: false,
             assets: vec![GithubAsset {
                 name: file.into(),

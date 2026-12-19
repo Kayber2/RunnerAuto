@@ -390,6 +390,21 @@ pub fn select_menu<T: Clone + PartialEq>(
     options: &[SelectOption<T>],
     width: f32,
 ) -> (Response, bool) {
+    let (response,changed,_) = select_menu_pick(ui,pal,salt,value,selected_label,options,width);
+    (response,changed)
+}
+
+/// The third result distinguishes reselecting the current row from dismissing the menu.
+pub(crate) fn select_menu_pick<T: Clone + PartialEq>(
+    ui: &mut Ui,
+    pal: &Palette,
+    salt: impl std::hash::Hash,
+    value: &mut T,
+    selected_label: &str,
+    options: &[SelectOption<T>],
+    width: f32,
+) -> (Response, bool, bool) {
+    let mut picked=false;
     let id = ui.make_persistent_id(salt);
     let popup_id = id.with("runnerauto_select_popup");
     let ctx = ui.ctx().clone();
@@ -541,6 +556,7 @@ pub fn select_menu<T: Clone + PartialEq>(
                                         ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
                                     }
                                     if option.enabled && row_response.clicked() {
+                                        picked=true;
                                         if !selected {
                                             *value = option.value.clone();
                                             changed = true;
@@ -570,7 +586,7 @@ pub fn select_menu<T: Clone + PartialEq>(
         data.insert_temp(popup_id, open);
         if open { data.insert_temp(egui::Id::new("runnerauto_edge_select_open"), true); }
     });
-    (response, changed)
+    (response, changed, picked)
 }
 
 /// Escopo de compatibilidade para espaçamento de widgets compactos ainda não migrados.

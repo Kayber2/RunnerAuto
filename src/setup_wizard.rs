@@ -23,7 +23,9 @@ impl Wizard {
         std::thread::spawn(move || { let _ = tx.send(discover(roots)); ctx.request_repaint(); });
     }
 }
-fn discover(mut roots: Vec<PathBuf>) -> Vec<PathBuf> {
+fn discover(roots: Vec<PathBuf>) -> Vec<PathBuf> {
+    #[cfg(windows)]
+    let mut roots = roots;
     #[cfg(windows)]
     for letter in b'C'..=b'Z' {
         let drive = PathBuf::from(format!("{}:\\", letter as char));

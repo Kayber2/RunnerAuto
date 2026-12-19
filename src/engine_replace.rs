@@ -74,7 +74,7 @@ pub(super) fn history(
         };
         if r.version == current.version
             || r.path == current.path
-            || !(name.eq_ignore_ascii_case(expected)
+            || !(project_registry::runtime_matches(r.project,&name.to_string_lossy(),expected)
                 || (r.project == HomeProjectCard::SherexAmd
                     && name.eq_ignore_ascii_case("JOGAR-sem-launcher.bat")))
         {

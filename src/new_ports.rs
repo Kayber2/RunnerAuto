@@ -205,7 +205,8 @@ pub(super) fn prepare_city(root: &Path, dir: &Path, tx: &Sender<WorkerEvent>) ->
     };
     let mut archive = ZipArchive::new(File::open(zip)?)?;
     let out = dir.join("shader-replace-amd-wide");
-    fs::create_dir(&out)?;
+    sdk_cache::plain_chain(dir,&out)?;
+    fs::create_dir_all(&out)?;
     let mut count = 0;
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i)?;
@@ -223,9 +224,16 @@ pub(super) fn prepare_city(root: &Path, dir: &Path, tx: &Sender<WorkerEvent>) ->
                 ),
             "RA-RC · shader"
         );
-        let mut file = File::create_new(out.join(name))?;
+        let target=out.join(name);
+        if target.try_exists()? {
+            let meta=fs::symlink_metadata(&target)?;
+            anyhow::ensure!(meta.is_file(),"RA-RC · shader");
+            if meta.len()>0 {count+=1;continue;}
+        }
+        let mut file=tempfile::NamedTempFile::new_in(&out)?;
         let size = entry.size();
         anyhow::ensure!(io::copy(&mut entry, &mut file)? == size, "RA-RC · EOF");
+        file.persist(&target)?;
         count += 1;
     }
     anyhow::ensure!(count == 158, "RA-RC · Sherex AMD 2.4.28");
@@ -281,6 +289,9 @@ pub(super) fn decode(p: HomeProjectCard, value: serde_json::Value) -> Result<Por
         get("rc_draw_scale").is_none() || get("draw_scale").is_none(),
         "RA-PRESET · draw_scale"
     );
+    if get("CLANCY_XESS_FG").is_some() {
+        anyhow::ensure!(get("frame_generator").is_none() && get("frame_generation").is_none() && get("upscaler")!=Some("off"),"RA-PRESET · CLANCY_XESS_FG");
+    }
     if let Some(mult) = get("frame_generation").filter(|v| *v != "off") {
         anyhow::ensure!(get("upscaler") != Some("off"), "RA-PRESET · upscaler");
         if matches!(get("frame_generator"), Some("ditto" | "xess"))
@@ -528,7 +539,7 @@ mod tests {
                 assert!(!project_registry::package_name_matches(p, bad));
             }
             let entries = entries(p);
-            assert_eq!(entries.len(), if p == Clancy { 124 } else { 119 });
+            assert_eq!(entries.len(), if p == Clancy { 125 } else { 119 });
             let mut seen = HashSet::new();
             for e in &entries {
                 assert!(seen.insert(e.key));

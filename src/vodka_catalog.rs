@@ -135,7 +135,7 @@ pub fn options(rdna: bool, neural: bool) -> Vec<OptionRow> {
             "reflex" | "frame_warp" | "frame_warp_reach" | "ray_reconstruction" => return None,
             "neural_rendering" | "neural_rendering_scale" if !neural => return None,
             "upscaler" => &["off", "fsr"],
-            "frame_generator" => &["fsr"],
+            "frame_generator" => &["fsr","xess"],
             "frame_generation" => &["off", "2x"],
             "frame_rate" => &["20","25","30","35","40","45","50","55","60"],
             _ => values,

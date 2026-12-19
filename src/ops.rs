@@ -285,7 +285,7 @@ pub fn discover_external_engine_installations(root: &Path) -> Vec<ExternalEngine
         } else {
             WalkDir::new(&path).max_depth(10).into_iter().filter_map(|item| item.ok())
                 .find(|item| item.file_type().is_file()
-                    && item.file_name().to_string_lossy().eq_ignore_ascii_case(candidate.executable_name))
+                    && project_registry::runtime_matches(record.project,&item.file_name().to_string_lossy(),candidate.executable_name))
                 .map(|item| item.path().to_path_buf()).unwrap_or(direct_executable)
         };
         if !record.executable.is_file() { continue; }
@@ -545,12 +545,6 @@ impl XboxMode {
         }
     }
 
-    pub fn hint(self) -> &'static str {
-        match self {
-            Self::SeriesS => "Detalhe menor e texturas um nível abaixo. Para placas com 8 a 10 GB de VRAM.",
-            Self::SeriesX => "Imagem completa. Para placas com 12 GB de VRAM ou mais.",
-        }
-    }
 }
 
 /// Procura `series-s.bat` / `series-x.bat` (ou `.cmd`) na pasta da instalação e até 4 níveis abaixo.
@@ -590,9 +584,6 @@ pub fn find_launcher(record: &Installation, mode: XboxMode) -> Option<PathBuf> {
     None
 }
 
-pub fn launch_log_path(root: &Path, id: &str) -> PathBuf {
-    root.join("Logs").join(format!("{}-launch.log", safe_filename(id)))
-}
 
 /// Últimas `count` linhas de um arquivo, lendo no máximo 2 MiB do final para evitar
 /// alocar o log inteiro quando um runtime produz arquivos muito grandes.
@@ -750,6 +741,11 @@ pub fn launch_project(record: &Installation, mode: XboxMode, log_path: &Path, sh
     #[cfg(target_os = "windows")]
     let child = {
         use std::os::windows::process::CommandExt;
+        let binary = work_dir.join("bin/larp.exe");
+        if binary.is_file() {
+            integrations::runtimes::prepare(port_manager::native_card(record.project),&binary,record.gpu,
+                &work_dir.join("logs"),&record.install_root,None)?;
+        }
         let mut command = if record.project == ProjectKind::LarpZero {
             if !crate::cpu_supports_avx2() { bail!("Larp Zer0 AMD: AVX2"); }
             let system = std::env::var_os("SystemRoot").context("SystemRoot")?;

@@ -24,6 +24,7 @@ pub(super) struct Target {
     backup_dir: PathBuf,
     path: PathBuf,
     adapter: Adapter,
+    project: HomeProjectCard,
     caps: GpuCaps,
     blocked: Option<&'static str>,
     shared: bool,
@@ -42,7 +43,7 @@ impl Target {
         }
     }
     pub(super) fn native(record: &Installation, caps: GpuCaps) -> Self {
-        Self { backup_dir: backup::dir_for(record), path: ops::profile_dir_readonly(record).join("settings.ini"), adapter: Adapter::Native, caps, blocked: None, shared: false }
+        Self { backup_dir: backup::dir_for(record), path: ops::profile_dir_readonly(record).join("settings.ini"), adapter: Adapter::Native, project:port_manager::native_card(record.project), caps, blocked: None, shared: false }
     }
     pub(super) fn external(root: &Path, record: &ExternalEngineInstallation, caps: GpuCaps) -> Result<Self> {
         Self::external_mode(root,record,caps,false)
@@ -62,12 +63,12 @@ impl Target {
         let blocked = if !project_registry::supports_gpu(project, caps.vendor) || port_manager::port(project).is_none() { Some("profile.unsupported") }
             else if record.linked { Some("profile.linked") }
             else if legacy_pending { Some("profile.initialize") }
-            // Only legacy MiniXS and VODKA need an initialized INI. RDNA can
+            // Only legacy MiniXS needs an initialized INI. Both VODKA variants can
             // start empty and commit the first explicit choice without launching.
-            else if !clean && matches!(project, HomeProjectCard::MiniXs | HomeProjectCard::Vodka) && !path.is_file() { Some("profile.initialize") }
+            else if !clean && matches!(project, HomeProjectCard::MiniXs) && !path.is_file() { Some("profile.initialize") }
             else if !external_quick::fields(project).iter().any(|field| external_quick::preset_value(project, field.key, 1).is_some()) { Some("profile.unsupported") }
             else { None };
-        Ok(Self { backup_dir: storage_layout::engine_dir(root, storage_layout::PRESET_BACKUPS, record, GpuVendor::Unknown), path, adapter: Adapter::External(project), caps, blocked, shared: matches!(project, HomeProjectCard::SherexAmd | HomeProjectCard::ProjectKovak) })
+        Ok(Self { backup_dir: storage_layout::engine_dir(root, storage_layout::PRESET_BACKUPS, record, GpuVendor::Unknown), path, adapter: Adapter::External(project), project, caps, blocked, shared: matches!(project, HomeProjectCard::SherexAmd | HomeProjectCard::ProjectKovak) })
     }
 }
 
@@ -91,6 +92,7 @@ fn effective(ini: &IniFile, adapter: Adapter, change: &Change) -> Option<String>
 
 // Only expose the overrides actually understood by the selected port.
 fn supports(target: &Target, key: &str, value: &str, generator: &str) -> bool {
+    if key=="frame_generator" && value=="xess" { return xess::supported(target.project); }
     match target.adapter {
         Adapter::Native => game_settings::GAME_SETTINGS.iter().any(|f|f.key==key && f.choices.contains(&value)),
         Adapter::External(p) => external_quick::fields(p).iter().any(|f|f.key==key && f.values.contains(&value))
@@ -157,8 +159,17 @@ fn runner_plan(ini:&IniFile,target:&Target,profile:Profile)->Vec<Change>{
     let fast=profile==Profile::RunnerFps;
     let mut changes=plan(ini,target,Profile::Default);
     // Keep launch-only SDK and resolution choices outside Runner profiles.
-    changes.retain(|c|c.section!="runnerauto" || c.key=="rc_draw_scale");
+    changes.retain(|c|c.section!="runnerauto" || matches!(c.key,"rc_draw_scale"|"CLANCY_XESS_FG"));
     for c in &mut changes{
+        // jaxe.ps1 leaves TAA at its default with FG to preserve temporal jitter.
+        if target.project==HomeProjectCard::Jaxe && c.key=="taa" {c.value=None;continue;}
+        if let Some((key,_,value,_))=xess::switch(target.project).filter(|_| generator=="xess") {
+            if c.key==key { c.value=Some(value); continue; }
+            if matches!(c.key,"frame_generator"|"frame_generation") {
+                c.value=(target.project==HomeProjectCard::Jaxe && c.key=="frame_generation").then_some("off");
+                continue;
+            }
+        }
         let v=match c.key{
             "upscaler"=>provider,
             "upscaler_mode"=>if fast {"performance"}else{"quality"},
@@ -221,6 +232,9 @@ fn plan(ini: &IniFile, target: &Target, profile: Profile) -> Vec<Change> {
     }
     // Reset the six graphical controls as well, even if the provider is now off.
     if profile == Profile::Default {
+        if let Some((key,section,_,env))=xess::switch(target.project) {
+            changes.push(Change{key,section,value:None,env:Some(env)});
+        }
         for e in extras(target.adapter) {
             if !changes.iter().any(|c|c.key==e.key){changes.push(Change{value:None,..e.clone()});}
         }
@@ -318,7 +332,7 @@ fn apply_inner(target:&Target,profile:Profile,locale:UiLocale,clean:bool)->Resul
     let source = read_source(&target.path, locale)?;
     // Recheck after selection, as a previously existing settings file may have vanished.
     if clean && ((mini(target) && target.path.with_file_name("menu_style.ini").try_exists()?) || memory_path(target).try_exists()? || source.as_ref().is_some_and(|s| !IniFile::parse(s).entries().is_empty())) {bail!("{}",i18n::ui_text(locale,"profile.concurrent_edit"));}
-    if !clean && source.is_none() && matches!(target.adapter, Adapter::External(HomeProjectCard::MiniXs | HomeProjectCard::Vodka)) { bail!("{}", i18n::ui_text(locale, "profile.initialize")); }
+    if !clean && source.is_none() && matches!(target.adapter, Adapter::External(HomeProjectCard::MiniXs)) { bail!("{}", i18n::ui_text(locale, "profile.initialize")); }
     let mut ini = IniFile::parse(source.as_deref().unwrap_or_default());
     if conflicts(&ini, target) { bail!("{}", i18n::ui_text(locale, "profile.environment")); }
     if section_conflict(&ini, target) { bail!("{}", i18n::ui_text(locale, "profile.section_conflict")); }
@@ -336,7 +350,7 @@ fn apply_inner(target:&Target,profile:Profile,locale:UiLocale,clean:bool)->Resul
     if current.runner() && matches!(profile,Profile::Normal|Profile::Quality) {
         // Balanced and Quality should not inherit the Runner frame cap, FG or blur settings.
         let mut reset=plan(&ini,target,Profile::Default);
-        reset.retain(|c|c.section!="runnerauto" && c.key!="upscaler");
+        reset.retain(|c|(c.section!="runnerauto" || c.key=="CLANCY_XESS_FG") && c.key!="upscaler");
         count+=apply_plan(&mut ini,target,&reset);
     }
     if profile == Profile::Custom {
@@ -524,7 +538,7 @@ impl RunnerAutoApp {
         match target.and_then(|t|seed_clean(&t,self.locale).map(|ok|(t,ok))){
             Ok((t,true))=>{t.select_series_s(&mut self.config);self.quick=None;invalidate(ctx);}
             Ok((_,false))=>{}
-            Err(e)=>{self.notifications.push(NotificationKind::Warning,format!("Runner FPS+ · {e:#}"));}
+            Err(e)=>{eprintln!("Runner FPS+ · {e:#}");self.notifications.push(NotificationKind::Warning,i18n::ui_message(self.locale, "Could not apply the {mode} profile.", &[("mode", "Runner FPS+")]));}
         }
     }
 
@@ -557,14 +571,20 @@ impl RunnerAutoApp {
         } else { custom.unavailable(i18n::ui_text(locale, "profile.no_custom")) });
         let label = selected.label(locale);
         let hint = reason.or_else(|| busy.then_some("profile.busy")).or_else(|| target.as_ref().is_some_and(|t| t.shared).then_some("profile.shared_path"));
-        ui.add_enabled_ui(enabled, |ui| {
-            let (response, _) = style::select_menu(ui, &pal, salt, &mut selected, &label, &options, width);
+        let picked=ui.add_enabled_ui(enabled, |ui| {
+            let (response, _, picked) = style::select_menu_pick(ui, &pal, salt, &mut selected, &label, &options, width);
             if let Some(key) = hint { response.on_disabled_hover_text(i18n::ui_text(locale, key)).on_hover_text(i18n::ui_text(locale, key)); }
-        });
-        if enabled && selected != before {
+            picked
+        }).inner;
+        if enabled && picked && (selected != before || selected.runner()) {
             if let Some(target) = target.as_ref() {
-                match self.activate_profile(target, selected) {
+                match if selected==before {Ok(0)} else {self.activate_profile(target, selected)} {
                     Ok(count) => {
+                        if selected.runner() {
+                            let generator = if matches!(providers(target),Some((_,"xess"))) {"XeSS"} else {"FSR"};
+                            self.notifications.profile_warning(locale, selected, target.project, generator);
+                        }
+                        if selected==before {return;}
                         self.quick = None;
                         self.quick_fps_pending = false;
                         self.status = i18n::ui_message(locale, "profile.applied", &[("profile", &selected.label(locale)), ("count", &count.to_string())]);
@@ -583,7 +603,7 @@ impl RunnerAutoApp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn target(path: PathBuf, adapter: Adapter) -> Target { Target { backup_dir: path.parent().unwrap().join("Backup/Preset"), path, adapter, caps: GpuCaps::detect(GpuVendor::Amd, &[]), blocked: None, shared: false } }
+    fn target(path: PathBuf, adapter: Adapter) -> Target { Target { backup_dir: path.parent().unwrap().join("Backup/Preset"), path, adapter, project:match adapter {Adapter::Native=>HomeProjectCard::LarpCity,Adapter::External(p)=>p}, caps: GpuCaps::detect(GpuVendor::Amd, &[]), blocked: None, shared: false } }
     #[test]
     fn all_registered_ports_have_distinct_supported_profile_plans() {
         for card in HomeProjectCard::ALL {
@@ -707,6 +727,26 @@ mod tests {
     }
 
     #[test]
+    fn vodka_first_choice_from_empty_profile_and_reopen() -> Result<()> {
+        let dir=tempfile::tempdir()?;
+        let root=dir.path();
+        let mut record=rdna_record(root);
+        record.project=HomeProjectCard::Vodka;
+        record.version="v0.8.1".into();
+        let caps=GpuCaps::detect(GpuVendor::Amd,&["RX 9060 XT".into()]);
+        for p in [Profile::RunnerFps,Profile::RunnerQuality] {
+            let t=Target::external(root,&record,caps)?;
+            assert!(snapshot(&egui::Context::default(),&t,UiLocale::PtBr).reason.is_none());
+            apply(&t,p,UiLocale::PtBr)?;
+            assert_eq!(t.path,external_quick::settings_path(root,&record,caps.vendor)?);
+            assert_eq!(snapshot(&egui::Context::default(),&t,UiLocale::En).profile,p);
+        }
+        record.linked=true;
+        assert!(Target::external(root,&record,caps)?.blocked.is_some());
+        Ok(())
+    }
+
+    #[test]
     fn rdna_first_profile_before_first_launch_and_after_restart() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let root = dir.path();
@@ -785,7 +825,7 @@ mod tests {
     #[test]
     fn uninitialized_legacy_cli_is_not_reconfigured() {
         let dir = tempfile::tempdir().unwrap();
-        for project in [HomeProjectCard::Vodka, HomeProjectCard::MiniXs] {
+        for project in [HomeProjectCard::MiniXs] {
             let target = target(dir.path().join("settings.ini"), Adapter::External(project));
             assert!(apply(&target, Profile::RunnerFps, UiLocale::En).is_err());
             assert!(!target.path.exists());
@@ -803,14 +843,19 @@ mod tests {
                 if let Adapter::External(p)=adapter {if !project_registry::supports_gpu(p,vendor){continue;}}
                 let dir=tempfile::tempdir()?;
                 let mut t=target(dir.path().join("settings.ini"),adapter);
+                t.project=card;
                 t.caps=GpuCaps::detect(vendor,&["NVIDIA GeForce RTX 3060".to_string()]);
                 assert!(seed_clean(&t,UiLocale::PtBr)?,"{card:?} {vendor:?}");
                 for (preset,scale,density) in [(Profile::RunnerFps,"performance","50%"),(Profile::RunnerQuality,"quality","75%")] {
                     if preset==Profile::RunnerQuality{apply(&t,preset,UiLocale::PtBr)?;}
                     let ini=external_quick::read(&t.path)?;
                     let nvidia=vendor==GpuVendor::Nvidia;
-                    let generator=if matches!(adapter,Adapter::External(HomeProjectCard::SherexAmd|HomeProjectCard::RadeonCity|HomeProjectCard::ProjectKovak|HomeProjectCard::Shadder|HomeProjectCard::Vodka)){"xess"}else{"fsr"};
+                    let generator=if matches!(card,HomeProjectCard::LarpCity|HomeProjectCard::LarpNeo|HomeProjectCard::MiniXs){"fsr"}else{"xess"};
+                    if xess::switch(card).is_some(){assert!(xess::selected(card,&ini));}
                     for (key,want) in [("frame_rate","60"),("frame_generation","2x"),("frame_generator",generator),("upscaler_mode",scale),("upscaler",if nvidia{"dlss"}else{"fsr"}),("taa","0"),("motion_blur","off"),("motion_blur_limit","8"),("reflex",if nvidia{"on"}else{"off"})] {
+                        if card==HomeProjectCard::Jaxe && key=="taa" {assert!(ini.get(key).is_none());continue;}
+                        if card==HomeProjectCard::Jaxe && key=="frame_generation"{assert_eq!(ini.get(key).as_deref(),Some("off"));continue;}
+                        if xess::switch(card).is_some() && matches!(key,"frame_generator"|"frame_generation"){assert!(ini.get(key).is_none());continue;}
                         if key=="reflex" && card==HomeProjectCard::VodkaRdna && adapter!=Adapter::Native {continue;}
                         assert_eq!(ini.get(key).as_deref(),Some(want),"{card:?} {vendor:?} {key}");
                     }

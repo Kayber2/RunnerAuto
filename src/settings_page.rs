@@ -5,9 +5,12 @@
 //! comentários e ordem do arquivo.
 
 use super::*;
-use crate::game_settings::{lookup, GameSetting, GAME_SETTINGS};
+use crate::game_settings::GAME_SETTINGS;
+#[cfg(test)]
+use crate::game_settings::{lookup, GameSetting};
 use crate::ini::IniFile;
 use std::collections::HashMap;
+#[cfg(test)]
 use std::path::Path;
 
 pub struct Row {
@@ -95,7 +98,7 @@ impl SettingsEditor {
                 section: setting.section.to_string(),
                 label: crate::i18n::translate_source(locale, setting.label).unwrap_or_else(|| setting.label.to_string()),
                 about: crate::i18n::translate_description(locale, setting.about),
-                choices: setting.choices.iter().map(|c| c.to_string()).collect(),
+                choices: setting.for_project(record.project).iter().map(|c| c.to_string()).collect(),
                 known: true,
             });
             base.insert(setting.key.to_string(), current.unwrap_or_else(|| default_value(setting.choices.is_empty())));
@@ -188,12 +191,13 @@ pub enum GraphicsPreset {
     Low,
     Med,
     High,
+#[cfg(test)]
     Ultra,
 }
 
 impl GraphicsPreset {
     pub fn label(self) -> &'static str {
-        match self { Self::Default => "Default", Self::Low => "Low", Self::Med => "Med", Self::High => "High", Self::Ultra => "Ultra" }
+        match self { Self::Default => "Default", Self::Low => "Low", Self::Med => "Med", Self::High => "High", #[cfg(test)] Self::Ultra => "Ultra" }
     }
 }
 
@@ -230,7 +234,7 @@ fn group_label(group: &str, locale: UiLocale) -> &'static str {
         "Controles" => t(locale, "Controles", "Controls", "Controles"),
         "HUD e Estatísticas" => t(locale, "HUD e Estatísticas", "HUD & Statistics", "HUD y estadísticas"),
         "Memória" => t(locale, "Memória", "Memory", "Memoria"),
-        "Upscaling" => t(locale, "Upscaling", "Upscaling", "Escalado"),
+        "Upscaling" => t(locale, "Upscaling", "Upscaling", "Reescalado"),
         "Quadros" => t(locale, "Quadros", "Frames", "Cuadros"),
         "Qualidade" => t(locale, "Qualidade", "Quality", "Calidad"),
         "Sombras" => t(locale, "Sombras", "Shadows", "Sombras"),
@@ -246,7 +250,7 @@ fn preset_value(row: &Row, preset: GraphicsPreset) -> String {
     if row.choices.is_empty() { return String::new(); }
     let choices = &row.choices;
     let norm: Vec<String> = choices.iter().map(|v| v.to_ascii_lowercase()).collect();
-    let direct = match preset { GraphicsPreset::Low => "low", GraphicsPreset::Med => "medium", GraphicsPreset::High => "high", GraphicsPreset::Ultra => "ultra", GraphicsPreset::Default => "default" };
+    let direct = match preset { GraphicsPreset::Low => "low", GraphicsPreset::Med => "medium", GraphicsPreset::High => "high", #[cfg(test)] GraphicsPreset::Ultra => "ultra", GraphicsPreset::Default => "default" };
     if let Some(index) = norm.iter().position(|v| v == direct) {
         return choices[index].clone();
     }
@@ -264,7 +268,8 @@ fn preset_value(row: &Row, preset: GraphicsPreset) -> String {
     let index = match preset {
         GraphicsPreset::Low => 0,
         GraphicsPreset::Med => choices.len() / 2,
-        GraphicsPreset::High | GraphicsPreset::Ultra => choices.len() - 1,
+        #[cfg(test)] GraphicsPreset::Ultra => choices.len() - 1,
+        GraphicsPreset::High => choices.len() - 1,
         GraphicsPreset::Default => 0,
     };
     choices[index].clone()
@@ -272,6 +277,7 @@ fn preset_value(row: &Row, preset: GraphicsPreset) -> String {
 
 const PRESET_GROUPS: [&str; 3] = ["Qualidade", "Sombras", "Texturas"];
 
+#[cfg(test)]
 fn row_for(setting: &GameSetting) -> Row {
     Row {
         key: setting.key.to_string(),
@@ -285,6 +291,7 @@ fn row_for(setting: &GameSetting) -> Row {
 
 /// Aplica um preset às opções reais de qualidade, sombras e texturas em qualquer settings.ini.
 /// Não grava graphics_quality_preset: o próprio motor declara essa chave sem leitor conhecido.
+#[cfg(test)]
 pub fn apply_preset_to_path(path: &Path, preset: GraphicsPreset) -> Result<usize> {
     let source = match fs::read_to_string(path) {
         Ok(text) => text,
@@ -314,19 +321,6 @@ pub fn apply_preset_to_path(path: &Path, preset: GraphicsPreset) -> Result<usize
         crate::integrations::atomic_write(path, ini.to_text().as_bytes())?;
     }
     Ok(changed)
-}
-
-/// Aplica o preset gráfico do editor às categorias de qualidade; mantém o restante do INI.
-pub fn apply_preset_to_record(record: &Installation, preset: GraphicsPreset, locale: UiLocale) -> Result<String> {
-    if preset == GraphicsPreset::Default && crate::backup::restore(record)? {
-        return Ok(t(locale, "Configurações originais restauradas do backup.", "Original settings restored from the backup.", "Configuración original restaurada desde la copia de seguridad.").to_string());
-    }
-    crate::backup::mark_preset(record)?;
-    let path = ops::settings_ini_path(record);
-    let changed = apply_preset_to_path(&path, preset)?;
-    Ok(t(locale, "Preset {preset} aplicado ({count} opções).", "Preset {preset} applied ({count} options).", "Preset {preset} aplicado ({count} opciones).")
-        .replace("{preset}", preset.label())
-        .replace("{count}", &changed.to_string()))
 }
 
 /// Controle de uma opção, alinhado à direita da linha.
@@ -427,7 +421,7 @@ impl RunnerAutoApp {
                 if style::button(ui, &pal, self.tr("Salvar", "Save", "Guardar"), BtnKind::Primary, Icon::None, dirty > 0 && !running).clicked() {
                     save = true;
                 }
-                if style::button(ui, &pal, self.tr("Restaurar padrão", "Restore defaults", "Restaurar valores"), BtnKind::Secondary, Icon::None, !running).clicked() {
+                if style::button(ui, &pal, self.tr("Restaurar padrões", "Restore defaults", "Restaurar valores predeterminados"), BtnKind::Secondary, Icon::None, !running).clicked() {
                     reset = true;
                 }
             });

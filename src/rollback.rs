@@ -795,6 +795,16 @@ mod animation_tests {
         for locale in [UiLocale::PtBr, UiLocale::En, UiLocale::Es] {
             app.locale = locale;
             app.progress = Some(0.42);
+            app.begin_dependency_repair(HomeProjectCard::Jaxe,"v2026.12.18.16");
+            app.install_steps.push((InstallStage::Runtime("XeSS".into()),false));
+            let modal=render(&app);
+            assert!(modal.contains(Operation::Repair.ongoing(locale)) && modal.contains("JAXE · v2026.12.18.16") && modal.contains("XeSS"),"{modal}");
+            app.finish_dependency_repair(Ok(()));
+            assert!(render(&app).contains(Operation::Repair.finished(locale)));
+            assert!(!app.installing && !app.working);
+            app.begin_dependency_repair(HomeProjectCard::Vodka,"v0.8.1");
+            app.finish_dependency_repair(Err("RA-SDK".into()));
+            assert!(render(&app).is_empty() && app.error_dialog.take().is_some());
             app.start_history_progress("JAXE", "v2026.12.18.1");
             let visible = render(&app);
             assert!(

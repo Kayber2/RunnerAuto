@@ -19,6 +19,7 @@ pub enum Icon {
     External,
     /// Corrente: identifica links de repositórios.
     Link,
+    KeyboardEnter,
     Gear,
     Back,
     /// Avançar: chevron espelhado de Back, para o controle à direita.
@@ -201,6 +202,7 @@ pub(crate) fn paint_icon(p: &egui::Painter, icon: Icon, c: Rect, color: Color32)
             p.line_segment([b - Vec2::new(6.0, 0.0), b], s);
             p.line_segment([b, b + Vec2::new(0.0, 6.0)], s);
         }
+        Icon::KeyboardEnter => svg_icon::paint(p, SvgIcon::KeyboardEnter, c.expand(c.width() * 0.16), color),
         Icon::Link => svg_icon::paint(p, SvgIcon::Link, c, color),
         Icon::Home => {
             // Casa geométrica: telhado contínuo, paredes e porta central.

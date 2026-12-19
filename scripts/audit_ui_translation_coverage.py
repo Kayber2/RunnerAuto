@@ -15,7 +15,7 @@ CATALOG = ROOT / "assets/i18n/catalog.json"
 LOCALE_ROOT = ROOT / "assets/i18n/locales"
 LOCALES = ["pt-BR", "en-US", "es-ES"]
 STRING = r'"(?:\\.|[^"\\])*"'
-TR_PATTERN = re.compile(r'\b(?:self\.)?tr\(\s*(?:[\w:.]+\s*,\s*)?(' + STRING + r')\s*,\s*(' + STRING + r')\s*,\s*(' + STRING + r')', re.S)
+TR_PATTERN = re.compile(r'\b(?:self\.)?(?:tr|t)\(\s*(?:[\w:.]+\s*,\s*)?(' + STRING + r')\s*,\s*(' + STRING + r')\s*,\s*(' + STRING + r')', re.S)
 FIELD_PATTERN = re.compile(r'\b(?:about|description):\s*(' + STRING + r')')
 
 
@@ -37,28 +37,52 @@ def descriptions() -> list[dict]:
     return rows
 
 
-def notification_backlog() -> list[dict]:
-    rows = []
-    source = (ROOT / "src/main.rs").read_text(encoding="utf-8").splitlines()
-    for index, line in enumerate(source):
-        if "notifications.push(" not in line:
-            continue
-        block = "\n".join(source[index:index + 5])
-        # Calls already resolved through tr(), or messages emitted from a translated status,
-        # are not classified as raw strings. Variable messages are marked for manual tracing.
-        if "self.tr(" in block or "self.status.clone()" in block:
-            continue
-        literal = re.search(r'(?:format!\(|notifications\.push\([^,]+,\s*)"((?:\\.|[^"\\])*)"', block)
-        if literal:
-            rows.append({"line": index + 1, "source": decode('"' + literal.group(1) + '"'), "code": line.strip()})
+def notification_calls():
+    """Scan multiline calls, respecting nested parentheses and quoted arguments."""
+    for path in sorted((ROOT / "src").rglob("*.rs")):
+        source = path.read_text(encoding="utf-8")
+        for call in re.finditer(r'\bself\.notifications\s*\.\s*(?:push|profile_warning|push_app_update|push_project_update)\(', source):
+            depth = 1
+            for token in re.finditer(STRING + r'|[()]', source[call.end():]):
+                if token[0] == '(':
+                    depth += 1
+                elif token[0] == ')':
+                    depth -= 1
+                if not depth:
+                    break
+            if depth:
+                raise ValueError(f"Unclosed notification in {path}")
+            body = source[call.end():call.end()+token.start()].strip()
+            prefix = source[:call.start()]
+            owner = re.findall(r'(?m)^    (?:pub(?:\(\w+\))? )?fn\s+(\w+)\s*\(', prefix)[-1]
+            yield path.relative_to(ROOT).as_posix(), owner, prefix, body
+
+
+def notification_audit(catalogs):
+    import hashlib
+    reviews = json.loads((ROOT / "assets/i18n/notification-review.json").read_text(encoding="utf-8"))
+    pending, reviewed = [], []
+    for path, owner, prefix, args in notification_calls():
+        row = dict(file=path, line=prefix.count("\n")+1, function=owner, source=args)
+        keys = re.findall(r'i18n::ui_(?:text|message)\(\s*\w+(?:\.\w+)*,\s*(' + STRING + ')', args)
+        if keys and all(all(decode(k) in catalogs[lang] for lang in LOCALES) for k in keys):
+            row["origin"] = "catalog"
+        elif TR_PATTERN.search(args):
+            row["origin"] = "tr"
         else:
-            rows.append({"line": index + 1, "source": "<dynamic message; trace producer>", "code": line.strip()})
-    return rows
+            # A reviewed dynamic producer must be rechecked if the call or context changes.
+            context = prefix.splitlines()[-8:]
+            fingerprint = hashlib.sha256((path+owner+"\n".join(context)+args).encode()).hexdigest()
+            row["fingerprint"] = fingerprint
+            row["origin"] = reviews.get(fingerprint, {}).get("origin")
+        (reviewed if row["origin"] else pending).append(row)
+    return pending, reviewed
 
 
 def main() -> int:
     catalogs = load_catalogs()
     source_keys: dict[str, tuple[str, str]] = {}
+    conflicts = []
     owners: dict[str, set[str]] = collections.defaultdict(set)
     for path in sorted((ROOT / "src").rglob("*.rs")):
         if path.name == "i18n.rs":
@@ -69,6 +93,10 @@ def main() -> int:
                 pt, en, es = map(decode, match.groups())
             except json.JSONDecodeError:
                 continue
+            for lang, value in zip(LOCALES, (pt, en, es)):
+                expected = catalogs[lang].get(en)
+                if expected != value:
+                    conflicts.append([lang, en, expected, value, path.relative_to(ROOT).as_posix()])
             source_keys[en] = (pt, es)
             owners[en].add(path.stem)
 
@@ -111,15 +139,16 @@ def main() -> int:
             if match:
                 label_rows.append({"label": decode(match.group(1)), "file": path.relative_to(ROOT).as_posix(), "line": line_no})
 
-    notif = notification_backlog()
-    migration_report = json.loads((ROOT / "assets/i18n/migration-report.json").read_text(encoding="utf-8"))
+    notif, reviewed = notification_audit(catalogs)
+    (ROOT / "assets/i18n/migration-report.json").write_text(
+        json.dumps({"conflicts": conflicts, "missing": locale_gaps}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     report = {
         "locale_count": len(catalogs),
         "locales": LOCALES,
         "tr_source_key_count": len(source_keys),
         "tr_catalog_missing": {locale: len(gaps) for locale, gaps in locale_gaps.items()},
         "embedded_modular_key_mismatches": {locale: len(row["missing_in_embedded"]) + len(row["missing_in_modular"]) for locale, row in embedded_modular_mismatches.items()},
-        "source_translation_conflicts": len(migration_report.get("conflicts", [])),
+        "source_translation_conflicts": len(conflicts),
         "modular_catalog_entry_count": modular_counts,
         "modular_catalog_missing": {locale: len(gaps) for locale, gaps in modular_gaps.items()},
         "metadata_label_occurrences": len(label_rows),
@@ -130,12 +159,14 @@ def main() -> int:
             locale: sum(1 for text in desc_unique if text.casefold() in {k.casefold() for k in catalogs.get(locale, {})})
             for locale in LOCALES
         },
+        "notifications_checked": len(notif)+len(reviewed),
         "raw_notification_candidates": len(notif),
         "raw_notification_candidate_lines": [row["line"] for row in notif],
     }
     out = ROOT / "assets/i18n/ui-audit-report.json"
     out.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
+    out.with_suffix(".txt").write_text(out.read_text(encoding="utf-8"), encoding="utf-8")
     (ROOT / "target/doc-audits").mkdir(parents=True, exist_ok=True)
     inv = ROOT / "target/doc-audits/untranslated-description-inventory.md"
     lines = ["# Inventário de descrições longas ainda sem tradução integral", "",
@@ -143,7 +174,7 @@ def main() -> int:
              "Elas são descrições técnicas completas (`about`/`description`) e não rótulos curtos.", "",
              "No código atual, textos sem correspondência integral permanecem no idioma original, sem tradução palavra por palavra. "
              "Essas descrições ainda precisam de tradução editorial completa.", ""]
-    for i, text in enumerate(desc_unique, 1):
+    for i, text in enumerate((t for t in desc_unique if any(t not in catalogs[lang] for lang in LOCALES)), 1):
         refs = ", ".join(f"`{x['file']}:{x['line']}`" for x in desc_sources[text])
         lines.extend([f"## {i:03d}. {text}", "", f"Origem: {refs}", ""])
     inv.write_text("\n".join(lines), encoding="utf-8")
@@ -153,11 +184,11 @@ def main() -> int:
               "Mensagens resolvidas por `self.tr()` não são listadas. As entradas abaixo ainda são candidatas a localização ou dependem de rastrear a mensagem dinâmica que as produz.", "",
               f"Itens encontrados: **{len(notif)}**.", ""]
     for row in notif:
-        nlines.append(f"- `src/main.rs:{row['line']}` — {row['source']}")
+        nlines.append(f"- `{row['file']}:{row['line']}` — {row['source']}")
     notif_doc.write_text("\n".join(nlines) + "\n", encoding="utf-8")
 
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    if (any(any(gaps) for gaps in locale_gaps.values())
+    if (conflicts or notif or any(any(gaps) for gaps in locale_gaps.values())
             or any(any(gaps) for gaps in modular_gaps.values())
             or any(value for value in report["embedded_modular_key_mismatches"].values())):
         return 1

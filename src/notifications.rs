@@ -9,6 +9,7 @@
 //! da janela de espera (`COOLDOWN`) e nunca aparece duas vezes na lista.
 
 use chrono::Local;
+use crate::{HomeProjectCard, performance_profiles::Profile};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -29,6 +30,7 @@ pub struct AppNotification {
     pub created_at: Instant,
     pub app_update_tag: Option<String>,
     project_update: Option<(String, String)>,
+    profile: Option<(Profile, HomeProjectCard, &'static str)>,
 }
 
 /// Máximo de eventos guardados; o mais antigo sai quando a lista lota.
@@ -44,7 +46,21 @@ pub struct NotificationLedger {
 }
 
 impl NotificationLedger {
-    /// Registra um evento. Devolve `false` quando era redundante e nada mudou.
+    fn profile_message(locale: crate::UiLocale, profile: Profile, project: HomeProjectCard, generator: &str) -> String {
+        crate::i18n::ui_message(locale, "profile.generator_notice", &[
+            ("profile", &profile.label(locale)), ("project", project.label()),
+            ("generator", generator), ("projects", &crate::xess::projects())
+        ])
+    }
+
+    pub(super) fn profile_warning(&mut self, locale: crate::UiLocale, profile: Profile, project: HomeProjectCard, generator: &'static str) {
+        let message = Self::profile_message(locale, profile, project, generator);
+        self.last_push.remove(&(NotificationKind::Warning, message.clone()));
+        if self.push(NotificationKind::Warning, message) {
+            self.entries[0].profile = Some((profile, project, generator));
+        }
+    }
+
     pub fn push(&mut self, kind: NotificationKind, message: impl AsRef<str>) -> bool {
         let message = message.as_ref().trim().to_string();
         if message.is_empty() {
@@ -66,6 +82,7 @@ impl NotificationLedger {
             created_at: Instant::now(),
             app_update_tag: None,
             project_update: None,
+            profile: None,
         });
         self.entries.truncate(MAX_ENTRIES);
         self.unread = self.unread.saturating_add(1).min(99);
@@ -137,6 +154,10 @@ impl NotificationLedger {
         let en = "{updates} installation(s) have a new version available.";
         let es = "{updates} instalación(es) tienen una nueva versión disponible.";
         for entry in &mut self.entries {
+            if let Some((profile, project, generator)) = entry.profile {
+                entry.message = Self::profile_message(locale, profile, project, generator);
+                continue;
+            }
             if let Some((name, tag)) = &entry.project_update {
                 entry.message = Self::project_message(locale, name, tag);
                 continue;
@@ -210,5 +231,48 @@ mod tests {
         assert_eq!(ledger.unread(), 3);
         assert_eq!(ledger.entries()[0].message, "JAXE · New version available: v2.1");
         assert!(ledger.entries()[0].app_update_tag.is_none());
+    }
+}
+
+/// Keep OS and backend diagnostics in the dialog. Only show recognized text
+/// and a stable error identifier in the notification center.
+pub(crate) fn error_summary(locale: crate::UiLocale, message: &str) -> String {
+    use crate::i18n;
+    let mut lines = message.lines();
+    let first = lines.next().unwrap_or_default().trim();
+    let code = first.split_whitespace().next().filter(|s| {
+        s.starts_with("RA-") && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    });
+    let detail = if code.is_some() { lines.next().unwrap_or_default().trim() } else { first };
+    let summary = i18n::localized_detail(locale, detail)
+        .unwrap_or_else(|| i18n::ui_text(locale, "notification.error"));
+    match code {
+        Some(id) => format!("{id} · {summary}"),
+        None => summary,
+    }
+}
+
+#[test]
+fn technical_errors_keep_code_without_repeating_raw_details() {
+    use crate::UiLocale::*;
+    for (locale, expected) in [(PtBr, "Não foi possível"), (En, "Could not"), (Es, "No se pudo")] {
+        let msg = error_summary(locale, "RA-PRESET-FOLDER-001\nCould not open the presets folder.\nos error 6");
+        assert!(msg.starts_with("RA-PRESET-FOLDER-001 · ") && msg.contains(expected), "{msg}");
+        assert!(!msg.contains("os error"));
+        assert!(!error_summary(locale, "raw details").contains("raw details"));
+    }
+}
+
+#[test]
+fn profile_notice_keeps_project_and_generator_across_locales() {
+    use crate::UiLocale::*;
+    let mut ledger = NotificationLedger::default();
+    ledger.profile_warning(PtBr, Profile::RunnerQuality, HomeProjectCard::Jaxe, "XeSS");
+    for (locale, label) in [(En, "Runner Quality"), (Es, "Runner Calidad"), (PtBr, "Runner Qualidade")] {
+        ledger.retranslate_update_notice(locale);
+        let msg = &ledger.latest().unwrap().message;
+        assert!(msg.contains(label) && msg.contains("JAXE") && msg.contains("XeSS"));
+        assert_eq!(ledger.len(), 1);
+        assert_eq!(ledger.unread(), 1);
     }
 }

@@ -14,7 +14,6 @@ const HOME_PANEL_HEADER_HEIGHT: f32 = 28.0;
 const HOME_PANEL_HEADER_ICON_SIZE: f32 = 22.0;
 const HOME_PANEL_BODY_SIZE: f32 = style::FS_12;
 const HOME_PANEL_META_SIZE: f32 = style::FS_10_5;
-const HOME_PANEL_FINE_SIZE: f32 = style::FS_9_5;
 
 const CONSOLE_PRESETS: [EngineConsoleMode; 2] = [EngineConsoleMode::SeriesS, EngineConsoleMode::SeriesX];
 
@@ -468,7 +467,7 @@ impl RunnerAutoApp {
         let pal = self.pal;
         let record = self.installed_record_for_selection();
         let quick = self.quick_for(&record);
-        let enabled = record.is_some() && !self.working;
+        let enabled = record.is_some() && !self.working && !self.game_workload_active();
         let preset_title = self.tr("Preset gráfico", "Graphics preset", "Preset gráfico").to_string();
         let window_label = self.tr("Modo janela", "Window mode", "Modo de ventana").to_string();
         let fullscreen_text = self.tr("Tela cheia", "Fullscreen", "Pantalla completa").to_string();
@@ -540,11 +539,12 @@ impl RunnerAutoApp {
                     if changed { changes.push(QuickChange::Upscaling(selected)); }
                 });
                 let generator = quick.frame_generator.as_str();
-                let ready = caps.profile_generator_allowed(generator);
+                let allowed = |v: &str| record.as_ref().is_some_and(|r| quick_settings::generator_allowed(r.project,caps,v));
+                let ready = allowed(generator);
                 setting_row(ui, &pal, app.tr("Gerador de quadros", "Frame generator", "Generador de cuadros"), |ui| {
                     let mut options = vec![style::SelectOption::new("default", app.tr("Automático", "Automatic", "Automático"))];
-                    for (value, label) in [("fsr", "FSR"), ("dlss", "DLSS"), ("mvfg", "MVFG"), ("ditto", "DittoSR")] {
-                        if caps.profile_generator_allowed(value) {
+                    for (value, label) in [("xess", "XeSS"), ("fsr", "FSR"), ("dlss", "DLSS"), ("mvfg", "MVFG"), ("ditto", "DittoSR")] {
+                        if allowed(value) {
                             options.push(style::SelectOption::new(value, label));
                         }
                     }
@@ -553,9 +553,9 @@ impl RunnerAutoApp {
                     let (_, changed) = style::select_menu(ui, &pal, "quick_generator", &mut selected, &options[index].title, &options, style::SELECT_WIDTH);
                     if changed { changes.push(QuickChange::Generator(selected)); }
                 });
-                setting_row(ui, &pal, app.tr("Frame Generation", "Frame Generation", "Generación de fotogramas"), |ui| {
+                setting_row(ui, &pal, app.tr("Geração de quadros", "Frame Generation", "Generación de fotogramas"), |ui| {
                     let mut selected = quick.frame_generation;
-                    let options: Vec<_> = std::iter::once(0).chain(caps.frame_multipliers().iter().copied())
+                    let options: Vec<_> = std::iter::once(0).chain(caps.frame_multipliers().iter().copied().filter(|&n| generator!="xess" || n==2))
                         .map(|n| if n == 0 {
                             style::SelectOption::new(n, app.tr("Desligado", "Off", "Desactivado"))
                         } else {
@@ -589,6 +589,7 @@ impl RunnerAutoApp {
                 ui.label(RichText::new(&hint).font(style::mono(style::FS_9_5)).extra_letter_spacing(0.5).color(pal.text_disabled));
             }
         });
+        if self.game_workload_active() { return; }
         if launcher_mode != initial_launcher {
             self.config.launcher_mode = launcher_mode;
             save_config(&self.config);
@@ -665,9 +666,14 @@ impl RunnerAutoApp {
         let mut edit = false;
         let natural = measured_profile_card(self.card(), ui, self.profile_height_target(), |ui| {
             card_header(ui, &pal, Glyph::Monitor, self.tr("Perfil", "Profile", "Perfil"), |ui| {
-                edit = style::icon_button(ui, &pal, Icon::Gear, self.tr("Editar presets", "Edit presets", "Editar presets"), enabled).clicked();
+                edit = style::icon_button(ui, &pal, Icon::Gear, if self.game_workload_active() {self.game_lock_hint()} else {self.tr("Editar presets", "Edit presets", "Editar presets")}, enabled).clicked();
             });
-            controls(self, ui);
+            if self.game_workload_active() {
+                let area = ui.add_enabled_ui(false, |ui| controls(self, ui)).response;
+                if area.contains_pointer() {
+                    egui::show_tooltip_at_pointer(ui.ctx(), ui.layer_id(), area.id.with("session"), |ui| { ui.label(self.game_lock_hint()); });
+                }
+            } else { controls(self, ui); }
         });
         if slot < self.home_nat.len() { self.home_nat[slot] = natural; }
         edit
@@ -732,13 +738,21 @@ impl RunnerAutoApp {
             let key = if project == HomeProjectCard::Clancy && key == "display_mode" { "borderless" } else { key };
             let Some(field) = native::fields(project).iter().find(|f| f.key == key) else { continue; };
             let in_menu = project == HomeProjectCard::MiniXs && key == "display_mode";
-            let current = if in_menu { menu.get(key) } else { ini.get(key) }.unwrap_or_else(|| "default".into());
+            let separate = xess::switch(project).is_some();
+            let active_xess = xess::selected(project, &ini);
+            let current = if active_xess && key=="frame_generator" { Some("xess".into()) }
+                else if active_xess && key=="frame_generation" { Some("2x".into()) }
+                else if in_menu { menu.get(key) } else { ini.get(key) }.unwrap_or_else(|| "default".into());
             let mut next = current.clone();
-            let generator = ini.get("frame_generator").unwrap_or_else(|| "default".into());
+            let generator = if active_xess { "xess".into() } else { ini.get("frame_generator").unwrap_or_else(|| "default".into()) };
             let mut options = vec![style::SelectOption::new("default".to_string(), self.tr("Automático", "Automatic", "Automático"))];
             let fg = key == "frame_generation";
-            let enabled = !fg || native::profile_fg_enabled(project, &generator, caps);
+            let enabled = !fg || active_xess || native::profile_fg_enabled(project, &generator, caps);
             let values: &[&str] = if fg && !matches!(project, HomeProjectCard::Clancy | HomeProjectCard::RadeonCity) { &["off", "2x", "3x", "4x"] } else { field.values };
+            if separate && key=="frame_generator" {
+                options.push(style::SelectOption::new("xess".to_string(),"XeSS"));
+            }
+            let values = if active_xess && fg { &["off","2x"][..] } else { values };
             for &v in values {
                 let allowed = native::allows(project, key, v, &generator, caps);
                 if !allowed && (!fg || matches!(project,HomeProjectCard::Clancy | HomeProjectCard::RadeonCity)) { continue; }
@@ -749,7 +763,7 @@ impl RunnerAutoApp {
                     ("display_mode", "borderless-windowed") => self.tr("Janela sem bordas", "Borderless window", "Ventana sin bordes").to_string(),
                     ("display_mode", "windowed") => self.tr("Janela", "Windowed", "Ventana").to_string(),
                     ("display_mode", "fullscreen") => self.tr("Tela cheia", "Fullscreen", "Pantalla completa").to_string(),
-                    ("frame_generation", "off") => self.tr("Desligado", "Disabled", "Desactivado").to_string(),
+                    ("frame_generation", "off") => self.tr("Desativado", "Disabled", "Desactivado").to_string(),
                     ("upscaler", "off") => "TAAU".to_string(),
                     ("frame_rate", "0") => self.tr("Sem limite", "Unlimited", "Sin límite").to_string(),
                     ("frame_rate", _) => format!("{v} FPS"),
@@ -782,7 +796,10 @@ impl RunnerAutoApp {
                 }
             });
             if enabled && next != current {
-                if in_menu {
+                if separate && key=="frame_generator" && next=="xess" {
+                    xess::set_switch(project,&mut ini,true);
+                    changed=true;
+                } else if in_menu {
                     native::set(&mut menu, key, &next, "");
                     menu_changed = true;
                 } else {

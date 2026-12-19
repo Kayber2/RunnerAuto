@@ -13,10 +13,11 @@ pub enum SvgIcon {
     Gamepad,
     Github,
     Link,
+    KeyboardEnter,
 }
 
 impl SvgIcon {
-    pub const ALL: [Self; 5] = [Self::Database, Self::Sliders, Self::Gamepad, Self::Github, Self::Link];
+    pub const ALL: [Self; 6] = [Self::KeyboardEnter, Self::Database, Self::Sliders, Self::Gamepad, Self::Github, Self::Link];
 
     fn source(self) -> &'static str {
         match self {
@@ -24,13 +25,14 @@ impl SvgIcon {
             Self::Sliders => include_str!("../../assets/icons/svg/sliders.svg"),
             Self::Gamepad => include_str!("../../assets/icons/svg/gamepad.svg"),
             Self::Github => include_str!("../../assets/icons/svg/github.svg"),
+            Self::KeyboardEnter => include_str!("../../assets/icons/svg/keyboard-enter.svg"),
             Self::Link => include_str!("../../assets/icons/svg/link.svg"),
         }
     }
 }
 
 fn rasterize(icon: SvgIcon, pixels: u32) -> Option<ColorImage> {
-    let tree = usvg::Tree::from_str(icon.source(), &usvg::Options::default()).ok()?;
+    let tree = usvg::Tree::from_str(&icon.source().replace("#464455", "#ffffff"), &usvg::Options::default()).ok()?;
     let mut pixmap = tiny_skia::Pixmap::new(pixels, pixels)?;
     let size = tree.size();
     let transform = tiny_skia::Transform::from_scale(pixels as f32 / size.width(), pixels as f32 / size.height());

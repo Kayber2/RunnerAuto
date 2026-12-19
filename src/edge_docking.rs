@@ -40,7 +40,7 @@ impl Settings {
 pub(super) enum Phase { #[default] Disabled, Hidden, Revealing, Visible, Hiding, Pinned }
 #[cfg_attr(not(target_os="windows"), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Issue { Unavailable, UnsafeEdge, MissingMonitor, WindowTooLarge, NativeFailure, WindowState }
+pub(super) enum Issue { #[cfg(not(windows))] Unavailable, UnsafeEdge, MissingMonitor, WindowTooLarge, NativeFailure, WindowState }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(C)]
 struct Rect { left: i32, top: i32, right: i32, bottom: i32 }
@@ -491,7 +491,7 @@ pub(super) fn native_minimized()->Option<bool>{native::minimized(native::hwnd())
         assert_eq!(Geometry::new(r,&m,&[m.clone()],&Settings::default(),96).unwrap_err(),Issue::WindowTooLarge);
     }
     #[test] fn external_edge_is_offscreen_and_shared_edge_is_rejected(){let m=monitor("a",0,1920);let other=monitor("b",1920,3840);let r=Rect{left:50,top:20,right:950,bottom:700};let s=Settings::default();let g=Geometry::new(r,&m,&[m.clone()],&s,144).unwrap();assert_eq!(g.hidden.left,1920);assert!(!g.hidden.overlaps(m.rect));assert_eq!(g.sensitivity,3);assert_eq!(Geometry::new(r,&m,&[m.clone(),other],&s,96).unwrap_err(),Issue::UnsafeEdge);}
-    #[test] fn left_edge_negative_coordinates(){let m=monitor("left",-1920,0);let r=Rect{left:-1700,top:100,right:-800,bottom:800};let s=Settings{edge:Edge::Left,..Settings::default()};let g=Geometry::new(r,&m,&[m.clone()],&s,96).unwrap();assert_eq!(g.hidden.right,-1920);assert_eq!(g.visible.left,-1920);}
+    #[test] fn left_edge_negative_coordinates(){let m=monitor("left",-1920,0);let r=Rect{left:-1700,top:100,right:-800,bottom:800};let s=Settings{edge:Edge::Left,..Settings::default()};let g=Geometry::new(r,&m,&[m.clone()],&s,96).unwrap();assert_eq!(g.edge,Edge::Left);assert!(g.visible.contains(-1920, g.visible.top));assert!(!g.visible.contains(g.visible.right, g.visible.top));assert_eq!(g.hidden.right,-1920);assert_eq!(g.visible.left,-1920);}
     #[test] fn full_work_area_and_resized_window_both_edges(){
         let m=monitor("main",0,1920);
         for edge in [Edge::Right,Edge::Left] {
@@ -573,7 +573,7 @@ impl super::RunnerAutoApp {
                     toggle_row(ui,&pal,&text("dock.pin"),&mut self.edge_dock.pinned);
                 });
                 if let Some(issue)=self.edge_dock.issue {
-                    let key=match issue{Issue::Unavailable=>"dock.unsupported",Issue::UnsafeEdge=>"dock.unsafe_edge",Issue::MissingMonitor=>"dock.missing_monitor",Issue::WindowTooLarge=>"dock.too_large",Issue::NativeFailure=>"dock.native_failure",Issue::WindowState=>"dock.window_state"};
+                    let key=match issue{#[cfg(not(windows))] Issue::Unavailable=>"dock.unsupported",Issue::UnsafeEdge=>"dock.unsafe_edge",Issue::MissingMonitor=>"dock.missing_monitor",Issue::WindowTooLarge=>"dock.too_large",Issue::NativeFailure=>"dock.native_failure",Issue::WindowState=>"dock.window_state"};
                     ui.add_space(style::SP_SM);ui.add(egui::Label::new(style::body(&pal,&text(key))).wrap());
                 }
             }

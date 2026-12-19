@@ -95,7 +95,7 @@ impl RunnerAutoApp {
                     if has_verified_integrity(&record.path){
                         home_panels::integrity_hint(ui,&pal,app.tr("SHA-256 verificado","SHA-256 verified","SHA-256 verificado"),app.tr("O pacote oficial foi verificado antes da extração. Isso não monitora alterações posteriores nos arquivos locais.","The official package was verified before extraction. This does not monitor later changes to local files.","El paquete oficial se verificó antes de la extracción. Esto no supervisa cambios posteriores en los archivos locales."));
                     }
-                    settings=style::icon_button(ui,&pal,Icon::Gear,app.tr("Configurações do jogo","Game settings","Configuración del juego"),idle).clicked();
+                    settings=style::icon_button(ui,&pal,Icon::Gear,if app.game_workload_active() {app.game_lock_hint()} else {app.tr("Configurações do jogo","Game settings","Configuración del juego")},idle).clicked();
                 });
                 ui.horizontal_wrapped(|ui|{
                     ui.spacing_mut().item_spacing.x=6.;
@@ -122,7 +122,7 @@ impl RunnerAutoApp {
                     style::stat_row_tight(&mut cols[0],&pal,"ID",&record.id,pal.text_secondary,true);
                     style::stat_row_tight(&mut cols[1],&pal,self.tr("Plataforma","Platform","Plataforma"),&platform,pal.text_primary,true);
                 });
-                style::stat_row_tight(ui,&pal,self.tr("Instalado em","Installed on","Instalado en"),&record.installed_at,pal.text_primary,true);
+                style::stat_row_tight(ui,&pal,self.tr("Instalado em", "Installed on", "Instalado el"),&record.installed_at,pal.text_primary,true);
                 style::stat_row_tight(ui,&pal,self.tr("Pasta","Folder","Carpeta"),&display_path(&record.path),pal.text_primary,true);
                 if let Some(e)=engine{
                     style::stat_row_tight(ui,&pal,self.tr("Executável","Executable","Ejecutable"),&display_path(&e.executable),if e.executable.is_file(){pal.text_primary}else{pal.warning},true);
@@ -134,7 +134,7 @@ impl RunnerAutoApp {
             ui.add_space(style::SP_XS);
             ui.horizontal_wrapped(|ui|{
                 ui.spacing_mut().item_spacing=egui::vec2(6.,6.);
-                if update_available && style::button_dense(ui,&pal,Operation::Update.verb(self.locale),BtnKind::Success,Icon::Download,idle).clicked(){
+                if update_available && style::button_dense(ui,&pal,Operation::Update.verb(self.locale),BtnKind::Success,Icon::Download,idle).session_hint(self).clicked(){
                     if let Some(option)=latest{self.start_install(option,true);}
                     else if let Some(release)=external{self.start_engine_download(project,release);}
                 }
