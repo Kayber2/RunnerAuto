@@ -46,6 +46,7 @@ mod project_usage;
 mod app_update;
 mod setup_wizard;
 mod notifications;
+mod larp_zero;
 pub(crate) mod ops;
 mod quick_settings;
 mod settings_page;
@@ -590,6 +591,7 @@ fn card_background_bytes(card: HomeProjectCard) -> &'static [u8] {
         HomeProjectCard::LarpCity => include_bytes!("../assets/cards/larpcity.png"),
         HomeProjectCard::LarpNeo => include_bytes!("../assets/cards/larpcity_neo.png"),
         HomeProjectCard::LarpAmd => include_bytes!("../assets/cards/larp_amd.png"),
+        HomeProjectCard::LarpZero => include_bytes!("../assets/cards/larp_zer0_amd.png"),
         HomeProjectCard::MiniXs => include_bytes!("../assets/cards/minixs.png"),
         HomeProjectCard::Vodka => include_bytes!("../assets/cards/vodka.png"),
         HomeProjectCard::VodkaRdna => include_bytes!("../assets/cards/vodka_rdna.png"),
@@ -719,6 +721,7 @@ fn apply_native_window_icon(_dark: bool) {}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 enum ProjectKind {
     LarpAmd,
+    LarpZero,
     LarpCity,
     LarpNeo,
 }
@@ -729,6 +732,7 @@ impl ProjectKind {
     fn label(self) -> &'static str {
         match self {
             Self::LarpAmd => "Larp AMD",
+            Self::LarpZero => "Larp Zer0 AMD",
             Self::LarpCity => "LarpCity",
             Self::LarpNeo => "LarpCity Neo",
         }
@@ -740,7 +744,7 @@ impl ProjectKind {
     /// é a edição experimental em C++ e só publica pré-releases.
     fn channel(self) -> ProjectChannel {
         match self {
-            Self::LarpAmd | Self::LarpCity => ProjectChannel::Principal,
+            Self::LarpZero | Self::LarpAmd | Self::LarpCity => ProjectChannel::Principal,
             Self::LarpNeo => ProjectChannel::Experimental,
         }
     }
@@ -748,6 +752,7 @@ impl ProjectKind {
     fn slug(self) -> &'static str {
         match self {
             Self::LarpAmd => "LarpAMD",
+            Self::LarpZero => "LarpZer0AMD",
             Self::LarpNeo => "LarpCityNeo",
             Self::LarpCity => "LarpCity",
         }
@@ -761,6 +766,7 @@ enum HomeProjectCard {
     LarpCity,
     LarpNeo,
     LarpAmd,
+    LarpZero,
     MiniXs,
     Vodka,
     VodkaRdna,
@@ -780,6 +786,7 @@ impl<'de> Deserialize<'de> for HomeProjectCard {
             "LarpCity" => Self::LarpCity,
             "LarpNeo" => Self::LarpNeo,
             "LarpAmd" => Self::LarpAmd,
+            "LarpZero" => Self::LarpZero,
             "MiniXs" => Self::MiniXs,
             "Vodka" => Self::Vodka,
             "VodkaRdna" => Self::VodkaRdna,
@@ -798,7 +805,7 @@ impl HomeProjectCard {
     /// Origens alternativas verificadas do runtime, não launchers gráficos.
     fn alternative_releases_url(self) -> Option<&'static str> { port_manager::port(self).and_then(|entry| entry.alternative) }
 
-    const ALL: [Self; 10] = [Self::LarpCity, Self::LarpNeo, Self::LarpAmd, Self::MiniXs, Self::Vodka, Self::VodkaRdna, Self::SherexAmd, Self::Jaxe, Self::ProjectKovak, Self::Shadder];
+    const ALL: [Self; 11] = [Self::LarpCity, Self::LarpNeo, Self::LarpAmd, Self::LarpZero, Self::MiniXs, Self::Vodka, Self::VodkaRdna, Self::SherexAmd, Self::Jaxe, Self::ProjectKovak, Self::Shadder];
 
     fn filtered(filter: u8) -> Vec<Self> {
         Self::ALL.into_iter().filter(|card| project_gpu_filter_matches(*card, filter)).collect()
@@ -809,6 +816,7 @@ impl HomeProjectCard {
             Self::LarpCity => "larpcity",
             Self::LarpNeo => "larpcity_neo",
             Self::LarpAmd => "larp_amd",
+            Self::LarpZero => "larp_zer0_amd",
             Self::MiniXs => "minixs",
             Self::Vodka => "vodka",
             Self::VodkaRdna => "vodka_rdna",
@@ -829,6 +837,7 @@ impl HomeProjectCard {
             Self::LarpCity => "LarpCity",
             Self::LarpNeo => "LarpCity Neo",
             Self::LarpAmd => "Larp AMD",
+            Self::LarpZero => "Larp Zer0 AMD",
             Self::MiniXs => "MiniXS",
             Self::Vodka => "VODKA",
             Self::VodkaRdna => "VODKA RDNA",
@@ -845,6 +854,7 @@ impl HomeProjectCard {
             Self::LarpCity => i18n::tr(locale, "Principal", "Main", "Principal"),
             Self::LarpNeo => i18n::tr(locale, "Experimental", "Experimental", "Experimental"),
             Self::LarpAmd => "AMD",
+            Self::LarpZero => "AMD · NVIDIA",
             Self::MiniXs => i18n::tr(locale, "Motor", "Engine", "Motor"),
             Self::Vodka => "AMD · NVIDIA",
             Self::VodkaRdna | Self::SherexAmd => i18n::tr(locale, "Somente AMD", "AMD Only", "Solo AMD"),
@@ -857,7 +867,7 @@ impl HomeProjectCard {
 
     fn hardware(self, locale: UiLocale) -> &'static str {
         match self {
-            Self::LarpCity | Self::LarpNeo | Self::MiniXs => "AMD  /  NVIDIA",
+            Self::LarpZero | Self::LarpCity | Self::LarpNeo | Self::MiniXs => "AMD  /  NVIDIA",
             Self::LarpAmd => i18n::tr(locale, "Somente AMD", "AMD Only", "Solo AMD"),
             Self::Vodka => "AMD / NVIDIA",
             Self::VodkaRdna | Self::SherexAmd => "AMD Radeon",
@@ -873,6 +883,7 @@ impl HomeProjectCard {
             Self::LarpCity => Some(ProjectKind::LarpCity),
             Self::LarpNeo => Some(ProjectKind::LarpNeo),
             Self::LarpAmd => Some(ProjectKind::LarpAmd),
+            Self::LarpZero => Some(ProjectKind::LarpZero),
             Self::MiniXs | Self::Vodka | Self::VodkaRdna | Self::SherexAmd | Self::Jaxe | Self::ProjectKovak | Self::Shadder | Self::LegacyUnsupported => None,
         }
     }
@@ -1886,7 +1897,7 @@ enum WorkerEvent {
     SaveInventoryChanged,
     SaveBackupWarning(String),
     NativeBackupReady(Installation, XboxMode),
-    CatalogLoaded(std::result::Result<Vec<GithubRelease>, String>, std::result::Result<Vec<GithubRelease>, String>, std::result::Result<Vec<GithubRelease>, String>),
+    CatalogLoaded(std::result::Result<Vec<GithubRelease>, String>, std::result::Result<Vec<GithubRelease>, String>, std::result::Result<Vec<GithubRelease>, String>, std::result::Result<Vec<GithubRelease>, String>),
     Status(String),
     Progress(u64, u64),
     InstallStep(InstallStage, bool),
@@ -2506,6 +2517,7 @@ struct RunnerAutoApp {
     install_steps: Vec<(InstallStage, bool)>,
     gpu: GpuInfo,
     larp_amd_releases: Vec<GithubRelease>,
+    larp_zero_releases: Vec<GithubRelease>,
     larp_city_releases: Vec<GithubRelease>,
     larp_neo_releases: Vec<GithubRelease>,
     minixs_releases: Vec<GithubRelease>,
@@ -2871,6 +2883,7 @@ impl RunnerAutoApp {
             install_steps: Vec::new(),
             gpu: detected_gpu,
             larp_amd_releases: Vec::new(),
+            larp_zero_releases: Vec::new(),
             larp_city_releases: Vec::new(),
             larp_neo_releases: Vec::new(),
             minixs_releases: Vec::new(),
@@ -3050,7 +3063,7 @@ impl RunnerAutoApp {
         let tx_catalog = self.tx.clone();
         thread::spawn(move || {
             let (result_tx, result_rx) = mpsc::channel();
-            for project in [ProjectKind::LarpAmd, ProjectKind::LarpCity, ProjectKind::LarpNeo] {
+            for project in [ProjectKind::LarpZero, ProjectKind::LarpAmd, ProjectKind::LarpCity, ProjectKind::LarpNeo] {
                 let tx = result_tx.clone();
                 thread::spawn(move || {
                     let result = fetch_releases(project).map_err(|error| format!("{:#}", error));
@@ -3059,16 +3072,18 @@ impl RunnerAutoApp {
             }
             drop(result_tx);
             let mut amd = Err("Consulta de Larp AMD não finalizada.".to_string());
+            let mut zero = Err("Consulta de Larp Zer0 AMD não finalizada.".to_string());
             let mut city = Err("Consulta de LarpCity não finalizada.".to_string());
             let mut neo = Err("Consulta de LarpCity Neo não finalizada.".to_string());
             for (project, result) in result_rx.iter() {
                 match project {
                     ProjectKind::LarpAmd => amd = result,
+                    ProjectKind::LarpZero => zero = result,
                     ProjectKind::LarpCity => city = result,
                     ProjectKind::LarpNeo => neo = result,
                 }
             }
-            let _ = tx_catalog.send(WorkerEvent::CatalogLoaded(amd, city, neo));
+            let _ = tx_catalog.send(WorkerEvent::CatalogLoaded(amd, city, neo, zero));
         });
         let gpu = self.gpu.vendor;
         for card in HomeProjectCard::ALL.into_iter().filter(|card| card.is_external_engine()) {
@@ -3084,6 +3099,7 @@ impl RunnerAutoApp {
     fn current_releases(&self) -> Vec<ReleaseOption> {
         let raw = match self.selected_project {
             ProjectKind::LarpAmd => &self.larp_amd_releases,
+            ProjectKind::LarpZero => &self.larp_zero_releases,
             ProjectKind::LarpCity => &self.larp_city_releases,
             ProjectKind::LarpNeo => &self.larp_neo_releases,
         };
@@ -3108,6 +3124,7 @@ impl RunnerAutoApp {
     fn latest_for_install(&self, install: &Installation) -> Option<ReleaseOption> {
         let raw = match install.project {
             ProjectKind::LarpAmd => &self.larp_amd_releases,
+            ProjectKind::LarpZero => &self.larp_zero_releases,
             ProjectKind::LarpCity => &self.larp_city_releases,
             ProjectKind::LarpNeo => &self.larp_neo_releases,
         };
@@ -3132,7 +3149,8 @@ impl RunnerAutoApp {
 
     fn start_install(&mut self, option: ReleaseOption, update_existing: bool) {
         if self.working { return; }
-        if !asset_is_compatible(option.project, &option.release, &option.asset, self.config.platform, self.gpu.vendor) {
+        if (option.project == ProjectKind::LarpZero && !larp_zero::hardware(self.gpu.vendor, &self.gpu.names, cpu_supports_avx2()))
+            || !asset_is_compatible(option.project, &option.release, &option.asset, self.config.platform, self.gpu.vendor) {
             self.error_dialog = Some("RA-INSTALL-GPU-001\nEste pacote não é compatível com a GPU/plataforma detectada. A instalação foi bloqueada.".to_string());
             return;
         }
@@ -4067,7 +4085,7 @@ impl RunnerAutoApp {
                     let label = self.tr("Falha no backup automático do save", "Automatic save backup failed", "Falló la copia automática de la partida");
                     self.notifications.push(NotificationKind::Warning, format!("{label} · {detail}"));
                 }
-                WorkerEvent::CatalogLoaded(amd, city, neo) => {
+                WorkerEvent::CatalogLoaded(amd, city, neo, zero) => {
                     let status_before_catalog = self.status.clone();
                     self.catalog_larp_pending = false;
                     self.catalog_fetching = !self.catalog_engine_pending.is_empty();
@@ -4076,6 +4094,10 @@ impl RunnerAutoApp {
                     match amd {
                         Ok(releases) => { self.larp_amd_releases = releases; self.catalog_release_errors.remove(&ProjectKind::LarpAmd); }
                         Err(err) => { failures.push(format!("Larp AMD: {}", err)); self.catalog_release_errors.insert(ProjectKind::LarpAmd, err); }
+                    }
+                    match zero {
+                        Ok(releases) => { self.larp_zero_releases = releases; self.catalog_release_errors.remove(&ProjectKind::LarpZero); }
+                        Err(err) => { failures.push(format!("Larp Zer0 AMD: {}", err)); self.catalog_release_errors.insert(ProjectKind::LarpZero, err); }
                     }
                     match city {
                         Ok(releases) => { self.larp_city_releases = releases; self.catalog_release_errors.remove(&ProjectKind::LarpCity); }
@@ -4112,7 +4134,7 @@ impl RunnerAutoApp {
                         // os cards apresentam o erro individual da fonte que falhou.
                         self.retry_action = None;
                         self.last_error_snapshot = None;
-                        if failures.len() < 3 || failures.iter().any(|e| e.contains("403") || e.contains("429")) {
+                        if failures.len() < 4 || failures.iter().any(|e| e.contains("403") || e.contains("429")) {
                             self.connection.apply_probe(true, Instant::now());
                             self.offline_notified = false;
                             self.status = self.tr(
@@ -4182,6 +4204,7 @@ impl RunnerAutoApp {
                                 record.game_dir = Some(game_dir.clone());
                                 let _ = fs::write(record.path.join("game-dir.txt"), format!("{}\r\n", game_dir.display()));
                             }
+                            ops::write_marker(&record);
                             self.config.installations.push(record);
                             save_config(&self.config);
                             self.disk = None;
@@ -5073,6 +5096,11 @@ impl RunnerAutoApp {
                 let size = fit("Larp AMD", style::CARD_SLAB, 0.62);
                 text(at(0.40), "Larp AMD", style::CARD_SLAB, size, white);
             }
+            HomeProjectCard::LarpZero => {
+                // Mesma tipografia do LarpCity: Zilla Slab Bold, em uma única linha.
+                let size = fit("Larp Zer0 AMD", style::CARD_SLAB, 0.78);
+                text(at(0.40), "Larp Zer0 AMD", style::CARD_SLAB, size, white);
+            }
             HomeProjectCard::MiniXs => {
                 let size = fit("MiniXS", style::CARD_ITALIC, 0.56);
                 let mut job = LayoutJob::default();
@@ -5217,7 +5245,7 @@ impl RunnerAutoApp {
         let dark_ink = Color32::from_rgb(18, 14, 8);
         let (badge_fill, badge_ink) = match card {
             HomeProjectCard::LarpCity => (Color32::from_rgb(85, 48, 196), Color32::WHITE),
-            HomeProjectCard::LarpNeo | HomeProjectCard::Vodka => (Color32::from_rgb(232, 147, 10), dark_ink),
+            HomeProjectCard::LarpZero | HomeProjectCard::LarpNeo | HomeProjectCard::Vodka => (Color32::from_rgb(232, 147, 10), dark_ink),
             HomeProjectCard::LarpAmd | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd => (Color32::from_rgb(37, 196, 90), dark_ink),
             HomeProjectCard::MiniXs => (Color32::from_rgb(10, 124, 204), Color32::WHITE),
             HomeProjectCard::Jaxe => (Color32::from_rgb(205, 70, 45), Color32::WHITE),
@@ -6243,6 +6271,7 @@ impl RunnerAutoApp {
                     ProjectKind::LarpCity => ("larpcity/larp", "LarpCity"),
                     ProjectKind::LarpNeo => ("larpcity/larpcity-neo", "LarpCity Neo"),
                     ProjectKind::LarpAmd => ("iceboerg00/larp-amd", "Larp AMD"),
+                    ProjectKind::LarpZero => ("Gatewayzero/larp-zer0-amd", "Larp Zer0 AMD"),
                 };
                 Ok((port_id.to_string(), port_name.to_string(), record.version.clone()))
             }
@@ -8950,9 +8979,9 @@ impl RunnerAutoApp {
                     ui.label(style::caps(&pal, self.tr("Fontes dos projetos", "Project sources", "Fuentes de los proyectos")));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.label(RichText::new(self.tr(
-                            "10 fontes de projetos · versões consultadas sob demanda",
-                            "10 project sources · versions checked on demand",
-                            "10 fuentes de proyectos · versiones consultadas bajo demanda",
+                            "11 fontes de projetos · versões consultadas sob demanda",
+                            "11 project sources · versions checked on demand",
+                            "11 fuentes de proyectos · versiones consultadas bajo demanda",
                         )).font(style::sans(12.0)).color(pal.text_secondary));
                     });
                 });
@@ -10947,18 +10976,20 @@ fn external_engine_is_compatible(project: HomeProjectCard, platform: TargetOs, g
     true
 }
 
+fn known_legacy_radeon(names: &[String]) -> bool {
+    !vodka_amd_gpu_is_rdna2_plus(names) && names.iter().any(|name| {
+        let name = name.to_ascii_lowercase().replace('-', " ");
+        ["rx 4", "rx 5", "vega", "radeon vii", "r9 ", "r7 "].iter().any(|model| name.contains(*model))
+    })
+}
+
 /// Unknown AMD model names are not proof of incompatible hardware. Retain the
 /// documented generation requirement for explicitly recognized older models.
 fn external_engine_hardware_compatible(project: HomeProjectCard, platform: TargetOs, gpu: GpuVendor, avx2: bool, names: &[String]) -> bool {
     if !external_engine_is_compatible(project, platform, gpu, avx2) { return false; }
     if matches!(project, HomeProjectCard::Vodka | HomeProjectCard::VodkaRdna) && gpu == GpuVendor::Intel && !names.iter().any(|name| name.to_ascii_lowercase().contains("arc")) { return false; }
     if matches!(project, HomeProjectCard::Vodka | HomeProjectCard::VodkaRdna | HomeProjectCard::Jaxe) && gpu == GpuVendor::Amd {
-        let known_new = vodka_amd_gpu_is_rdna2_plus(names);
-        let known_old = !known_new && names.iter().any(|name| {
-            let name = name.to_ascii_lowercase().replace('-', " ");
-            ["rx 4", "rx 5", "vega", "radeon vii", "r9 ", "r7 "].iter().any(|model| name.contains(*model))
-        });
-        if known_old { return false; }
+        if known_legacy_radeon(names) { return false; }
     }
     true
 }
@@ -12875,6 +12906,9 @@ fn asset_is_compatible(project: ProjectKind, release: &GithubRelease, asset: &Gi
     }).count();
 
     match project {
+        ProjectKind::LarpZero => platform == TargetOs::Windows
+            && matches!(gpu, GpuVendor::Amd | GpuVendor::Nvidia)
+            && larp_zero::matches_package(&release_tag, &name),
         ProjectKind::LarpAmd => platform == TargetOs::Windows
             && gpu == GpuVendor::Amd
             && !has_nvidia
@@ -13192,7 +13226,7 @@ mod release_compatibility_tests {
         let wide_card = 215.0;
         let five_cards_width = wide_card * 5.0 + 12.0 * 4.0;
         assert_eq!(RunnerAutoApp::project_gallery_columns_for_width(five_cards_width, wide_card, 12.0), 5);
-        assert_eq!(HomeProjectCard::ALL.len(), 10);
+        assert_eq!(HomeProjectCard::ALL.len(), 11);
         assert!(HomeProjectCard::ALL.contains(&HomeProjectCard::LarpAmd));
         assert!(HomeProjectCard::ALL.contains(&HomeProjectCard::MiniXs));
         assert!(HomeProjectCard::ALL.contains(&HomeProjectCard::Vodka));
@@ -13855,6 +13889,7 @@ fn install_release(
     previous: Option<Installation>,
     tx: Sender<WorkerEvent>,
 ) -> Result<Installation> {
+    if option.project == ProjectKind::LarpZero && !cpu_supports_avx2() { bail!("Larp Zer0 AMD: AVX2"); }
     if !asset_is_compatible(option.project, &option.release, &option.asset, platform, gpu) {
         bail!("O pacote {} não é compatível com a plataforma/GPU selecionada; a instalação foi bloqueada.", option.asset.name);
     }
@@ -13924,6 +13959,16 @@ fn install_release(
         ops::copy_tree_merge(&package_root, &new_tree)?;
         if destination.exists() {
             preserve_user_data(&destination, &new_tree)?;
+        }
+    }
+    if option.project == ProjectKind::LarpZero {
+        larp_zero::prepare(&new_tree)?;
+        // Keep the separate launcher settings together with the existing profile.
+        for file in ["config/options.ini", "config/user.env"] {
+            let old = destination.join(file);
+            if old.symlink_metadata().is_ok_and(|m| m.is_file()) && new_tree.join(file).is_file() {
+                fs::copy(old, new_tree.join(file))?;
+            }
         }
     }
     install_step(&tx, InstallStage::PrepareVersion, true);

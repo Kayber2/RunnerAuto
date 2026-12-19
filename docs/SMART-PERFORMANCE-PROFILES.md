@@ -7,7 +7,7 @@ The shared selector replaces the legacy global Normal/Sport/Quality launch-time 
 | Profile | Intent | Behavior |
 | --- | --- | --- |
 | Default | Engine defaults | Reset managed quality, window, upscaler, scale, FG provider, multiplier and FPS cap |
-| Sport | Performance | Documented low texture/quality tiers; performance scale if an active compatible upscaler exists |
+| Sport | Performance | Native Larp uses one texture level down, medium water, reflections, directional and local shadows and global illumination. The seven other managed quality settings stay low. Active FSR or DLSS uses balanced scaling. External adapters retain their own plans. |
 | Normal | Balance | Documented middle texture/quality tiers; balanced scale if supported |
 | Quality | Fidelity | Documented high texture/quality tiers; quality scale if supported |
 | Custom | Manual state | Stored when leaving manual settings and restored on selection, using only managed keys |
@@ -30,7 +30,7 @@ For a runtime comparison use the same route, warmed shader cache, resolution and
 
 ## Adapter coverage
 
-- LarpCity / LarpCity Neo / Larp AMD: the existing family settings path and catalog, a conservative allowlist of named quality levels and texture detail; no undocumented numeric quality ladder. Some quality keys are still described as untested by the source catalog; runtime effect depends on the release.
+- LarpCity / LarpCity Neo / Larp AMD / Larp Zer0 AMD: the existing family settings path and catalog, a conservative allowlist of named quality levels and texture detail; no undocumented numeric quality ladder. Some quality keys are still described as untested by the source catalog; runtime effect depends on the release.
 - MiniXS / JAXE: texture tiers and compatible active upscaler scale, as listed in their independent catalogs.
 - VODKA / Sherex AMD / Project-Kovak / SHADDER: texture detail, draw scale, crowd/traffic density when present in the corresponding catalog, and compatible active upscaler scale.
 - The shared plan checks each proposed value against the applicable catalog. Linked installations, unknown adapters, conflicting environment variables, ambiguous native sections, and unreadable configuration files are not silently edited. Native settings initialization is required for MiniXS and VODKA before selecting a profile, to avoid changing their existing launch-time fallback logic. Legacy data migration is left to the existing editor/launch path.

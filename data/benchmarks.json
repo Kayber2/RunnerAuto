@@ -36,6 +36,18 @@
     }
   },
   {
+    "name": "Larp Zer0 AMD",
+    "avgFps": "N/A",
+    "stability": "N/A",
+    "graphics": "N/A",
+    "story": "N/A",
+    "playability": "N/A",
+    "memory": {
+      "vram": "N/A",
+      "ram": "N/A"
+    }
+  },
+  {
     "name": "MiniXS",
     "avgFps": 24,
     "stability": "N/A",

@@ -174,3 +174,9 @@ Para Project-Kovak e SHADDER, os botões **JOGAR** e **EDITAR OPÇÕES** abrem a
 [VGLALALA e colaboradores](https://github.com/VGLALALA/vodka-rdna) mantêm o fork para Radeon do [VODKA de skuza-oss](https://github.com/skuza-oss/vodka). Consulte a [licença GPL-3.0](https://github.com/VGLALALA/vodka-rdna/blob/main/LICENSE), o código da tag correspondente e os avisos de terceiros incluídos na [release](https://github.com/VGLALALA/vodka-rdna/releases).
 
 O RunnerAuto usa a interface de linha de comando e baixa os pacotes separadamente. O código do motor, os shaders e os binários de terceiros não integram esta distribuição. Os shaders vêm do pacote Windows do VODKA v0.7.7. O Agility SDK da Microsoft, o FidelityFX da AMD e o SDL3 mantêm seus próprios termos e avisos.
+
+## Larp Zer0 AMD
+
+[Gatewayzero](https://github.com/Gatewayzero/larp-zer0-amd) mantém o fork. O motor LARP usa GPL-3.0-or-later, salvo indicações específicas do projeto. Consulte os créditos do README, incluindo LarpCity, SousaTrashBin e VODKA, e os arquivos de licença e NOTICE do pacote para a lista completa. Agility SDK, FidelityFX, XeSS e modelos DLSS possuem termos próprios.
+
+O RunnerAuto baixa o ZIP das [releases oficiais](https://github.com/Gatewayzero/larp-zer0-amd/releases) sob demanda. O código distribuído do RunnerAuto não inclui o motor ou suas DLLs. Ao iniciar, gera uma cópia local adaptada do script com a seleção de console e as opções explícitas do perfil. O arquivo original é preservado.

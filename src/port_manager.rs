@@ -24,6 +24,7 @@ pub(super) fn port(card: HomeProjectCard) -> Option<Port> {
     let native: Option<(ProjectKind, &'static str, &'static str, &'static str, Option<&'static str>, &'static [&'static str], bool)> = match card {
         LarpCity => Some((ProjectKind::LarpCity, "larpcity/larp", "https://github.com/larpcity/larp", "https://github.com/larpcity/larp/releases", Some("https://git.larpcity.xyz/larpcity/larp/releases"), &["https://git.larpcity.xyz/api/v1/repos/larpcity/larp/releases?limit=50"], false)),
         LarpNeo => Some((ProjectKind::LarpNeo, "larpcity/larpcity-neo", "https://github.com/larpcity/larpcity-neo", "https://github.com/larpcity/larpcity-neo/releases", Some("https://git.larpcity.xyz/larpcity/larpcity-neo/releases"), &["https://git.larpcity.xyz/api/v1/repos/larpcity/larpcity-neo/releases?limit=50"], false)),
+        LarpZero => Some((ProjectKind::LarpZero, "Gatewayzero/larp-zer0-amd", "https://github.com/Gatewayzero/larp-zer0-amd", "https://github.com/Gatewayzero/larp-zer0-amd/releases", None, &[], false)),
         LarpAmd => Some((ProjectKind::LarpAmd, "iceboerg00/larp-amd", "https://git.gtahub.st/github/iceboerg00--larp-amd", "https://git.gtahub.st/github/iceboerg00--larp-amd/releases", None, &["https://git.gtahub.st/api/v1/repos/github/iceboerg00--larp-amd/releases?limit=50"], true)),
         _ => None,
     };
@@ -38,7 +39,7 @@ pub(super) fn port(card: HomeProjectCard) -> Option<Port> {
 }
 
 pub(super) fn native_card(kind: ProjectKind) -> HomeProjectCard {
-    match kind { ProjectKind::LarpCity => HomeProjectCard::LarpCity, ProjectKind::LarpNeo => HomeProjectCard::LarpNeo, ProjectKind::LarpAmd => HomeProjectCard::LarpAmd }
+    match kind { ProjectKind::LarpZero => HomeProjectCard::LarpZero, ProjectKind::LarpCity => HomeProjectCard::LarpCity, ProjectKind::LarpNeo => HomeProjectCard::LarpNeo, ProjectKind::LarpAmd => HomeProjectCard::LarpAmd }
 }
 
 pub(super) fn mirrors(repository: &str) -> &'static [&'static str] {
@@ -48,6 +49,8 @@ pub(super) fn mirrors(repository: &str) -> &'static [&'static str] {
 pub(super) fn releases(card: HomeProjectCard, gpu: GpuVendor) -> Result<Vec<GithubRelease>> {
     let p = port(card).context("Unknown project")?;
     let eligible = |r: &GithubRelease| match p.adapter {
+        Adapter::Native(ProjectKind::LarpZero) => r.assets.iter().any(|asset|
+            larp_zero::matches_package(&r.tag_name.to_ascii_lowercase(), &asset.name.to_ascii_lowercase())),
         Adapter::Native(_) => !r.assets.is_empty(),
         Adapter::External(entry) => engine_release_installable(entry.project, gpu, r),
     };
@@ -128,7 +131,7 @@ impl InstallJob {
 mod tests {
     use super::*;
     #[test]
-    fn all_ten_ports_have_unique_sources_and_adapters() {
+    fn all_registered_ports_have_unique_sources_and_adapters() {
         let mut ids = HashSet::new();
         for card in HomeProjectCard::ALL {
             let p = port(card).unwrap();
@@ -140,7 +143,7 @@ mod tests {
                 Adapter::External(entry) => { assert_eq!(entry.project, card); assert!(integrations::adapter_for(card).is_some()); }
             }
         }
-        assert_eq!(ids.len(), 10);
+        assert_eq!(ids.len(), 11);
         assert!(port(HomeProjectCard::LegacyUnsupported).is_none());
     }
 }

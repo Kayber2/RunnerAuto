@@ -4,7 +4,7 @@
 
 Na raiz do projeto, execute **`instalar_dependencias.bat`** (duplo clique). O script verifica/instala Rust + Cargo (target MSVC), Visual Studio Build Tools com C++/Windows SDK e Python para auditorias; depois baixa as crates do `Cargo.lock` com `cargo fetch --locked`. Necessita internet, `winget` (App Installer) e pode solicitar elevacao de administrador. Para instalar tambem o `cargo-packager` usado em NSIS/MSI, execute `instalar_dependencias.bat -WithPackager` em um terminal. O log fica em `install_dependencies.log`. Depois execute `build_windows.bat`. Se o instalador solicitar reinicio, reinicie o Windows e execute novamente. O script nao instala jogos, projetos ou bibliotecas de drivers de GPU.
 
-# RunnerAuto 1.1.0
+# RunnerAuto 1.2.0
 
 **Autor original:** Kayber  
 **Licença do código próprio:** MIT  
@@ -137,6 +137,7 @@ O script `cargo check-SHA-256.bat` é uma ferramenta de desenvolvimento/teste. U
 |---|---|---|
 | LarpCity | Pacotes oficiais para AMD/NVIDIA e variantes por sistema quando publicadas | Projeto principal; consulte a release para identificar o pacote compatível. |
 | LarpCity Neo | Experimental; pacotes Windows AMD/NVIDIA quando publicados | Instalação separada do LarpCity principal; use com expectativa de bugs. |
+| [Larp Zer0 AMD](https://github.com/Gatewayzero/larp-zer0-amd) | Windows x64 · AVX2 · Radeon RDNA 2–4 / NVIDIA | Gatewayzero · Series S/X |
 | LARP AMD | Projeto voltado a AMD Radeon | Use apenas pacotes e versões publicados pelo upstream. |
 | MiniXS | Windows x64 · AMD e NVIDIA | O RunnerAuto consulta as releases oficiais e baixa automaticamente o asset `MiniXS.exe`; o MiniXS-Launcher é oferecido apenas como link complementar, não como runtime. |
 | VODKA | Windows x64 · NVIDIA ou AMD Radeon RDNA2+ experimental · CPU AVX2 | Usa o asset oficial `vodka-win64.zip`. O RunnerAuto aplica FPS e escolhe DLSS em NVIDIA ou FSR em AMD no `settings.ini`. O suporte Radeon é experimental e o catálogo AMD mostra somente releases estáveis v0.7.0+. Consulte [Integração VODKA](VODKA-INTEGRATION.md). |

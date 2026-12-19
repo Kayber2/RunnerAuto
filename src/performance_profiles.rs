@@ -61,6 +61,14 @@ struct Change { key: &'static str, section: &'static str, value: Option<&'static
 const NATIVE_QUALITY: &[&str] = &["directional_shadow_quality", "global_illumination_quality", "lighting_quality", "local_shadow_quality", "mirror_quality", "particle_quality", "reflection_quality", "subsurface_scatter_quality", "tessellation", "volumetrics_quality", "water_quality", "decal_quality"];
 
 fn native_value(key: &str, index: usize) -> Option<&'static str> {
+    if index == 1 {
+        match key {
+            "texture_detail" => return Some("1 level down"),
+            "directional_shadow_quality" | "local_shadow_quality" | "reflection_quality"
+            | "water_quality" | "global_illumination_quality" => return Some("medium"),
+            _ => {}
+        }
+    }
     if key == "texture_detail" { return external_quick::preset_value(key, index); }
     NATIVE_QUALITY.contains(&key).then(|| ["default", "low", "medium", "high"][index])
 }
@@ -80,7 +88,7 @@ fn plan(ini: &IniFile, target: &Target, profile: Profile) -> Vec<Change> {
         "xess" => target.caps.vendor == GpuVendor::Intel,
         _ => false,
     };
-    let scale = ["default", "performance", "balanced", "quality"][index];
+    let scale = if index == 1 && matches!(target.adapter, Adapter::Native) { "balanced" } else { ["default", "performance", "balanced", "quality"][index] };
     let value = |v: &'static str| (v != "default").then_some(v);
     match target.adapter {
         Adapter::Native => {
@@ -433,6 +441,25 @@ mod tests {
                 for (key, expected) in [("resolution", "3840x2160"), ("unknown", "keep"), ("rt_dynamic_shadows", "on")] { assert_eq!(ini.get(key).as_deref(), Some(expected)); }
             }
             assert!(ini.get("texture_detail").is_none());
+        }
+    }
+    #[test]
+    fn native_sport_preserves_distance_and_balances_reflections() {
+        let native = target(PathBuf::from("test.ini"), Adapter::Native);
+        let mut ini = IniFile::parse("[picture]\nupscaler = fsr\nframe_rate = 60\nresolution = 3840x2160\n[untested]\ndraw_scale = 90%\ntex_lod_scale_global = 1.0\n");
+        let changes = plan(&ini, &native, Profile::Sport);
+        apply_plan(&mut ini, &native, &changes);
+        for key in NATIVE_QUALITY {
+            let expected = match *key {
+                "water_quality" | "reflection_quality" | "directional_shadow_quality"
+                | "local_shadow_quality" | "global_illumination_quality" => "medium",
+                _ => "low",
+            };
+            assert_eq!(ini.get(key).as_deref(), Some(expected), "{key}");
+        }
+        for (key, expected) in [("texture_detail","1 level down"), ("upscaler_mode","balanced"),
+            ("frame_rate","60"), ("resolution","3840x2160"), ("draw_scale","90%"), ("tex_lod_scale_global","1.0")] {
+            assert_eq!(ini.get(key).as_deref(), Some(expected), "{key}");
         }
     }
     #[test]

@@ -2,7 +2,7 @@
 
 **Português (Brasil)** · [English (United States)](FEATURES_EN.md) · [Español (España)](FEATURES_ES.md)
 
-**Versão 1.1.0 · Aplicativo desktop open-source · Rust · MIT**
+**Versão 1.2.0 · Aplicativo desktop open-source · Rust · MIT**
 
 O RunnerAuto centraliza a descoberta, instalação, atualização, configuração e execução de projetos de jogos. A proposta é simplificar tarefas que normalmente exigiriam downloads manuais, edição de arquivos de configuração e uso de vários launchers independentes.
 
@@ -12,7 +12,7 @@ O RunnerAuto centraliza a descoberta, instalação, atualização, configuraçã
 
 | Área | O que o RunnerAuto oferece |
 | --- | --- |
-| Catálogo | Dez projetos integrados, seleção de releases e filtros de hardware |
+| Catálogo | Onze projetos integrados, seleção de releases e filtros de hardware |
 | Instalação | Download, extração, validação de integridade e organização de arquivos |
 | Biblioteca local | Gerenciamento de instalações, execução, presets, saves e cache |
 | Configuração gráfica | Perfis rápidos e editores específicos dos motores |
@@ -25,7 +25,7 @@ O RunnerAuto centraliza a descoberta, instalação, atualização, configuraçã
 
 ## Gerenciamento e recuperação
 
-- Recuperação de saves entre releases com seleção por data e hora; escolha independente entre reutilizar o cache anterior e iniciar com cache limpo nos dez projetos. As cópias existentes são preservadas; a compatibilidade entre versões depende do jogo.
+- Recuperação de saves entre releases com seleção por data e hora; escolha independente entre reutilizar o cache anterior e iniciar com cache limpo nos onze projetos. As cópias existentes são preservadas; a compatibilidade entre versões depende do jogo.
 - Verificação de snapshots antes de jogar, a cada cinco minutos durante a sessão e ao terminar; dados inalterados não geram novas cópias. Resultados em `save-backup.log`.
 - Backups separados em `Backup/Save` e `Backup/Preset`, por GPU, projeto e release; migração sem mesclar snapshots conflitantes.
 - Armazenamento ordenado por espaço utilizado, com categorias Cache, Game Cache, Data, Project, Logs, Download e Backup.
@@ -62,6 +62,7 @@ O RunnerAuto centraliza a descoberta, instalação, atualização, configuraçã
 | --- | --- | --- |
 | LarpCity | AMD / NVIDIA; variantes por sistema conforme as releases | Instalação, configuração e execução da família Larp |
 | LarpCity Neo | AMD / NVIDIA, conforme os pacotes publicados | Integração experimental e independente |
+| [Larp Zer0 AMD](https://github.com/Gatewayzero/larp-zer0-amd/releases) | Windows x64 · AVX2 · Radeon RDNA 2–4 / NVIDIA | Gatewayzero · Series S/X · FSR · XeSS · DLSS |
 | Larp AMD | AMD Radeon | Instalação, configuração e execução da família Larp |
 | MiniXS | Windows x64 · AMD / NVIDIA | Motor direto `MiniXS.exe` |
 | VODKA | Windows x64 · NVIDIA; AMD RDNA2+ experimental; caminho Intel Arc previsto no código | Motor direto `vodka.exe`; requer AVX2 |
@@ -103,6 +104,7 @@ O selo SHA-256 confirma a comparação do pacote com o hash publicado no momento
 
 ## 5. Perfis gráficos e editores de presets
 
+- Na família Larp, Sport usa sombras, reflexos, água e iluminação global em médio, texturas um nível abaixo e escala equilibrada com FSR ou DLSS ativo. Preserva a distância de visão.
 - **Smart Performance Profiles** — Padrão limpa janela, upscaling, gerador, multiplicador, limite de FPS e qualidade gerenciada. Resolução e Series S/X permanecem. Ao mudar de perfil, Personalizado guarda o último ajuste manual. Sport, Normal e Quality ajustam detalhes e a escala de um upscaler compatível já ativo.
 - Sherex AMD com FSR permite 3x/4x conforme o catálogo. Limite de 120 FPS experimental em Sherex AMD, VODKA, KOVAK e SHADDER.
 - O perfil é identificado pelo INI nativo, não por uma preferência global; nenhuma aplicação automática ao jogar. Backups únicos antes de alterar arquivos existentes, gravação temporária sincronizada, proteção contra conflitos e bloqueio durante operações ou edição avançada.
@@ -149,7 +151,7 @@ Os JSONs de presets não incluem executáveis, jogos, saves, credenciais ou cami
 O histórico em **VERSÕES** mostra a versão atual e as alternativas locais do mesmo projeto e GPU. Selecione uma versão e confirme para mudar.
 
 - MiniXS, VODKA, Sherex AMD, JAXE, Project-Kovak e SHADDER podem alternar entre pastas gerenciadas com manifesto e executável compatíveis. O processo preserva a pasta anterior e mantém os dados específicos de cada versão. A reinstalação da mesma versão reutiliza sua pasta. Duplicatas antigas não são apagadas automaticamente.
-- LarpCity, LarpCity Neo e Larp AMD usam cópias locais com manifesto SHA-256. A restauração valida os arquivos e preserva os dados de usuário reconhecidos.
+- LarpCity, LarpCity Neo, Larp AMD e Larp Zer0 AMD usam cópias locais com manifesto SHA-256. A restauração valida os arquivos e preserva os dados de usuário reconhecidos.
 - Operações bloqueadas durante o jogo ou outra tarefa. Mantenha backups independentes. A troca de versão não garante a compatibilidade entre saves.
 
 ### Atualização do próprio RunnerAuto
@@ -245,7 +247,7 @@ O diagnóstico usa os dados observáveis pelo aplicativo e não promete identifi
 
 ## 12. Arquitetura e manutenção do código-fonte
 
-- `port_manager.rs`: registro comum de fontes e adaptadores dos dez projetos, consulta de releases, detecção de instalações e worker compartilhado de instalação; mantém os formatos de registro e a preparação de SDKs/runtimes existentes. A unificação completa do ciclo de atualização e Rollback ainda é incremental.
+- `port_manager.rs`: registro comum de fontes e adaptadores dos onze projetos, consulta de releases, detecção de instalações e worker compartilhado de instalação; mantém os formatos de registro e a preparação de SDKs/runtimes existentes. A unificação completa do ciclo de atualização e Rollback ainda é incremental.
 - Código Rust com integrações modulares, registro central de projetos e adaptadores por motor.
 - Operações de download, instalação e outras tarefas pesadas em threads de trabalho nos fluxos implementados.
 - Catálogos JSON de localização, carregados por idioma sob demanda, com validação no `build.rs`.

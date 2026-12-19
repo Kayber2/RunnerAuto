@@ -88,6 +88,7 @@ impl RunnerAutoApp {
         let list = match card.larp_kind() {
             Some(ProjectKind::LarpCity) => &self.larp_city_releases[..],
             Some(ProjectKind::LarpNeo) => &self.larp_neo_releases[..],
+            Some(ProjectKind::LarpZero) => &self.larp_zero_releases[..],
             Some(ProjectKind::LarpAmd) => &self.larp_amd_releases[..],
             None => self.engine_releases(card),
         };
@@ -145,6 +146,7 @@ impl RunnerAutoApp {
         if let Some(project) = card.larp_kind() {
             let item = self.selected_release()?;
             let compatible = item.project == project
+                && (project != ProjectKind::LarpZero || larp_zero::hardware(self.gpu.vendor, &self.gpu.names, cpu_supports_avx2()))
                 && asset_is_compatible(
                     project,
                     &item.release,
@@ -194,6 +196,11 @@ impl RunnerAutoApp {
                 "Experimental C++ edition. Pre-release builds only.",
                 "Edición experimental en C++. Solo versiones preliminares.",
             ),
+            HomeProjectCard::LarpZero => self.tr(
+                "Fork de Gatewayzero para Radeon RDNA 2–4. Windows x64 e AVX2. NVIDIA também é compatível.",
+                "Gatewayzero fork for Radeon RDNA 2–4. Windows x64 and AVX2. NVIDIA is also supported.",
+                "Fork de Gatewayzero para Radeon RDNA 2–4. Windows x64 y AVX2. También admite NVIDIA.",
+            ),
             HomeProjectCard::LarpAmd => self.tr(
                 "Pacotes para placas AMD Radeon.",
                 "Packages for AMD Radeon cards.",
@@ -236,6 +243,14 @@ impl RunnerAutoApp {
         }
     }
     fn version_block(&self, project: HomeProjectCard) -> Option<&'static str> {
+        if project == HomeProjectCard::LarpZero && (self.config.platform != TargetOs::Windows
+            || !larp_zero::hardware(self.gpu.vendor, &self.gpu.names, cpu_supports_avx2())) {
+            return Some(self.tr(
+                "Larp Zer0 AMD requer Windows x64 e AVX2. GPUs compatíveis incluem Radeon RDNA 2–4 e NVIDIA.",
+                "Larp Zer0 AMD requires Windows x64 and AVX2. Supported GPUs include Radeon RDNA 2–4 and NVIDIA.",
+                "Larp Zer0 AMD requiere Windows x64 y AVX2. Las GPU compatibles incluyen Radeon RDNA 2–4 y NVIDIA.",
+            ));
+        }
         if !project.is_external_engine() {
             return None;
         }
@@ -739,6 +754,7 @@ mod unified_tests {
         app.catalog_loaded = true;
         let native = release("larp-windows-amd-FULL.zip");
         app.larp_city_releases = vec![native.clone()];
+        app.larp_zero_releases = vec![release("larp-Zer0-AMD-1.0.0.zip")];
         app.larp_amd_releases = vec![native.clone()];
         app.larp_neo_releases = vec![GithubRelease {
             prerelease: true,

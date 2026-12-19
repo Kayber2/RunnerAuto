@@ -17,7 +17,7 @@ O documento também registra a versão do RunnerAuto e a data RFC 3339 da export
 
 O JSON inclui somente opções suportadas pelo sistema de preset do projeto. Ele não inclui executáveis, saves, diretórios locais, caminhos de jogos, credenciais ou arquivos originais do jogo.
 
-- LarpCity, LarpCity Neo e Larp AMD: todas as opções catalogadas pelo Editor de Configurações, inclusive `borderless` (modo janela), `frame_generation`, `frame_generator`, `frame_rate` (limite de FPS), `upscaler`, `upscaler_mode`, `upscaler_sharpening` e as opções de controles, HUD, memória, quadros, qualidade, sombras e texturas. Também são incluídas as opções personalizadas desconhecidas que já constam no `settings.ini`; cada item recebe sua categoria e o JSON inclui a contagem por categoria. Caminhos locais, como diretório de cache personalizado, são omitidos ou redefinidos para o padrão.
+- LarpCity, LarpCity Neo, Larp AMD e Larp Zer0 AMD: todas as opções catalogadas pelo Editor de Configurações, inclusive `borderless` (modo janela), `frame_generation`, `frame_generator`, `frame_rate` (limite de FPS), `upscaler`, `upscaler_mode`, `upscaler_sharpening` e as opções de controles, HUD, memória, quadros, qualidade, sombras e texturas. Também são incluídas as opções personalizadas desconhecidas que já constam no `settings.ini`; cada item recebe sua categoria e o JSON inclui a contagem por categoria. Caminhos locais, como diretório de cache personalizado, são omitidos ou redefinidos para o padrão.
 - MiniXS e VODKA: perfil de motor mantido pelo RunnerAuto (console, upscaler e limite de FPS).
 - Sherex AMD: opções gráficas reconhecidas do perfil Sherex.
 - JAXE: seletor de perfil Series S/X atualmente exposto pelo RunnerAuto.

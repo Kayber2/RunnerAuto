@@ -2,7 +2,7 @@
 
 [Português (Brasil)](FEATURES.md) · **English (United States)** · [Español (España)](FEATURES_ES.md)
 
-**Version 1.1.0 · Open-source desktop application · Rust · MIT**
+**Version 1.2.0 · Open-source desktop application · Rust · MIT**
 
 RunnerAuto brings together the discovery, installation, updating, configuration and launching of game projects. Its goal is to simplify tasks that would otherwise require manual downloads, editing configuration files and using multiple standalone launchers.
 
@@ -12,7 +12,7 @@ RunnerAuto brings together the discovery, installation, updating, configuration 
 
 | Area | What RunnerAuto offers |
 | --- | --- |
-| Catalog | Ten integrated projects, release selection and hardware filters |
+| Catalog | Eleven integrated projects, release selection and hardware filters |
 | Installation | Downloads, extraction, integrity validation and file organization |
 | Local library | Installation management, launching, presets, saves and cache |
 | Graphics settings | Quick profiles and engine-specific editors |
@@ -25,7 +25,7 @@ RunnerAuto brings together the discovery, installation, updating, configuration 
 
 ## Management and recovery
 
-- Restore saves across releases by date and time; independently choose to reuse the previous cache or start clean across all ten projects. Existing backups are retained; cross-release compatibility depends on the game.
+- Restore saves across releases by date and time; independently choose to reuse the previous cache or start clean across all eleven projects. Existing backups are retained; cross-release compatibility depends on the game.
 - Check save snapshots before launch, every five minutes during play and at session end; skip unchanged data and record results in `save-backup.log`.
 - Separate backups into `Backup/Save` and `Backup/Preset` by GPU, project and release; migrate without merging conflicting snapshots.
 - Sort projects by storage usage and report Cache, Game Cache, Data, Project, Logs, Download and Backup separately.
@@ -62,6 +62,7 @@ RunnerAuto brings together the discovery, installation, updating, configuration 
 | --- | --- | --- |
 | LarpCity | AMD / NVIDIA; platform variants according to releases | Larp-family installation, configuration and execution |
 | LarpCity Neo | AMD / NVIDIA, depending on published packages | Independent, experimental integration |
+| [Larp Zer0 AMD](https://github.com/Gatewayzero/larp-zer0-amd/releases) | Windows x64 · AVX2 · Radeon RDNA 2–4 / NVIDIA | Gatewayzero · Series S/X · FSR · XeSS · DLSS |
 | Larp AMD | AMD Radeon | Larp-family installation, configuration and execution |
 | MiniXS | Windows x64 · AMD / NVIDIA | Direct `MiniXS.exe` engine |
 | VODKA | Windows x64 · NVIDIA; experimental AMD RDNA2+; Intel Arc path present in code | Direct `vodka.exe` engine; requires AVX2 |
@@ -103,6 +104,7 @@ The SHA-256 badge confirms comparison with the published package hash at install
 
 ## 5. Graphics profiles and preset editors
 
+- On native Larp projects, Sport uses medium shadows, reflections, water and global illumination, one level lower textures and balanced scaling with active FSR or DLSS. It preserves draw distance.
 - **Smart Performance Profiles** — Default resets window, upscaling, generator, multiplier, FPS cap and managed quality. Resolution and Series S/X stay unchanged. Custom saves the last manual settings when you switch profiles. Sport, Normal and Quality adjust detail and the scale of an active compatible upscaler.
 - Sherex AMD with FSR allows 3x/4x according to the catalog. Experimental 120 FPS limit for Sherex AMD, VODKA, KOVAK and SHADDER.
 - Profiles are identified from the native INI, not a global preference; no automatic application at launch. Unique backups before editing existing files, synchronized temporary writes, conflict checks and blocking during operations or advanced editing.
@@ -149,7 +151,7 @@ Preset JSON files do not include executables, games, saves, credentials or local
 The **VERSIONS** history shows the current release and local alternatives for the same project and GPU. Select a version and confirm to switch.
 
 - MiniXS, VODKA, Sherex AMD, JAXE, Project-Kovak and SHADDER can switch between managed folders with matching manifests and executables. The previous folder and version-specific data are preserved. Reinstalling the same release reuses its folder. Older duplicates are never automatically deleted.
-- LarpCity, LarpCity Neo and Larp AMD use local snapshots with SHA-256 manifests. Restoration verifies files and preserves recognized user data.
+- LarpCity, LarpCity Neo, Larp AMD and Larp Zer0 AMD use local snapshots with SHA-256 manifests. Restoration verifies files and preserves recognized user data.
 - Switching is blocked during gameplay or another operation. Keep independent backups. Save compatibility across versions is not guaranteed.
 
 ### Updating RunnerAuto itself
@@ -247,7 +249,7 @@ Diagnostics use observable application data and do not promise automatic identif
 
 ## 12. Source architecture and maintenance
 
-- `port_manager.rs`: common source and adapter registry for all ten projects, release queries, installation detection and shared installation worker; retains existing record formats and SDK/runtime preparation. Full update and rollback lifecycle unification remains incremental.
+- `port_manager.rs`: common source and adapter registry for all eleven projects, release queries, installation detection and shared installation worker; retains existing record formats and SDK/runtime preparation. Full update and rollback lifecycle unification remains incremental.
 - Rust code with modular integrations, a central project registry and engine adapters.
 - Downloads, installation and other heavy tasks run on worker threads in implemented workflows.
 - JSON localization catalogs loaded on demand by language, validated in `build.rs`.

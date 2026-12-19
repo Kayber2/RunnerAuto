@@ -7,6 +7,7 @@ A integração e a disponibilidade dependem das releases publicadas pelos manten
 | LarpCity (`larpcity/larp`) | Windows AMD/NVIDIA; Linux/Proton quando o upstream publicar um pacote correspondente | Edição principal. |
 | LarpCity Neo (`larpcity/larpcity-neo`) | Windows AMD/NVIDIA conforme assets publicados | Experimental, instalada separadamente do LarpCity principal. |
 | LARP AMD (`iceboerg00/larp-amd`) | AMD Radeon conforme release | Fork independente com seus próprios termos e changelog. |
+| [Larp Zer0 AMD](https://github.com/Gatewayzero/larp-zer0-amd/releases) | Windows x64 · AVX2 · Radeon RDNA 2–4 / NVIDIA | Gatewayzero. ZIP oficial com Agility SDK, FSR, XeSS e modelos DLSS. Os recursos dependem da GPU e do driver. |
 | MiniXS (`Androtim/MiniXS`) | Windows x64, AMD e NVIDIA | Consulta as releases oficiais e baixa automaticamente o asset `MiniXS.exe`; MiniXS-Launcher é complementar. |
 | VODKA (`skuza-oss/vodka`) | Windows x64, NVIDIA ou AMD Radeon RDNA2+ experimental; CPU AVX2 obrigatória | Usa `vodka.exe` e o asset `vodka-win64.zip`; aplica FPS, DLSS em NVIDIA ou FSR em AMD no `settings.ini`. Em AMD, somente releases estáveis v0.7.0+ são listadas. |
 | [VODKA RDNA](https://github.com/VGLALALA/vodka-rdna/releases) | Windows x64 · AMD Radeon RDNA2+ · AVX2 | VGLALALA · `vodka-rdna-win64.zip` · FSR · Agility SDK 1.620.2 |

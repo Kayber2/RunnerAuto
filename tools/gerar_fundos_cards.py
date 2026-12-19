@@ -143,3 +143,11 @@ for a,b,w,c,opacity in [
     ((399,394),(507,250),16,"8c153d",.66)]:
     img = stripe(img,a,b,w,c,opacity,halo=.32)
 save("vodka_rdna",img)
+
+# Larp Zer0 AMD
+img = vertical([(0, "42221a"), (.55, "1c1416"), (1, "100f19")])
+img = blend(img, "cd4b10", glow(W, 20, 340, 235) * .6)
+for offset, width, color in [(0, 32, "ef5316"), (51, 7, "ffa552"), (89, 14, "99320d")]:
+    img = stripe(img, (-15, 178+offset), (130+offset, -14), width, color, .86, halo=.32)
+    img = stripe(img, (333-offset, 396), (507, 140-offset), width, color, .82, halo=.31)
+save("larp_zer0_amd", img)

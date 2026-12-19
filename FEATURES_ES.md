@@ -2,7 +2,7 @@
 
 [Português (Brasil)](FEATURES.md) · [English (United States)](FEATURES_EN.md) · **Español (España)**
 
-**Versión 1.1.0 · Aplicación de escritorio de código abierto · Rust · MIT**
+**Versión 1.2.0 · Aplicación de escritorio de código abierto · Rust · MIT**
 
 RunnerAuto centraliza el descubrimiento, la instalación, la actualización, la configuración y la ejecución de proyectos de juegos. Su objetivo es simplificar tareas que normalmente requieren descargas manuales, edición de archivos de configuración y el uso de varios lanzadores independientes.
 
@@ -12,7 +12,7 @@ RunnerAuto centraliza el descubrimiento, la instalación, la actualización, la 
 
 | Área | Qué ofrece RunnerAuto |
 | --- | --- |
-| Catálogo | Diez proyectos integrados, selección de versiones y filtros de hardware |
+| Catálogo | Once proyectos integrados, selección de versiones y filtros de hardware |
 | Instalación | Descargas, extracción, validación de integridad y organización de archivos |
 | Biblioteca local | Gestión de instalaciones, ejecución, perfiles, partidas guardadas y caché |
 | Configuración gráfica | Perfiles rápidos y editores específicos de cada motor |
@@ -25,7 +25,7 @@ RunnerAuto centraliza el descubrimiento, la instalación, la actualización, la 
 
 ## Gestión y recuperación
 
-- Recuperación de partidas entre versiones por fecha y hora; elección independiente entre reutilizar la caché anterior o empezar con una caché limpia en los diez proyectos. Se conservan las copias existentes; la compatibilidad depende del juego.
+- Recuperación de partidas entre versiones por fecha y hora; elección independiente entre reutilizar la caché anterior o empezar con una caché limpia en los once proyectos. Se conservan las copias existentes; la compatibilidad depende del juego.
 - Verificación de copias antes de jugar, cada cinco minutos durante la sesión y al finalizar; se omiten datos sin cambios y se registran resultados en `save-backup.log`.
 - Copias separadas en `Backup/Save` y `Backup/Preset` por GPU, proyecto y versión; migración sin fusionar copias en conflicto.
 - Ordenación por espacio utilizado y categorías Cache, Game Cache, Data, Project, Logs, Download y Backup.
@@ -62,6 +62,7 @@ RunnerAuto centraliza el descubrimiento, la instalación, la actualización, la 
 | --- | --- | --- |
 | LarpCity | AMD / NVIDIA; variantes por sistema según las versiones | Instalación, configuración y ejecución de la familia Larp |
 | LarpCity Neo | AMD / NVIDIA, según los paquetes publicados | Integración experimental e independiente |
+| [Larp Zer0 AMD](https://github.com/Gatewayzero/larp-zer0-amd/releases) | Windows x64 · AVX2 · Radeon RDNA 2–4 / NVIDIA | Gatewayzero · Series S/X · FSR · XeSS · DLSS |
 | Larp AMD | AMD Radeon | Instalación, configuración y ejecución de la familia Larp |
 | MiniXS | Windows x64 · AMD / NVIDIA | Motor directo `MiniXS.exe` |
 | VODKA | Windows x64 · NVIDIA; AMD RDNA2+ experimental; vía Intel Arc prevista en el código | Motor directo `vodka.exe`; requiere AVX2 |
@@ -103,6 +104,7 @@ El distintivo SHA-256 confirma la comparación con el hash publicado del paquete
 
 ## 5. Perfiles gráficos y editores de presets
 
+- En los proyectos Larp nativos, Sport usa sombras, reflejos, agua e iluminación global en medio, texturas un nivel por debajo y escala equilibrada con FSR o DLSS activo. Conserva la distancia de visión.
 - **Smart Performance Profiles** — Predeterminado restablece ventana, reescalado, generador, multiplicador, límite de FPS y calidad gestionada. Conserva resolución y Series S/X. Personalizado guarda el último ajuste manual al cambiar de perfil. Sport, Normal y Quality ajustan detalles y la escala de un reescalador compatible activo.
 - Sherex AMD con FSR permite 3x/4x según el catálogo. Límite experimental de 120 FPS en Sherex AMD, VODKA, KOVAK y SHADDER.
 - El perfil se identifica a partir del INI nativo, no de una preferencia global; no se aplica automáticamente al iniciar el juego. Copias únicas antes de modificar archivos existentes, escritura temporal sincronizada, comprobación de conflictos y bloqueo durante operaciones o edición avanzada.
@@ -149,7 +151,7 @@ Los JSON de perfiles no incluyen ejecutables, juegos, partidas guardadas, creden
 El historial en **VERSIONES** muestra la versión actual y las alternativas locales del mismo proyecto y GPU. Selecciona una versión y confirma el cambio.
 
 - MiniXS, VODKA, Sherex AMD, JAXE, Project-Kovak y SHADDER permiten alternar entre carpetas administradas con manifiesto y ejecutable compatibles. Se conservan la carpeta anterior y los datos específicos de cada versión. La reinstalación de la misma versión reutiliza su carpeta. Los duplicados anteriores no se eliminan automáticamente.
-- LarpCity, LarpCity Neo y Larp AMD utilizan copias locales con manifiesto SHA-256. La restauración verifica los archivos y conserva los datos de usuario reconocidos.
+- LarpCity, LarpCity Neo, Larp AMD y Larp Zer0 AMD utilizan copias locales con manifiesto SHA-256. La restauración verifica los archivos y conserva los datos de usuario reconocidos.
 - Los cambios se bloquean durante el juego u otra operación. Mantén copias independientes. No se garantiza la compatibilidad entre partidas de versiones distintas.
 
 ### Actualización de la propia aplicación
@@ -247,7 +249,7 @@ El diagnóstico utiliza los datos observables por la aplicación y no promete id
 
 ## 12. Arquitectura y mantenimiento del código fuente
 
-- `port_manager.rs`: registro común de fuentes y adaptadores de los diez proyectos, consulta de versiones, detección de instalaciones e hilo de instalación compartido; conserva los formatos de registro y la preparación de SDK y runtimes existentes. La unificación completa del ciclo de actualización y reversión sigue siendo incremental.
+- `port_manager.rs`: registro común de fuentes y adaptadores de los once proyectos, consulta de versiones, detección de instalaciones e hilo de instalación compartido; conserva los formatos de registro y la preparación de SDK y runtimes existentes. La unificación completa del ciclo de actualización y reversión sigue siendo incremental.
 - Código Rust con integraciones modulares, registro central de proyectos y adaptadores de motores.
 - Descargas, instalaciones y otras tareas pesadas en hilos de trabajo en los flujos implementados.
 - Catálogos JSON de localización cargados por idioma bajo demanda, con validación en `build.rs`.

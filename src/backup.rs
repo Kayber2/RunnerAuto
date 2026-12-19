@@ -4,7 +4,7 @@ use anyhow::{Context, Result};
 use std::{fs, path::{Path, PathBuf}};
 
 pub fn dir_for(r: &Installation) -> PathBuf {
-    let name = format!("{}-{}", match r.project { crate::ProjectKind::LarpAmd => "larp-amd", crate::ProjectKind::LarpCity => "larpcity", crate::ProjectKind::LarpNeo => "larpcity-neo" }, r.version.trim_start_matches('v'));
+    let name = format!("{}-{}", match r.project { crate::ProjectKind::LarpZero => "larp-zer0-amd", crate::ProjectKind::LarpAmd => "larp-amd", crate::ProjectKind::LarpCity => "larpcity", crate::ProjectKind::LarpNeo => "larpcity-neo" }, r.version.trim_start_matches('v'));
     { let target = crate::storage_layout::release_dir(&r.install_root, crate::storage_layout::PRESET_BACKUPS, r.gpu, r.project.slug(), &r.version);
     let legacy = r.install_root.join(crate::storage_layout::PRESET_BACKUPS).join(ops::safe_filename(&name));
     if !target.exists() {

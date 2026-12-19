@@ -176,7 +176,7 @@ mod tests {
 
     #[test]
     fn documented_vram_profiles_cover_projects_with_upstream_guidance() {
-        for project in ["larpcity", "larpcity_neo", "larp_amd", "minixs", "jaxe", "shadder"] {
+        for project in ["larpcity", "larpcity_neo", "larp_amd", "larp_zer0_amd", "minixs", "jaxe", "shadder"] {
             assert!(has_documented_memory_profile(project), "missing documented profile for {project}");
         }
         // Não cria requisitos por inferência quando o upstream não publica perfil de memória.

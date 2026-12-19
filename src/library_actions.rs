@@ -312,6 +312,7 @@ impl RunnerAutoApp {
             let folder = integration.map(|p| p.id).unwrap_or(match record.project {
                 ProjectKind::LarpCity => "larpcity-larp",
                 ProjectKind::LarpNeo => "larpcity-neo",
+                ProjectKind::LarpZero => "gatewayzero-larp-zer0-amd",
                 ProjectKind::LarpAmd => "iceboerg00-larp-amd",
             });
             self.open_port_preset_folder(folder);

@@ -1,5 +1,20 @@
 # Histórico de alterações
 
+## [1.2.0] - 2026-12-19
+
+### Larp Zer0 AMD
+
+- O catálogo passa a ter onze projetos. O [Larp Zer0 AMD](https://github.com/Gatewayzero/larp-zer0-amd/releases), de Gatewayzero, tem cartão próprio, links oficiais e filtros para AMD e NVIDIA no Windows x64 com AVX2.
+- O instalador valida os componentes do pacote, prepara o perfil antes da primeira partida e reaproveita a pasta do jogo configurada.
+- A biblioteca integra Series S/X, presets portáteis, saves, cache, backups e retorno à versão anterior. O script original do projeto permanece intacto.
+- As referências de desempenho mostram N/A enquanto não houver uma média de FPS verificada.
+
+### Ajuste do Sport na família Larp
+
+- Sombras direcionais e locais, reflexos, água e iluminação global passam para médio. As texturas descem um nível e os outros sete ajustes de qualidade permanecem em baixo.
+- FSR ou DLSS já ativo passa a usar o modo equilibrado. O Sport preserva distância de visão, LOD, resolução, limite de FPS e geração de quadros.
+- Se o Sport anterior aparecer como Personalizado, selecione Sport novamente para aplicar o novo ajuste.
+
 ## [1.1.0] - 2026-12-18
 
 ### VODKA RDNA para AMD Radeon

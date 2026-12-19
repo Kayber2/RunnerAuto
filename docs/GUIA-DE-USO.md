@@ -2,7 +2,7 @@
 
 ## 1. Catálogo / Início
 
-Ao abrir o RunnerAuto, o catálogo consulta as versões publicadas pelos projetos integrados. A galeria permite selecionar LarpCity, LarpCity Neo, LARP AMD, MiniXS, VODKA, Sherex AMD, JAXE, Project-Kovak e SHADDER. A lista e os assets são filtrados conforme o sistema operacional, a GPU e os requisitos conhecidos de cada integração.
+Ao abrir o RunnerAuto, o catálogo consulta as versões publicadas pelos projetos integrados. A galeria permite selecionar LarpCity, LarpCity Neo, LARP AMD, Larp Zer0 AMD, MiniXS, VODKA, VODKA RDNA, Sherex AMD, JAXE, Project-Kovak e SHADDER. A lista e os assets são filtrados conforme o sistema operacional, a GPU e os requisitos conhecidos de cada integração.
 
 Selecione o projeto e a versão desejada. Leia as notas e confira o rótulo Principal/Experimental antes de instalar. Pré-releases e builds experimentais podem conter erros e não são recomendadas para todos os usuários.
 
@@ -69,3 +69,11 @@ Antes de remover ou substituir uma instalação, use Exportar Save ou a opção 
 ## 7. Notificações e diagnósticos
 
 A central de notificações registra conclusões, avisos e erros. A tela Ajuda/Diagnóstico apresenta códigos, detalhes técnicos e exportação de diagnóstico. Antes de compartilhar um log publicamente, revise-o e remova caminhos, nomes de usuário ou informações pessoais.
+
+## Larp Zer0 AMD e Sport
+
+Escolha a versão estável do Larp Zer0 AMD na tela inicial. O projeto recomenda 16 GB de VRAM e cerca de 10 GB livres para cache na primeira execução. Prefira Series S em placas com menos de 16 GB. Os ajustes de memória do motor podem reduzir ainda mais o detalhe das texturas nessas placas.
+
+Depois da instalação, o RunnerAuto usa a pasta global do jogo e prepara o perfil em `data/7952987A/settings.ini`. Selecione Sport novamente se o ajuste anterior aparecer como Personalizado. Para avaliar a mudança, compare com Normal na mesma cena com água e sombras. Mantenha a resolução, o horário e a câmera iguais. Compare o FPS sem geração de quadros, depois de aquecer o cache.
+
+Se aparecer `RA-ZER0-PACKAGE-001`, confira o componente indicado e reinstale o pacote oficial. O código `RA-ZER0-START-001` indica que o script mudou e o adaptador precisa ser revisado. O aplicativo preserva o script original.

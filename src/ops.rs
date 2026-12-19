@@ -228,6 +228,7 @@ pub fn discover_installations(root: &Path) -> Vec<Installation> {
         let Ok(bytes) = fs::read(&marker_path) else { continue; };
         let Ok(marker) = serde_json::from_slice::<serde_json::Value>(&bytes) else { continue; };
         let project = match marker.get("project").and_then(|v| v.as_str()).unwrap_or("") {
+            "Larp Zer0 AMD" => ProjectKind::LarpZero,
             "LARP AMD" | "Larp AMD" => ProjectKind::LarpAmd,
             "LarpCity" => ProjectKind::LarpCity,
             "LarpCity Neo" => ProjectKind::LarpNeo,
@@ -554,6 +555,10 @@ impl XboxMode {
 
 /// Procura `series-s.bat` / `series-x.bat` (ou `.cmd`) na pasta da instalação e até 4 níveis abaixo.
 pub fn find_launcher(record: &Installation, mode: XboxMode) -> Option<PathBuf> {
+    if record.project == ProjectKind::LarpZero {
+        let script = record.path.join("start.ps1");
+        return (script.is_file() && record.path.join("bin/larp.exe").is_file()).then_some(script);
+    }
     let names: Vec<String> = if cfg!(target_os = "windows") {
         vec![format!("{}.bat", mode.stem()), format!("{}.cmd", mode.stem())]
     } else {
@@ -728,6 +733,7 @@ pub fn launch_project(record: &Installation, mode: XboxMode, log_path: &Path, sh
     let work_dir = launcher.parent().unwrap_or(&record.path).to_path_buf();
 
     let line = format!("{}\r\n", game_dir.to_string_lossy());
+    let line = if record.project == ProjectKind::LarpZero && !line.is_ascii() { format!("\u{feff}{line}") } else { line };
     fs::write(record.path.join("game-dir.txt"), &line)?;
     if work_dir != record.path {
         let _ = fs::write(work_dir.join("game-dir.txt"), &line);
@@ -744,11 +750,20 @@ pub fn launch_project(record: &Installation, mode: XboxMode, log_path: &Path, sh
     #[cfg(target_os = "windows")]
     let child = {
         use std::os::windows::process::CommandExt;
-        let mut command = Command::new("cmd.exe");
+        let mut command = if record.project == ProjectKind::LarpZero {
+            if !crate::cpu_supports_avx2() { bail!("Larp Zer0 AMD: AVX2"); }
+            let system = std::env::var_os("SystemRoot").context("SystemRoot")?;
+            let mut ps = Command::new(PathBuf::from(system).join(r"System32\WindowsPowerShell\v1.0\powershell.exe"));
+            ps.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
+                .arg(crate::larp_zero::adapted(&work_dir, mode)?);
+            ps
+        } else {
+            let mut cmd = Command::new("cmd.exe");
+            cmd.raw_arg(format!("/D /S /C \"call \"{}\"\"", launcher.display()));
+            cmd
+        };
         clear_profile_environment(&mut command);
-        // `raw_arg` evita que o Rust escape as aspas e quebre caminhos com espaços.
         command
-            .raw_arg(format!("/D /S /C \"call \"{}\"\"", launcher.display()))
             .current_dir(&work_dir)
             .stdin(Stdio::null())
             .stdout(Stdio::from(log))

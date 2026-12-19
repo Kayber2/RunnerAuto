@@ -1,11 +1,11 @@
 {
   "schema_version": "1.0.0",
   "document_title": "GTA VI PC Port — Base de memória para filtros de RAM e VRAM",
-  "generated_at": "2026-12-18",
+  "generated_at": "2026-12-19",
   "language": "pt-BR",
   "scope": {
-    "description": "Inclui exclusivamente os dez projetos suportados no catálogo RunnerAuto.",
-    "project_count": 10,
+    "description": "Inclui exclusivamente os onze projetos suportados no catálogo RunnerAuto.",
+    "project_count": 11,
     "excludes_other_projects": true
   },
   "units_and_semantics": {
@@ -142,6 +142,13 @@
       "type": "upstream_hardware_profiles",
       "url": "https://git.gtahub.st/MrEikka/jaxe/releases/tag/v2026.12.11.1",
       "notes": "As notas oficiais descrevem ajustes para placas com menos de 10 GB para manter o uso de vídeo dentro de 8 GB. O perfil de 8 GB é uma referência de configuração, não requisito mínimo universal."
+    },
+    {
+      "id": "larp_zer0_amd_vram",
+      "name": "Larp Zer0 AMD — Gatewayzero",
+      "type": "upstream_hardware_profiles",
+      "url": "https://github.com/Gatewayzero/larp-zer0-amd#requirements",
+      "notes": "O autor recomenda 16 GB de VRAM e documenta ajustes automáticos para placas de 8 GB e abaixo de 16 GB. São perfis do motor, sem medição de consumo."
     }
   ],
   "projects": [
@@ -210,6 +217,27 @@
       "declared_ram_profiles_gb": [],
       "profile_evidence_source_id": "larp_amd_official_vram_profiles",
       "profile_note": "Perfis upstream: 6 GB (apertado), 8–10 GB, 12 GB e 16–32 GB. Os valores são limites inferiores das faixas de launcher, não consumo medido."
+    },
+    {
+      "id": "larp_zer0_amd",
+      "name": "Larp Zer0 AMD",
+      "repository_url": "https://github.com/Gatewayzero/larp-zer0-amd",
+      "gpu_compatibility": {
+        "amd": "documented",
+        "nvidia": "documented"
+      },
+      "vram_used_gb": null,
+      "process_ram_gb": null,
+      "evidence_status": "insufficient_data",
+      "evidence_source_id": null,
+      "metric_note": "Sem amostra de consumo verificada.",
+      "declared_vram_profiles_gb": [
+        8,
+        16
+      ],
+      "declared_ram_profiles_gb": [],
+      "profile_evidence_source_id": "larp_zer0_amd_vram",
+      "profile_note": "O autor recomenda 16 GB de VRAM e documenta ajustes automáticos para placas de 8 GB e abaixo de 16 GB. São perfis do motor, sem medição de consumo."
     },
     {
       "id": "minixs",

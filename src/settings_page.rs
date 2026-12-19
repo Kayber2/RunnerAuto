@@ -58,10 +58,10 @@ const LARPCITY_ONLY_SETTINGS: &[&str] = &[
 
 pub(crate) fn setting_supported_for_project(project: ProjectKind, key: &str) -> bool {
     if LARPCITY_FAMILY_SETTINGS.contains(&key) {
-        return matches!(project, ProjectKind::LarpCity | ProjectKind::LarpNeo);
+        return matches!(project, ProjectKind::LarpCity | ProjectKind::LarpNeo | ProjectKind::LarpZero);
     }
     if LARPCITY_ONLY_SETTINGS.contains(&key) {
-        return project == ProjectKind::LarpCity;
+        return matches!(project, ProjectKind::LarpCity | ProjectKind::LarpZero);
     }
     true
 }

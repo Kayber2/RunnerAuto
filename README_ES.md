@@ -30,7 +30,7 @@ RunnerAuto automatiza tareas repetitivas de gestión de proyectos. Consulta las 
 
 ### 1. Descargar RunnerAuto
 
-**No necesitas Rust, Cargo ni compilar el código para jugar.** Abre [Releases de RunnerAuto](https://github.com/Kayber2/RunnerAuto/releases) y consulta **Assets** de la versión 1.1.0 o de la última versión estable.
+**No necesitas Rust, Cargo ni compilar el código para jugar.** Abre [Releases de RunnerAuto](https://github.com/Kayber2/RunnerAuto/releases) y consulta **Assets** de la versión 1.2.0 o de la última versión estable.
 
 | Archivo / plataforma | Tipo | ¿Cuál elegir? |
 | --- | --- | --- |
@@ -67,7 +67,7 @@ Compatibilidad prevista (sin pruebas de ejecución): Ubuntu 24.04/26.04, Mint 22
 4. Selecciona la instalación en **Instalados** o en el catálogo. Revisa la carpeta del juego y los perfiles gráficos si es necesario.
 5. Pulsa **JUGAR**. Para finalizar una sesión gestionada, usa **STOP** cuando esté disponible o cierra el juego normalmente.
 
-¡Listo! No necesitas instalar los diez proyectos.
+¡Listo! No necesitas instalar los once proyectos.
 
 ### Demostraciones de RunnerAuto
 
@@ -109,7 +109,7 @@ Explora los perfiles de rendimiento y los ajustes gráficos disponibles para el 
 
 | Función | Qué ofrece al jugador |
 | --- | --- |
-| Catálogo de diez proyectos | Filtros por GPU/SO y releases principales o experimentales. |
+| Catálogo de once proyectos | Filtros por GPU/SO y releases principales o experimentales. |
 | Smart Filters | Filtros de VRAM, RAM, perfil del PC y requisitos. |
 | Smart Performance Profiles | Predeterminado, Sport, Normal y Quality; Personalizado se deduce de los ajustes gestionados. Conserva resolución, proveedor de escalado, generación de fotogramas, límite de FPS y modo de ventana. |
 | Smart Game Mode | Activado por defecto; diseñado para reducir la carga del lanzador durante el juego, sin garantizar mejoras de FPS ni ahorro fijo de RAM. |
@@ -130,7 +130,7 @@ Los modos inteligentes dependen del motor y la plataforma. Los cambios recientes
 
 ### Gestión y recuperación
 
-- Recuperación de partidas entre versiones por fecha y hora; elección independiente entre reutilizar la caché anterior o empezar con una caché limpia en los diez proyectos. Se conservan las copias existentes; la compatibilidad depende del juego.
+- Recuperación de partidas entre versiones por fecha y hora; elección independiente entre reutilizar la caché anterior o empezar con una caché limpia en los once proyectos. Se conservan las copias existentes; la compatibilidad depende del juego.
 - Verificación de copias antes de jugar, cada cinco minutos durante la sesión y al finalizar; se omiten datos sin cambios y se registran resultados en `save-backup.log`.
 - Copias separadas en `Backup/Save` y `Backup/Preset` por GPU, proyecto y versión; migración sin fusionar copias en conflicto.
 - Ordenación por espacio utilizado y categorías Cache, Game Cache, Data, Project, Logs, Download y Backup.
@@ -146,6 +146,7 @@ Los modos inteligentes dependen del motor y la plataforma. Los cambios recientes
 | --- | --- |
 | LarpCity | AMD / NVIDIA; plataformas según releases. |
 | LarpCity Neo | AMD / NVIDIA según paquete; experimental. |
+| [Larp Zer0 AMD](https://github.com/Gatewayzero/larp-zer0-amd/releases) | Windows x64 · AVX2 · Radeon RDNA 2–4 / NVIDIA |
 | Larp AMD | AMD Radeon. |
 | MiniXS | Windows x64 · AMD / NVIDIA. |
 | VODKA | Windows x64 · NVIDIA RTX y CPU AVX2; otras rutas experimentales/no confirmadas. |
@@ -175,7 +176,7 @@ La disponibilidad, el escalado y las funciones gráficas dependen del motor, GPU
 
 ### Arquitectura e ingeniería
 
-El núcleo compartido coordina el registro de proyectos, descubrimiento de versiones, detección de instalaciones, comprobación previa del destino y distribución de tareas de instalación. Las descargas, integridad y extracción utilizan servicios comunes. Los adaptadores mantienen los SDK, runtimes, configuración y ejecución específicos. Los diez proyectos comparten el panel Versiones y la lista de instalaciones.
+El núcleo compartido coordina el registro de proyectos, descubrimiento de versiones, detección de instalaciones, comprobación previa del destino y distribución de tareas de instalación. Las descargas, integridad y extracción utilizan servicios comunes. Los adaptadores mantienen los SDK, runtimes, configuración y ejecución específicos. Los once proyectos comparten el panel Versiones y la lista de instalaciones.
 
 ![Arquitectura de RunnerAuto](assets/SystemArchitectureEngineering-v1.0-es.webp)
 
