@@ -1,26 +1,26 @@
 {
     "schema_version":  1,
-    "tag_name":  "v1.3.2",
-    "published_at":  "2026-12-19T10:24:18Z",
+    "tag_name":  "v1.3.3",
+    "published_at":  "2026-12-19T12:25:31Z",
     "prerelease":  false,
     "assets":  [
                    {
-                       "browser_download_url":  "https://github.com/Kayber2/RunnerAuto/releases/download/v1.3.2/RunnerAuto-setup-x64.exe",
+                       "browser_download_url":  "https://github.com/Kayber2/RunnerAuto/releases/download/v1.3.3/RunnerAuto-setup-x64.exe",
                        "name":  "RunnerAuto-setup-x64.exe",
-                       "digest":  "sha256:3c05b785a84d97fc26f285bec7e8ac5a9f7d2d2c2254af96f2a705a21ae91ff6",
-                       "size":  19759460
+                       "digest":  "sha256:a4dab571414a2f2a4a338002c8425f8ade5ca5c6643983942b273fa50f4e08de",
+                       "size":  19777484
                    },
                    {
-                       "browser_download_url":  "https://github.com/Kayber2/RunnerAuto/releases/download/v1.3.2/RunnerAuto-portable.exe",
+                       "browser_download_url":  "https://github.com/Kayber2/RunnerAuto/releases/download/v1.3.3/RunnerAuto-portable.exe",
                        "name":  "RunnerAuto-portable.exe",
-                       "digest":  "sha256:d86ddf502aee3cb17b0ad09ea5768579ff188af9f2daf59029eed7e018a74bea",
-                       "size":  37645312
+                       "digest":  "sha256:b4b85c667b9542d48e940b2539e837698fa17512fc9a4e5153b37732c37f438e",
+                       "size":  37740544
                    },
                    {
-                       "browser_download_url":  "https://github.com/Kayber2/RunnerAuto/releases/download/v1.3.2/RunnerAuto-linux-x86_64",
+                       "browser_download_url":  "https://github.com/Kayber2/RunnerAuto/releases/download/v1.3.3/RunnerAuto-linux-x86_64",
                        "name":  "RunnerAuto-linux-x86_64",
-                       "digest":  "sha256:f3630e7706e9385ce256b642947e6b54c64b2fc7ea466e0e0778d8c547ed9861",
-                       "size":  42715120
+                       "digest":  "sha256:b6352ae95ef28950d43356c82f4dd886bcf90f6b94c90a9adf3188dd12791734",
+                       "size":  42808816
                    }
                ]
 }
