@@ -1,20 +1,20 @@
 {
     "schema_version":  1,
-    "tag_name":  "v1.3.5",
-    "published_at":  "2026-12-19T22:48:24Z",
+    "tag_name":  "v1.3.6",
+    "published_at":  "2026-12-20T03:54:48Z",
     "prerelease":  false,
     "assets":  [
                    {
-                       "browser_download_url":  "https://github.com/Kayber2/RunnerAuto/releases/download/v1.3.5/RunnerAuto-setup-x64.exe",
+                       "browser_download_url":  "https://github.com/Kayber2/RunnerAuto/releases/download/v1.3.6/RunnerAuto-setup-x64.exe",
                        "name":  "RunnerAuto-setup-x64.exe",
-                       "digest":  "sha256:39e5993c8cdbd8e6f6c77b8815f405377a5227a3bf20aadd918bc656a6629aa4",
-                       "size":  20065841
+                       "digest":  "sha256:3de7ac52196e330e2144371adb4975fe8e5348aa05c8a0095f77da8f14dbdcd3",
+                       "size":  20162089
                    },
                    {
-                       "browser_download_url":  "https://github.com/Kayber2/RunnerAuto/releases/download/v1.3.5/RunnerAuto-linux-x86_64",
-                       "name":  "RunnerAuto-linux-x86_64",
-                       "digest":  "sha256:18cb9aae1cc7196b44792935b1b9024266bd4fc8f2b580159a75fede14def117",
-                       "size":  42980880
+                       "browser_download_url":  "https://github.com/Kayber2/RunnerAuto/releases/download/v1.3.6/RunnerAuto-linux-x86_64-Experimental",
+                       "name":  "RunnerAuto-linux-x86_64-Experimental",
+                       "digest":  "sha256:d908754dee9593f14dd41538dc7337961ad59ad9fe15e84ae797cdf29e280132",
+                       "size":  43408408
                    }
                ]
 }
