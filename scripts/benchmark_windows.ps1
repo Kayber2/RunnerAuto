@@ -36,7 +36,7 @@ while ($clock.Elapsed.TotalSeconds -lt $Seconds) {
         foreach ($item in $snapshot) {
             $id = [int]$item.ProcessId
             if ($included.ContainsKey($id) -or ($ExcludePid -contains $id)) { continue }
-            if ($included.ContainsKey([int]$item.ParentProcessId) -and ($helperNames -contains $item.Name)) {
+            if ($included.ContainsKey([int]$item.ParentProcessId) -and (($helperNames -contains $item.Name) -or ($item.Name -like 'PresentMon*.exe'))) {
                 $included[$id] = $true; $added = $true
             }
         }
@@ -91,4 +91,4 @@ $processCsv = Join-Path $OutputDirectory "$Scenario-$Mode-$stamp-processes.csv"
 $processRows | Export-Csv -Path $processCsv -NoTypeInformation -Encoding UTF8
 Write-Host "Samples: $csv"
 Write-Host "Per-process samples: $processCsv"
-Write-Warning 'Helper totals are an estimate of live shell descendants, not Task Manager process grouping. Detached helpers are not counted. CPU samples with process churn are omitted. Working sets may share pages.'
+Write-Warning 'Helper totals are an estimate of live shell and PresentMon descendants, not Task Manager process grouping. Detached helpers are not counted. CPU samples with process churn are omitted. Working sets may share pages.'

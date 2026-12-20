@@ -68,7 +68,7 @@ fn manifest(
             },
             620,
         ),
-        LegacyUnsupported => return Ok(None),
+        StivenLvdk | LegacyUnsupported => return Ok(None),
     }))
 }
 
@@ -399,6 +399,7 @@ mod tests {
         let root = tempfile::tempdir()?;
         for project in HomeProjectCard::ALL {
             for gpu in [GpuVendor::Amd, GpuVendor::Nvidia] {
+                if project==StivenLvdk { assert!(manifest(project,gpu)?.is_none()); continue; }
                 let (script, components, _) = manifest(project, gpu)?.unwrap();
                 assert_eq!(
                     components.split(',').any(|n| n == "XeSS"),

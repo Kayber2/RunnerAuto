@@ -14,6 +14,7 @@ struct Definition {
 }
 fn definitions(p: HomeProjectCard) -> &'static [Definition] {
     match p {
+        HomeProjectCard::StivenLvdk => include!("stiven_catalog.rs"),
         Clancy => include!("clancy_catalog.rs"),
         RadeonCity => include!("radeon_city_catalog.rs"),
         _ => &[],
@@ -21,9 +22,11 @@ fn definitions(p: HomeProjectCard) -> &'static [Definition] {
 }
 pub(super) fn quick(p: HomeProjectCard) -> &'static [external_quick::Field] {
     use std::sync::OnceLock;
+    static STIVEN: OnceLock<Vec<external_quick::Field>> = OnceLock::new();
     static CITY: OnceLock<Vec<external_quick::Field>> = OnceLock::new();
     static CLANCY: OnceLock<Vec<external_quick::Field>> = OnceLock::new();
     let cache = match p {
+        HomeProjectCard::StivenLvdk => &STIVEN,
         RadeonCity => &CITY,
         Clancy => &CLANCY,
         _ => return &[],
@@ -259,7 +262,7 @@ pub(super) fn capture(
     console: EngineConsoleMode,
 ) -> Result<serde_json::Value> {
     let ini = external_quick::read(&path(root, r)?)?;
-    let values = definitions(r.project)
+    let mut values: BTreeMap<String,String> = definitions(r.project)
         .iter()
         .filter_map(|s| {
             ini.get(s.key)
@@ -267,6 +270,14 @@ pub(super) fn capture(
                 .map(|v| (s.key.to_owned(), v))
         })
         .collect();
+    // The shared v3.9 INI ships with RTX defaults. Export the Radeon core's
+    // effective generator (bin/launch.ps1) without modifying the source INI.
+    if r.project == HomeProjectCard::StivenLvdk && r.gpu == Some(GpuVendor::Amd) {
+        values.remove("reflex");
+        if values.get("frame_generator").is_some_and(|v|v=="dlss") {
+            values.insert("frame_generator".into(),"mvfg".into());
+        }
+    }
     Ok(serde_json::to_value(Portable {
         kind: r.project.repository().into(),
         console,
@@ -484,7 +495,7 @@ mod tests {
     }
     #[test]
     fn translated_editor_catalogs() {
-        for project in [RadeonCity, Clancy] {
+        for project in [RadeonCity, Clancy, HomeProjectCard::StivenLvdk] {
             for locale in [UiLocale::PtBr, UiLocale::Es] {
                 for item in entries(project) {
                     assert!(
@@ -504,7 +515,7 @@ mod tests {
     }
     #[test]
     fn editor_roundtrips_every_choice() {
-        for p in [RadeonCity, Clancy] {
+        for p in [RadeonCity, Clancy, HomeProjectCard::StivenLvdk] {
             for e in entries(p) {
                 for value in e.options {
                     let mut ini = ini::IniFile::parse("[picture]\nunknown = safe\n");
@@ -742,7 +753,7 @@ echo TEST_LAUNCH_OK
 pub(super) fn card_art(card: HomeProjectCard) -> Option<egui::ColorImage> {
     let city = match card {
         RadeonCity => true,
-        Clancy => false,
+        Clancy | HomeProjectCard::StivenLvdk => false,
         _ => return None,
     };
     let mut img = egui::ColorImage::new([372, 278], Color32::BLACK);
@@ -751,7 +762,11 @@ pub(super) fn card_art(card: HomeProjectCard) -> Option<egui::ColorImage> {
             let u = x as f32 / 372.;
             let v = y as f32 / 278.;
             let noise = ((x * 137 + y * 269 + x * y * 13) % 43) as f32 / 43.;
-            let rgb = if city {
+            let rgb = if card == HomeProjectCard::StivenLvdk {
+                let band = ((u + v * 0.58) * 3.0).fract();
+                let glow = (1. - (band-0.5).abs()*2.).powi(6) * (u-0.5).abs()*1.8;
+                [24.+glow*214., 10.+glow*36., 22.+glow*115.]
+            } else if city {
                 let r = ((u - 0.74).powi(2) + ((v - 0.56) * 0.75).powi(2)).sqrt();
                 let light = (1. - r * 1.55).max(0.);
                 let mut col = [45. + light * 163., 13. + light * 47., 39. + light * 38.];

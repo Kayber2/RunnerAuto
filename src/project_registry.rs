@@ -29,6 +29,7 @@ pub enum SettingsAdapter {
     KovakCli,
     /// Execução direta via shadder-v10-engine.exe; os presets são ajustados no menu F10.
     ShadderRuntime,
+    StivenIni,
     ClancyIni,
     RadeonCityIni,
 }
@@ -62,6 +63,15 @@ const AMD_ONLY: &[GpuVendor] = &[GpuVendor::Amd];
 /// Intel Arc só deve ser incluída quando o projeto upstream confirmar suporte utilizável,
 /// não apenas por possuir algum backend XeSS disponível.
 pub const EXTERNAL_PROJECTS: &[ProjectIntegration] = &[
+    ProjectIntegration {
+        id:"stivenlvdk", upstream_id:"Stiven0101/StivenLVDK", project:HomeProjectCard::StivenLvdk,
+        install_folder:"StivenLVDK", executable:"vodka.exe",
+        repository:"Stiven0101/StivenLVDK", repository_url:"https://github.com/Stiven0101/StivenLVDK",
+        releases_url:"https://github.com/Stiven0101/StivenLVDK/releases",
+        alternative_releases_url:None, forgejo_sources:&[], supported_gpus:AMD_NVIDIA,
+        game_path_mode:GamePathMode::Directory, settings_adapter:SettingsAdapter::StivenIni,
+        supports_save_management:true, supports_cache_management:true, supports_preset_exchange:true,
+    },
     ProjectIntegration {
         id: "clancy", upstream_id: "ka1qux/clancy-larp", project: HomeProjectCard::Clancy,
         install_folder: "Clancy", executable: "clancy.exe",
@@ -222,6 +232,8 @@ pub fn package_name_matches(project: HomeProjectCard, name: &str) -> bool {
     let name = name.to_ascii_lowercase();
     match project {
         HomeProjectCard::RadeonCity => name == "radeoncity_0.6.0_rx7600.zip",
+        HomeProjectCard::StivenLvdk => name.strip_prefix("stivenlvdk-v").and_then(|s|s.strip_suffix(".zip"))
+            .is_some_and(|v| (2..=3).contains(&v.split('.').count()) && v.split('.').all(|n| !n.is_empty() && n.bytes().all(|b|b.is_ascii_digit()))),
         HomeProjectCard::Clancy => name.strip_prefix("clancy-").and_then(|s| s.strip_suffix(".zip")).is_some_and(|v| v.split('.').count()==3 && v.split('.').all(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))),
         HomeProjectCard::MiniXs => name == "minixs.exe",
         HomeProjectCard::VodkaRdna => name == "vodka-rdna-win64.zip",

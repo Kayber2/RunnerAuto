@@ -1,4 +1,4 @@
-//! Referências históricas mantidas em classificação separada das sessões locais.
+//! Referências de desempenho do catálogo, separadas das sessões locais.
 //!
 //! Fonte atual: `data/benchmarks.json`, embutido no executável durante a compilação.
 //! O parser aceita o mesmo JSON vindo de uma futura API (`parse_catalog`), mantendo o
@@ -95,7 +95,7 @@ mod tests {
             "Sherex AMD",
             "Jaxe",
             "Project-Kovak",
-            "Radeon City", "Clancy",
+            "Radeon City", "Clancy", "StivenLVDK",
             "SHADDER",
         ] {
             assert!(entries.iter().any(|entry| entry.name.eq_ignore_ascii_case(expected)), "projeto ausente: {expected}");
@@ -138,31 +138,4 @@ mod tests {
         assert_eq!(parsed[0].avg_fps.display(), "31.5");
         assert_eq!(parsed[0].graphics.display(), "N/A");
     }
-}
-
-// Keep the original catalog intact, including entries without a numeric FPS.
-pub(crate) fn historical_rank() -> &'static [(String, f64)] {
-    static ROWS: OnceLock<Vec<(String, f64)>> = OnceLock::new();
-    ROWS.get_or_init(|| {
-        let mut rows = Vec::new();
-        if let Ok(entries) = catalog() {
-            for entry in entries {
-                if let Ok(fps) = entry.avg_fps.display().trim().parse::<f64>() {
-                    if fps.is_finite() && fps > 0.0 {
-                        rows.push((entry.name.clone(), fps));
-                    }
-                }
-            }
-        }
-        rows.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-        rows
-    })
-}
-
-#[test]
-fn historical_rows_are_ordered_and_numeric() {
-    let rows = historical_rank();
-    assert!(!rows.is_empty());
-    assert!(rows.iter().all(|r| r.1.is_finite() && r.1 > 0.0));
-    assert!(rows.windows(2).all(|pair| pair[0].1 >= pair[1].1));
 }

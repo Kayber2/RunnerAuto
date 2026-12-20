@@ -191,7 +191,7 @@ impl RunnerAutoApp {
             && !self.game_workload_active()
             && self.save_jobs.iter().all(|j| j.is_finished());
         let (state, ready) = self.library_action_state(record, active);
-        let compatible = if matches!(project,HomeProjectCard::Clancy | HomeProjectCard::RadeonCity) {
+        let compatible = if matches!(project,HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity) {
             record.gpu==self.gpu.vendor && self.external_engine_supported(project) && engine.is_some_and(external_engine_installation_files_exist)
         } else {engine.is_none() || record.gpu == GpuVendor::Unknown || project_registry::supports_gpu(project, record.gpu)};
         let integrated = engine.is_none() || project.has_play_integration();
@@ -511,6 +511,10 @@ mod tests {
                         path: path.clone(),
                         gpu: Some(GpuVendor::Amd),
                         executable: match project {
+                            HomeProjectCard::StivenLvdk => {
+                                fs::create_dir_all(path.join("bin/larp-amd")).unwrap();
+                                integrations::stiven::core(&path,GpuVendor::Amd)
+                            }
                             HomeProjectCard::Clancy => {
                                 fs::create_dir_all(path.join("bin/shader-replace")).unwrap();
                                 path.join("bin").join(info.executable)

@@ -9,7 +9,7 @@ pub(super) struct Settings {
     payload: Value,
 }
 
-fn bases() -> &'static [Value; 4] {
+pub(super) fn bases() -> &'static [Value; 4] {
     static DATA: std::sync::OnceLock<[Value; 4]> = std::sync::OnceLock::new();
     DATA.get_or_init(|| {
         [

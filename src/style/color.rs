@@ -284,3 +284,20 @@ mod about_surface_tests {
         assert_eq!(HOME_FILTER_ACTIVE, eframe::egui::Color32::from_rgb(31, 245, 166));
     }
 }
+
+pub(crate) const PANEL_MINT: Color32 = Color32::from_rgb(19, 249, 191);
+pub(crate) const PANEL_INK: Color32 = Color32::from_rgb(4, 18, 12);
+pub(crate) const METRIC_BLUE: Color32 = Color32::from_rgb(55, 160, 255);
+pub(crate) const METRIC_PURPLE: Color32 = Color32::from_rgb(165, 115, 255);
+
+impl Palette {
+    pub(crate) fn performance(mut self) -> Self {
+        if self.dark {
+            self.success = PANEL_MINT;
+        }
+        self
+    }
+}
+
+/// StivenLVDK hardware badge, matching the upstream overlay accent.
+pub const STIVEN_PINK: Color32 = Color32::from_rgb(255, 46, 136);

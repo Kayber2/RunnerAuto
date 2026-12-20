@@ -3,6 +3,7 @@
 //! Cada projeto define como montar sua execução e, quando existe formato documentado,
 //! como aplicar seu preset. O módulo comum cuida de validação, logs e criação do processo.
 
+pub(crate) mod stiven;
 mod jaxe;
 pub(crate) mod runtimes;
 mod graphics_paths;
@@ -75,6 +76,7 @@ pub fn adapter_for(project: HomeProjectCard) -> Option<&'static dyn PortAdapter>
         HomeProjectCard::VodkaRdna => &RDNA,
         HomeProjectCard::SherexAmd => &SHEREX,
         HomeProjectCard::RadeonCity => &city_clancy::Direct(HomeProjectCard::RadeonCity),
+        HomeProjectCard::StivenLvdk => &stiven::Adapter,
         HomeProjectCard::Clancy => &city_clancy::Direct(HomeProjectCard::Clancy),
         HomeProjectCard::Jaxe => &JAXE,
         HomeProjectCard::ProjectKovak => &KOVAK,
@@ -95,7 +97,7 @@ pub fn launch(
     if !record.executable.is_file() { bail!("O executável do projeto não existe: {}", record.executable.display()); }
     if !record.executable.starts_with(&record.path) { bail!("O executável do projeto está fora da instalação gerenciada."); }
     if !game_executable.is_file() { bail!("O executável do jogo não existe: {}", game_executable.display()); }
-    if matches!(record.project,HomeProjectCard::Clancy|HomeProjectCard::RadeonCity) {
+    if matches!(record.project,HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy|HomeProjectCard::RadeonCity) {
         anyhow::ensure!(crate::new_ports::game_file(game_executable),"RA-PORT-GAME-002 · game_scarlett_master.exe");
     }
     let game_dir = game_executable.parent().context("O executável do jogo não possui pasta-pai.")?;

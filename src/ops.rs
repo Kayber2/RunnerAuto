@@ -124,7 +124,7 @@ pub fn settings_ini_path(record: &Installation) -> PathBuf {
 
 pub(super) fn managed_data_project(record: &Installation) -> Option<&'static str> {
     let slug = save_project(record);
-    (record.id.starts_with("cli-") && matches!(slug,"JAXE"|"MiniXS"|"VODKA"|"VODKA-RDNA"|"SHADDER"|"Clancy"|"RadeonCity")).then_some(slug)
+    (record.id.starts_with("cli-") && matches!(slug,"JAXE"|"MiniXS"|"VODKA"|"VODKA-RDNA"|"SHADDER"|"StivenLVDK"|"Clancy"|"RadeonCity")).then_some(slug)
 }
 
 pub(super) fn save_project(record: &Installation) -> &'static str {
@@ -1791,7 +1791,7 @@ mod tests {
             let meta:serde_json::Value = serde_json::from_slice(&fs::read(profile.join("runnerauto-graphics-profile.json"))?)?;
             assert!(meta["active"].is_null() && meta["custom"].is_object(), "{card:?}");
         }
-        assert_eq!(seen.len(),13);
+        assert_eq!(seen.len(),HomeProjectCard::ALL.len());
         Ok(())
     }
     #[test]

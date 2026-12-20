@@ -144,7 +144,7 @@ mod tests {
                 Adapter::External(entry) => { assert_eq!(entry.project, card); assert!(integrations::adapter_for(card).is_some()); }
             }
         }
-        assert_eq!(ids.len(), 13);
+        assert_eq!(ids.len(), HomeProjectCard::ALL.len());
         assert!(port(HomeProjectCard::LegacyUnsupported).is_none());
     }
 }

@@ -255,7 +255,7 @@ fn group_label(group: &str, locale: UiLocale) -> &'static str {
         "Qualidade" => t(locale, "Qualidade", "Quality", "Calidad"),
         "Sombras" => t(locale, "Sombras", "Shadows", "Sombras"),
         "Texturas" => t(locale, "Texturas", "Textures", "Texturas"),
-        _ => t(locale,"TUDO","ALL","TODO"),
+        _ => t(locale,"TODOS","ALL","TODOS"),
     }
 }
 
@@ -418,7 +418,7 @@ impl RunnerAutoApp {
             return;
         }
         let pal = self.pal;
-        style::glow::update_group(ui.ctx(), ui.max_rect(), ui.layer_id());
+        style::glow::update_group(ui.ctx(), ui.clip_rect(), ui.layer_id());
         egui::Frame::none()
             .fill(pal.bg)
             .inner_margin(egui::Margin::same(style::SUPPORT_OUTER_MARGIN))

@@ -14,12 +14,14 @@
 >
 > RunnerAuto was originally created by **Kayber**. See the license and credits section for information about forks.
 
-## RunnerAuto 1.3.6
+## RunnerAuto 1.3.7
+
+Home now includes an infinite carousel. The catalog adds [StivenLVDK](https://github.com/Stiven0101/StivenLVDK) by Stiven Melo.
 
 > [!WARNING]
 > **The Linux version is experimental and has not yet been tested in real-world use or in-game.**
 
-**[PengVIn](https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b) 0.3.0** · PengVIn team · [GPL-3.0-or-later](LICENSES/PengVIn.txt) · [Presets](docs/PENGVIN.md)
+**[PengVIn](https://radicle.network/nodes/iris.radicle.network/rad%3Az2K8fticzSEZb5PF9YDFk2GHY3V3b) 0.3.0** · PengVIn team · [GPL-3.0-or-later](LICENSES/PengVIn.txt) · [Presets](docs/PENGVIN.md)
 
 On Linux, link a local executable from Home or Installed. Edit the preset in RunnerAuto and import the TOML in PengVIn.
 
@@ -86,7 +88,7 @@ Expected compatibility (not runtime-tested): Ubuntu 24.04/26.04, Mint 22.x, Debi
 4. Select the installation under **Installed** or in the catalog. Review **Game Directory** and graphics presets if needed.
 5. Click **PLAY**. To end a managed session, use **STOP** when available or close the game normally.
 
-You're ready! You do not need to install all thirteen projects. RunnerAuto does not supply original game files.
+You're ready! You do not need to install all fourteen projects. RunnerAuto does not supply original game files.
 
 ### RunnerAuto demos
 
@@ -128,7 +130,7 @@ Explore performance profiles and graphics settings available for the selected en
 
 | Feature | What it offers players |
 | --- | --- |
-| Thirteen-project catalog | GPU/OS filtering, main and experimental releases. |
+| Fourteen-project catalog | GPU/OS filtering, main and experimental releases. |
 | Smart Filters | VRAM, RAM, PC profile and hardware requirement filters. |
 | Smart Performance Profiles | Default, Sport, Normal and Quality; Custom is inferred from managed settings. Preserves resolution, upscaler provider, Frame Generation, frame cap and window mode. |
 | Smart Game Mode | Enabled by default; designed to reduce launcher workload during games, without a guaranteed FPS gain or fixed RAM saving. |
@@ -149,7 +151,7 @@ Smart modes depend on the engine and platform. Recent changes reflect documentat
 
 ### Management and recovery
 
-- Restore saves across releases by date and time; independently choose to reuse the previous cache or start clean across all thirteen projects. Existing backups are retained; cross-release compatibility depends on the game.
+- Restore saves across releases by date and time; independently choose to reuse the previous cache or start clean across all fourteen projects. Existing backups are retained; cross-release compatibility depends on the game.
 - Check save snapshots before launch, every five minutes during play and at session end; skip unchanged data and record results in `save-backup.log`.
 - Separate backups into `Backup/Save` and `Backup/Preset` by GPU, project and release; migrate without merging conflicting snapshots.
 - Sort projects by storage usage and report Cache, Game Cache, Data, Project, Logs, Download and Backup separately.
@@ -175,6 +177,8 @@ Smart modes depend on the engine and platform. Recent changes reflect documentat
 | [Project-Kovak](https://git.gtahub.st/github/wagnur--Project-Kovak) | Windows x64 · NVIDIA / AMD; experimental Radeon. |
 | [Radeon City](https://github.com/Motatech2009/RadeonCity/releases) | Windows x64 · AMD Radeon |
 | [Clancy](https://github.com/ka1qux/clancy-larp/releases) | Windows x64 · AMD / NVIDIA / Intel Arc |
+| [StivenLVDK](https://github.com/Stiven0101/StivenLVDK) | Windows x64 · NVIDIA RTX / AMD experimental |
+| [PengVIn](https://radicle.network/nodes/iris.radicle.network/rad%3Az2K8fticzSEZb5PF9YDFk2GHY3V3b) | Linux x86_64 · TOML |
 | [SHADDER](https://github.com/shadder6/SHADDER) | Windows x64 · AMD / NVIDIA, depending on release. |
 
 Package availability, upscaling and graphics features depend on the engine release, GPU and drivers. See [Projects and compatibility](docs/PORTS-E-COMPATIBILIDADE.md).
@@ -197,7 +201,7 @@ Package availability, upscaling and graphics features depend on the engine relea
 
 ### System architecture and engineering
 
-The shared core coordinates project registration, release discovery, installation detection, destination preflight and installation worker dispatch. Downloads, integrity and extraction use common services. Adapters retain engine-specific SDKs, runtimes, configuration and launch. All thirteen projects share the Versions panel and the installed projects list.
+The shared core coordinates project registration, release discovery, installation detection, destination preflight and installation worker dispatch. Downloads, integrity and extraction use common services. Adapters retain engine-specific SDKs, runtimes, configuration and launch. All fourteen projects share the Versions panel and the installed projects list.
 
 ![RunnerAuto system architecture](assets/SystemArchitectureEngineering-v1.0.webp)
 
@@ -244,6 +248,9 @@ For Linux x86_64, run `bash build_linux.sh --install-deps` (Ubuntu/Debian) and `
 Fork the repository, create a branch, run tests, describe changes and open a pull request. Update all three locales and relevant documentation when changing strings. Preserve existing installations and test GPU filtering, offline mode, downloads, integrity, presets, saves and window lifecycle. Do not include original game files, secrets or unauthorized third-party binaries.
 
 ### Open source, author and credits
+
+- [PengVIn](https://radicle.network/nodes/iris.radicle.network/rad%3Az2K8fticzSEZb5PF9YDFk2GHY3V3b) — **PengVIn team** · [GPL-3.0-or-later](LICENSES/PengVIn.txt)
+- [StivenLVDK](https://github.com/Stiven0101/StivenLVDK) — **Stiven Melo** ([Stiven0101](https://github.com/Stiven0101)) · [GPL-3.0](LICENSES/StivenLVDK.txt) · [Releases](https://github.com/Stiven0101/StivenLVDK/releases)
 
 Original RunnerAuto code is distributed under the **MIT License**. The original author is **Kayber**.
 

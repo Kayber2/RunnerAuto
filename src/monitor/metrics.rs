@@ -204,3 +204,23 @@ mod tests {
         assert!(s.metrics().fps_max.is_none() && s.metrics().fps_1_percent_low.is_none());
     }
 }
+
+#[cfg(test)]
+#[test]
+fn replay_frame_samples() {
+    let mut feed=Feed::default();
+    feed.allowed.insert(77);
+    feed.line("Application,ProcessID,SwapChainAddress,MsBetweenPresents");
+    let seconds=std::env::var("RUNNERAUTO_REPLAY_SECONDS").ok()
+        .and_then(|v|v.parse::<u64>().ok()).unwrap_or(2).clamp(2,86400);
+    for second in 1..=seconds {
+        for _ in 0..60 {
+            feed.line(std::hint::black_box("game.exe,77,0x1,16.66667"));
+            feed.line(std::hint::black_box("other.exe,11,0x2,16.66667"));
+        }
+        let (pid,m,_)=feed.sample().unwrap();
+        assert_eq!(pid,77);
+        assert_eq!(m.intervals,second*60);
+        assert!((m.fps_average.unwrap()-60.).abs()<0.01);
+    }
+}

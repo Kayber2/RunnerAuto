@@ -14,7 +14,9 @@ O projeto local é separado do catálogo de downloads. O pacote não define um i
 
 ## Adaptação aos 13 projetos
 
-No seletor de preset gráfico, as quatro opções PengVIn usam somente valores aceitos pelo adaptador do projeto atual. A qualidade de textura média corresponde a um nível abaixo e a alta à textura integral. O mapeamento experimental inclui sombras solares para direcionais, qualidade gráfica com chaves equivalentes e escala de desenho de 100% quando disponível. A opção própria rc_draw_scale tem prioridade. Alguns motores podem receber os mesmos valores nos quatro perfis. Não se escreve TOML nesses projetos. Resolução, geração de quadros, upscaler, limite de FPS e console permanecem sob controle do motor. A adaptação não garante equivalência visual ou de desempenho.
+O seletor oferece Series S Exp, Series X Exp, PS5 Exp e PS5 Pro Exp. São adaptações para PC. As opções experimentais podem gravar chaves da seção untested. O contador compara os 68 campos com o catálogo do projeto. Uma chave aceita pelo catálogo pode ser ignorada pelo motor. Confira a [matriz de testes](VALIDACAO-1.3.7.md).
+
+O aplicativo preserva a resolução e tenta aplicar 30 FPS, geração XeSS 2× e upscaling FSR ou DLSS compatível. O modo solicitado é Equilibrado no Series S e Qualidade nos demais. Nativo usa escala de 100% com um provedor compatível. Os presets gráficos, inclusive Padrão e Original, solicitam XeSS 2×. LarpCity, LarpNeo e MiniXS usam FSR 2×. Personalizada restaura os ajustes manuais. As tabelas originais do PengVIn permanecem disponíveis na pasta data/pengvin.
 
 ## Procedência
 

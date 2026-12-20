@@ -2,7 +2,11 @@
 
 [Português (Brasil)](FEATURES.md) · **English (United States)** · [Español (España)](FEATURES_ES.md)
 
-**Version 1.3.0 · Open-source desktop application · Rust · MIT**
+**Version 1.3.7 · Open-source desktop application · Rust · MIT**
+
+Home now includes an infinite carousel. The catalog adds StivenLVDK by Stiven Melo. Select a project with the arrows, wheel, drag gesture or segments. With the card focused, Home and End jump to the ends and Space toggles autoplay. Choose the simple gallery or change the interval in Preferences. Autoplay defaults to off with a 2.8 s interval.
+
+**[StivenLVDK](https://github.com/Stiven0101/StivenLVDK)** · Windows x64 · NVIDIA RTX / AMD experimental. Use the full release package. The integration uses bundled SDKs and the editor writes only documented options in `data/7952987A/settings.ini`.
 
 RunnerAuto brings together the discovery, installation, updating, configuration and launching of game projects. Its goal is to simplify tasks that would otherwise require manual downloads, editing configuration files and using multiple standalone launchers.
 
@@ -12,7 +16,7 @@ RunnerAuto brings together the discovery, installation, updating, configuration 
 
 | Area | What RunnerAuto offers |
 | --- | --- |
-| Catalog | Thirteen integrated projects, release selection and hardware filters |
+| Catalog | Fourteen integrated projects, release selection and hardware filters |
 | Installation | Downloads, extraction, integrity validation and file organization |
 | Local library | Installation management, launching, presets, saves and cache |
 | Graphics settings | Quick profiles and engine-specific editors |
@@ -25,7 +29,7 @@ RunnerAuto brings together the discovery, installation, updating, configuration 
 
 ## Management and recovery
 
-- Restore saves across releases by date and time; independently choose to reuse the previous cache or start clean across all thirteen projects. Existing backups are retained; cross-release compatibility depends on the game.
+- Restore saves across releases by date and time; independently choose to reuse the previous cache or start clean across all fourteen projects. Existing backups are retained; cross-release compatibility depends on the game.
 - Check save snapshots before launch, every five minutes during play and at session end; skip unchanged data and record results in `save-backup.log`.
 - Separate backups into `Backup/Save` and `Backup/Preset` by GPU, project and release; migrate without merging conflicting snapshots.
 - Sort projects by storage usage and report Cache, Game Cache, Data, Project, Logs, Download and Backup separately.
@@ -72,6 +76,8 @@ RunnerAuto brings together the discovery, installation, updating, configuration 
 | Project-Kovak | Windows x64 · NVIDIA / AMD; experimental Radeon | Direct `kovak.exe` engine |
 | [Radeon City](https://github.com/Motatech2009/RadeonCity/releases) | Windows x64 · AMD Radeon | 0.6.0 · Sherex AMD 2.4.28 · FSR / XeSS |
 | [Clancy](https://github.com/ka1qux/clancy-larp/releases) | Windows x64 · AMD / NVIDIA / Intel Arc | 1.10.0 · Series S/X · Direct3D 12 |
+| [StivenLVDK](https://github.com/Stiven0101/StivenLVDK) | Windows x64 · NVIDIA RTX / AMD experimental | Stiven Melo · v3.9+ · GPL-3.0 |
+| [PengVIn](https://radicle.network/nodes/iris.radicle.network/rad%3Az2K8fticzSEZb5PF9YDFk2GHY3V3b) | Linux x86_64 · TOML | PengVIn team · GPL-3.0-or-later |
 | SHADDER | Windows x64 · AMD / NVIDIA | Direct `shadder-v10-engine.exe` engine in the v10.0 integration |
 
 > Actual package availability and compatibility depend on the release, hardware and drivers. The VODKA catalog has additional installation filters: AMD from v0.7.0 and Intel Arc from v0.7.6, for stable releases. This describes the implemented filter, not certification of Intel Arc compatibility. Linux supports building the application and selecting a platform, but the external integrations listed above target Windows. Refer to the individual project notes. Unsupported external-engine releases can be viewed, but cannot be installed through the incompatible adapter. Remote histories may be incomplete if sources are unavailable.
@@ -251,7 +257,7 @@ Diagnostics use observable application data and do not promise automatic identif
 
 ## 12. Source architecture and maintenance
 
-- `port_manager.rs`: common source and adapter registry for all thirteen projects, release queries, installation detection and shared installation worker; retains existing record formats and SDK/runtime preparation. Full update and rollback lifecycle unification remains incremental.
+- `port_manager.rs`: common source and adapter registry for all fourteen projects, release queries, installation detection and shared installation worker; retains existing record formats and SDK/runtime preparation. Full update and rollback lifecycle unification remains incremental.
 - Rust code with modular integrations, a central project registry and engine adapters.
 - Downloads, installation and other heavy tasks run on worker threads in implemented workflows.
 - JSON localization catalogs loaded on demand by language, validated in `build.rs`.

@@ -7,20 +7,21 @@ const MIN_SESSION_SECONDS: u64 = 30;
 pub(super) struct Ranking {
     pub rank: usize,
     pub total: usize,
-    pub top_percent: usize,
+
     pub score: f64,
     pub top_score: f64,
     pub fps_average: f64,
     pub top_fps_average: f64,
     pub used_fallback: bool,
     pub leader: Session,
-    pub top_five: Arc<Vec<Session>>,
+
 }
 
-struct ScoredSession {
-    session: Session,
-    score: f64,
-    used_fallback: bool,
+#[derive(Clone, Debug)]
+pub(super) struct ScoredSession {
+    pub session: Session,
+    pub score: f64,
+    pub used_fallback: bool,
 }
 
 fn score(session: &Session) -> Option<(f64, bool)> {
@@ -65,50 +66,56 @@ fn sessions_from_store(root: &Path, vendor_name: &str) -> Result<Vec<Session>> {
     Ok(sessions)
 }
 
-/// Calculates the current session's position only against sessions from the same GPU vendor.
-/// Unknown vendors are excluded rather than creating a misleading cross-vendor comparison.
-pub(super) fn calculate(root: &Path, current: &Session) -> Result<Option<Ranking>> {
-    if current.gpu_vendor == "UNKNOWN" {
-        return Ok(None);
-    }
-    let mut scored = Vec::new();
-    for session in sessions_from_store(root, &current.gpu_vendor)? {
-        if session.gpu_vendor != current.gpu_vendor || session.duration_seconds < MIN_SESSION_SECONDS {
-            continue;
-        }
-        if let Some((value, used_fallback)) = score(&session) {
-            scored.push(ScoredSession {
-                session,
-                score: value,
-                used_fallback,
-            });
-        }
-    }
+#[derive(Default, Clone, Debug)]
+pub(super) struct Board {
+    pub rows: Vec<ScoredSession>,
+    pub best: Vec<usize>,
+    pub worst: Vec<usize>,
+    pub excluded: Vec<Session>,
+}
 
-    scored.sort_by(|left, right| {
-        right
-            .score
-            .total_cmp(&left.score)
-            .then_with(|| left.session.timestamp.cmp(&right.session.timestamp))
-            .then_with(|| left.session.session_id.cmp(&right.session.session_id))
-    });
-    let Some(rank_index) = scored
-        .iter()
-        .position(|entry| entry.session.session_id == current.session_id)
-    else {
-        return Ok(None);
-    };
-    let Some(leader) = scored.first() else {
-        return Ok(None);
-    };
-    let current_entry = &scored[rank_index];
-    let total = scored.len();
+impl Board {
+    pub fn load(root: &Path, vendor: &str) -> Result<Self> {
+        let mut board = Self::default();
+        if vendor == "UNKNOWN" { return Ok(board); }
+        for session in sessions_from_store(root, vendor)? {
+            if session.gpu_vendor != vendor { continue; }
+            if let Some((score, used_fallback)) = score(&session).filter(|_| session.duration_seconds >= MIN_SESSION_SECONDS) {
+                board.rows.push(ScoredSession {session, score, used_fallback});
+            } else {
+                board.excluded.push(session);
+            }
+        }
+        board.rows.sort_by(|a,b| b.score.total_cmp(&a.score)
+            .then_with(|| a.session.timestamp.cmp(&b.session.timestamp))
+            .then_with(|| a.session.session_id.cmp(&b.session.session_id))
+            .then_with(|| a.session.project_id.cmp(&b.session.project_id)));
+        let mut seen = std::collections::HashSet::new();
+        for (idx,row) in board.rows.iter().enumerate() {
+            if seen.insert(&row.session.project_id) { board.best.push(idx); }
+        }
+        seen.clear();
+        for (idx,row) in board.rows.iter().enumerate().rev() {
+            if seen.insert(&row.session.project_id) { board.worst.push(idx); }
+        }
+        Ok(board)
+    }
+    pub fn top(&self) -> &[usize] { &self.best[..self.best.len().min(10)] }
+}
+
+pub(super) fn calculate(root: &Path, current: &Session) -> Result<Option<Ranking>> {
+    let board = Board::load(root, &current.gpu_vendor)?;
+    let Some(rank_index) = board.best.iter().position(|&i| board.rows[i].session.project_id == current.project_id)
+        else { return Ok(None) };
+    let leader = &board.rows[board.best[0]];
+    let current_entry = &board.rows[board.best[rank_index]];
+    let total = board.best.len();
     let rank = rank_index + 1;
 
     Ok(Some(Ranking {
         rank,
         total,
-        top_percent: rank.saturating_mul(100).div_ceil(total),
+
         score: current_entry.score,
         top_score: leader.score,
         fps_average: current_entry
@@ -123,7 +130,7 @@ pub(super) fn calculate(root: &Path, current: &Session) -> Result<Option<Ranking
             .unwrap_or_default(),
         used_fallback: current_entry.used_fallback,
         leader: leader.session.clone(),
-        top_five: Arc::new(scored.iter().take(5).map(|e| e.session.clone()).collect()),
+
     }))
 }
 
@@ -164,7 +171,7 @@ mod tests {
         storage::commit(root, &current, 100).expect("save current session");
         storage::commit(
             root,
-            &session(2, "AMD", 60.0, None, 90),
+            &Session { project_id: "jaxe".into(), ..session(2, "AMD", 60.0, None, 90) },
             100,
         )
         .expect("save fallback session");
@@ -186,34 +193,51 @@ mod tests {
             .expect("current session should be ranked");
         assert_eq!(result.rank, 2);
         assert_eq!(result.total, 2);
-        assert_eq!(result.top_percent, 100);
+
         assert!((result.score - 46.0).abs() < f64::EPSILON);
         assert_eq!(result.top_fps_average, 60.0);
         assert!(result.leader.metrics.fps_1_percent_low.is_none());
     }
 
     #[test]
-    fn five_best_are_sorted_and_capped() {
-        let tmp = tempfile::tempdir().expect("test directory");
-        let mut current = session(1, "AMD", 10.0, None, 60);
-        for i in 1..=7 {
-            current = session(i, "AMD", i as f64 * 10.0, None, 60);
-            storage::commit(tmp.path(), &current, 100).expect("save");
+    fn one_project_has_one_rank_even_after_fifteen_runs() {
+        let tmp = tempfile::tempdir().unwrap();
+        for i in 1..=15 {
+            storage::commit(tmp.path(), &session(i, "AMD", 100. - i as f64, None, 60), 100).unwrap();
         }
-        let r = calculate(tmp.path(), &current).expect("read").expect("rank");
-        assert_eq!((r.total, r.rank, r.top_five.len()), (7, 1, 5));
-        assert_eq!(r.top_five[4].metrics.fps_average, Some(30.0));
+        let current = session(15,"AMD",85.,None,60);
+        let r = calculate(tmp.path(), &current).unwrap().unwrap();
+        assert_eq!((r.total, r.rank, r.score), (1, 1, 99.));
+        let b = Board::load(tmp.path(),"AMD").unwrap();
+        assert_eq!((b.rows.len(), b.top(), &b.worst[..]), (15, &[0][..], &[14][..]));
     }
 
     #[test]
-    fn one_session_has_rank_one_and_one_hundred_percent() {
+    fn top_ten_and_worst_select_opposite_extremes_by_project() {
+        let tmp = tempfile::tempdir().unwrap();
+        for i in 1..=12 {
+            for j in 0..=1 {
+                let mut s = session(i*2+j, "AMD", (i+50*j) as f64, None, 60);
+                s.project_id = HomeProjectCard::ALL[i as usize - 1].memory_filter_id().to_owned();
+                storage::commit(tmp.path(), &s, 100).unwrap();
+            }
+        }
+        let b = Board::load(tmp.path(),"AMD").unwrap();
+        assert_eq!((b.best.len(),b.top().len(),b.worst.len()),(12,10,12));
+        assert_eq!(b.rows[b.top()[9]].score,53.);
+        assert_eq!(b.rows[b.worst[0]].score,1.);
+        assert_eq!(b.rows[b.worst[11]].score,12.);
+    }
+
+    #[test]
+    fn one_session_has_rank_one() {
         let temp = tempfile::tempdir().expect("temporary directory");
         let current = session(1, "AMD", 35.0, None, MIN_SESSION_SECONDS);
         storage::commit(temp.path(), &current, 100).expect("save current session");
         let result = calculate(temp.path(), &current)
             .expect("calculate ranking")
             .expect("current session should be ranked");
-        assert_eq!((result.rank, result.total, result.top_percent), (1, 1, 100));
+        assert_eq!((result.rank, result.total), (1, 1));
         assert!(result.used_fallback);
     }
 

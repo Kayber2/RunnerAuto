@@ -30,6 +30,13 @@ pub(super) fn seed(source: &Path, target: &Path) -> Result<()> {
 
 pub(super) fn engine_data(root: &Path, record: &ExternalEngineInstallation, fallback: GpuVendor) -> PathBuf {
     let target = engine_dir(root, "data", record, fallback);
+    if record.project==HomeProjectCard::StivenLvdk && !record.linked {
+        let dest=target.join(SAVE_PROFILE).join("settings.ini");
+        let source=record.path.join("data").join(SAVE_PROFILE).join("settings.ini");
+        if !dest.exists() && source.is_file() {
+            if let Err(e)=fs::create_dir_all(target.join(SAVE_PROFILE)).and_then(|_| fs::copy(source,dest)){eprintln!("StivenLVDK · settings.ini · {e}");}
+        }
+    }
     // Existing legacy data is read in place if copying fails, so the editor and launcher agree.
     let legacy = engine_root(root, record).join("Data").join(record.project.engine_slug().unwrap_or("external-port"));
     if let Err(error) = seed(&legacy, &target) { eprintln!("RunnerAuto: {error:#}"); return legacy; }

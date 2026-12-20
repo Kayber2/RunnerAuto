@@ -102,6 +102,7 @@ pub(super) struct Monitor {
         std::result::Result<Option<ranking::Ranking>, String>,
     )>,
     history_open: bool,
+    rank_view: Option<ui::RankView>,
     launch: Option<(u32, Option<XboxMode>)>,
     restart_pending: bool,
     stop: Option<Sender<bool>>,
@@ -115,6 +116,9 @@ pub(super) struct Monitor {
     loading: bool,
 }
 impl Monitor {
+    pub(super) fn pauses_carousel(&self) -> bool {
+        self.settings || self.history_open || self.rank_view.is_some() || self.loading || self.active.is_some() || self.jobs.iter().any(|j| !j.is_finished())
+    }
     pub(super) fn new(ctx: &egui::Context) -> Self {
         let (tx, rx) = mpsc::channel();
         Self {
@@ -125,6 +129,7 @@ impl Monitor {
             live_samples: VecDeque::with_capacity(120),
             ranking_cache: None,
             history_open: false,
+            rank_view: None,
             launch: None,
             restart_pending: false,
             stop: None,
@@ -405,6 +410,19 @@ impl RunnerAutoApp {
                 .and_then(|t| performance_profiles::monitoring_profile(&t, locale, series_s))
                 .unwrap_or_else(|| serde_json::json!({}));
             profile["engine_preset"] = engine.into();
+            #[cfg(target_arch="x86_64")]
+            {
+                use std::arch::x86_64::__cpuid;
+                // Extended CPU brand string, queried once per capture.
+                if __cpuid(0x80000000).eax >= 0x80000004 {
+                    let mut bytes=Vec::new();
+                    for leaf in 0x80000002..=0x80000004 {
+                        let v=__cpuid(leaf);
+                        for word in [v.eax,v.ebx,v.ecx,v.edx] {bytes.extend(word.to_le_bytes());}
+                    }
+                    profile["cpu"]=String::from_utf8_lossy(&bytes).trim_matches(char::from(0)).trim().into();
+                }
+            }
             task.session.profile = profile;
             windows::collect(task, rx)?;
             Ok(Event::Refresh)

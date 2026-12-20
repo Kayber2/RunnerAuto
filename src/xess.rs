@@ -83,7 +83,7 @@ mod tests {
         for p in HomeProjectCard::ALL {
             assert_eq!(
                 supported(p),
-                !matches!(p, LarpCity | LarpNeo | MiniXs),
+                !matches!(p, LarpCity | LarpNeo | MiniXs | StivenLvdk),
                 "{p:?}"
             );
         }

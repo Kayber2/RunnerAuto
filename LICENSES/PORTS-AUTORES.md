@@ -188,4 +188,10 @@ O RunnerAuto baixa o ZIP das [releases oficiais](https://github.com/Gatewayzero/
 
 ## PengVIn 0.3.0
 
-Créditos à equipe [PengVIn](https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b). O pacote de presets enviado identifica a licença [GPL-3.0-or-later](PengVIn.txt) e a revisão `bd66bedcb0c35edd55cee7e90a3a0a9e207dce47`. O [espelho indicado no pacote](https://git.gtahub.st/joshdude/PengVIn) documenta a procedência informada. A distribuição inclui tabelas reorganizadas em JSON, sem o executável, código do motor ou arquivos de jogo. A licença MIT do RunnerAuto não substitui a dos materiais de terceiros.
+Créditos à equipe [PengVIn](https://radicle.network/nodes/iris.radicle.network/rad%3Az2K8fticzSEZb5PF9YDFk2GHY3V3b). O pacote de presets enviado identifica a licença [GPL-3.0-or-later](PengVIn.txt) e a revisão `bd66bedcb0c35edd55cee7e90a3a0a9e207dce47`. O [espelho indicado no pacote](https://git.gtahub.st/joshdude/PengVIn) documenta a procedência informada. A distribuição inclui tabelas reorganizadas em JSON, sem o executável, código do motor ou arquivos de jogo. A licença MIT do RunnerAuto não substitui a dos materiais de terceiros.
+
+## StivenLVDK
+
+[StivenLVDK](https://github.com/Stiven0101/StivenLVDK) foi criado por **Stiven Melo (Stiven0101)**. [Releases oficiais](https://github.com/Stiven0101/StivenLVDK/releases) · [GPL-3.0](StivenLVDK.txt) · [Créditos e licenças do projeto](https://github.com/Stiven0101/StivenLVDK#créditos).
+
+O projeto utiliza VODKA de skuza, Larp e larp-amd de iceboerg00. Os componentes de terceiros mantêm suas licenças. O RunnerAuto não redistribui os binários do StivenLVDK.

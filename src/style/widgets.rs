@@ -111,6 +111,51 @@ pub fn library_toggle(ui: &mut Ui, pal: &Palette, label: &str, open: bool) -> Re
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
+// Space Mono ships in one weight. Reinforce its strokes without changing glyph advances.
+pub(crate) fn emphasized_galley(
+    p: &egui::Painter,
+    pos: Pos2,
+    text: std::sync::Arc<egui::Galley>,
+    color: Color32,
+) {
+    p.galley(pos + Vec2::new(0.55, 0.), text.clone(), color);
+    p.galley(pos, text, color);
+}
+
+pub(crate) fn version_link(ui: &mut Ui, pal: &Palette, label: &str) -> Response {
+    button_sized(
+        ui,
+        pal,
+        label,
+        BtnKind::Ghost,
+        Icon::None,
+        true,
+        36.,
+        10.5,
+        5.,
+        None,
+    )
+}
+
+pub(crate) fn version_action(ui: &mut Ui, pal: &Palette, label: &str, enabled: bool) -> Response {
+    let mut local = *pal;
+    if local.dark {
+        local.bg = super::PANEL_INK;
+    }
+    button_sized(
+        ui,
+        &local,
+        label,
+        BtnKind::Success,
+        Icon::Download,
+        enabled,
+        36.,
+        11.,
+        20.,
+        Some(ui.available_width()),
+    )
+}
+
 fn button_sized(ui: &mut Ui, pal: &Palette, label: &str, kind: BtnKind, icon: Icon, enabled: bool, height: f32, size: f32, pad: f32, width_override: Option<f32>) -> Response {
     let galley = layout(ui, &label.to_uppercase(), mono(size), LS_CAPS);
     let icon_w = if icon == Icon::None { 0.0 } else { 14.0 + 10.0 };
@@ -423,15 +468,31 @@ pub(crate) fn select_menu_pick<T: Clone + PartialEq>(
     if !enabled { open = false; }
     let width = width.max(1.0).min(ui.available_width().max(1.0));
     let sense = if enabled { Sense::click() } else { Sense::hover() };
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, SELECT_HEIGHT), sense);
+    let home = ui.stack().iter().any(|node| node.tags().contains("home-setting"));
+    let height = if home { 26. } else { SELECT_HEIGHT };
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), sense);
 
     let hover_t = ctx.animate_bool_with_time(id.with("field_hover"), response.hovered(), 0.12);
     let open_t = ctx.animate_bool_with_time(id.with("field_open"), open, 0.14);
     let field_fill = faded(mix(pal.surface, pal.surface_raised, (0.30 + hover_t * 0.55 + open_t * 0.15).clamp(0.0, 1.0)), enabled);
     let field_stroke = faded(mix(pal.border, pal.border_visible, (hover_t * 0.75 + open_t * 0.25).clamp(0.0, 1.0)), enabled);
-    let painter = ui.painter();
-    painter.rect_filled(rect, Rounding::same(SELECT_HEIGHT * 0.5), field_fill);
-    painter.rect_stroke(rect, Rounding::same(SELECT_HEIGHT * 0.5), Stroke::new(1.0_f32, field_stroke));
+    // egui already fades disabled widgets. Avoid applying two fades to Home values.
+    let muted = home && !enabled && ui.is_visible();
+    let painter = if muted {
+        let mut p = egui::Painter::new(ui.ctx().clone(), ui.layer_id(), ui.clip_rect());
+        p.set_opacity(ui.opacity());
+        p
+    } else { ui.painter().clone() };
+    let field_fill = if muted {pal.surface_raised} else {field_fill};
+    let field_stroke = if muted {pal.border} else {field_stroke};
+    painter.rect_filled(rect, Rounding::same(height * 0.5), field_fill);
+    painter.rect_stroke(rect, Rounding::same(height * 0.5), Stroke::new(1.0_f32, field_stroke));
+    let field_font = if home {
+        let mut font = sans_medium(13.);
+        let measured = painter.layout_no_wrap(selected_label.to_owned(), font.clone(), pal.text_primary).size().x;
+        if measured > 0. { font.size *= ((width - 40.).max(1.) / measured).min(1.); }
+        font
+    } else { mono(SELECT_FONT) };
     painter.with_clip_rect(Rect::from_min_max(
         Pos2::new(rect.left() + 8.0, rect.top()),
         Pos2::new((rect.right() - 28.0).max(rect.left() + 8.0), rect.bottom()),
@@ -439,11 +500,11 @@ pub(crate) fn select_menu_pick<T: Clone + PartialEq>(
         Pos2::new(rect.left() + 10.0, rect.center().y),
         Align2::LEFT_CENTER,
         selected_label,
-        mono(SELECT_FONT),
-        faded(pal.text_primary, enabled),
+        field_font,
+        if muted {pal.text_secondary} else {faded(pal.text_primary, enabled)},
     );
     let arrow_x = rect.right() - 13.0;
-    let arrow_color = faded(if open || response.hovered() { pal.success } else { pal.text_secondary }, enabled);
+    let arrow_color = if muted {pal.text_secondary} else {faded(if open || response.hovered() { pal.success } else { pal.text_secondary }, enabled)};
     let arrow = if open {
         vec![Pos2::new(arrow_x - 4.0, rect.center().y + 2.0), Pos2::new(arrow_x, rect.center().y - 2.0), Pos2::new(arrow_x + 4.0, rect.center().y + 2.0)]
     } else {
@@ -817,6 +878,9 @@ fn hero_aligned(ui: &mut Ui, pal: &Palette, text: &str, base: f32, max_w: f32, t
 /// Retorna `true` quando o `[ X ]` foi clicado.
 pub fn modal(ctx: &Context, pal: &Palette, id: &str, title: &str, width: f32, body: impl FnOnce(&mut Ui)) -> bool {
     let screen = ctx.screen_rect();
+    let performance = matches!(id, "session-ranking" | "fps_history_modal");
+    let mut frame = dialog_frame(pal);
+    if performance { frame.inner_margin = egui::Margin::same(14.); }
     egui::Area::new(Id::new((id, "backdrop")))
         .order(egui::Order::Middle)
         .fixed_pos(screen.min)
@@ -835,13 +899,22 @@ pub fn modal(ctx: &Context, pal: &Palette, id: &str, title: &str, width: f32, bo
         .resizable(false)
         .order(egui::Order::Foreground)
         .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
-        .frame(dialog_frame(pal))
+        .frame(frame)
         .show(ctx, |ui| {
-            ui.set_width(width);
+            ui.set_width(if performance { (width - 28.).max(160.) } else { width });
+            if performance {
+                ui.spacing_mut().item_spacing = Vec2::new(10., 0.);
+                ui.spacing_mut().interact_size.y = 18.;
+            }
             ui.horizontal(|ui| {
                 ui.label(caps(pal, title));
                 trailing(ui, |ui| {
-                    if button(ui, pal, "[ X ]", BtnKind::Ghost, Icon::None, true).clicked() {
+                    let close = if performance {
+                        button_sized(ui, pal, "[ X ]", BtnKind::Ghost, Icon::None, true, 20., 11., 0., None)
+                    } else {
+                        button(ui, pal, "[ X ]", BtnKind::Ghost, Icon::None, true)
+                    };
+                    if close.clicked() {
                         closed = true;
                     }
                 });
@@ -894,13 +967,15 @@ fn icon_button_sized_impl(
     glyph_size: f32,
     icon_color: Option<Color32>,
 ) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(ICON_BUTTON_SIZE), if enabled { Sense::click() } else { Sense::hover() });
+    let header = ui.stack().iter().any(|node| node.tags().contains("home-heading"));
+    let side = if header { 28. } else { ICON_BUTTON_SIZE };
+    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(side), if enabled { Sense::click() } else { Sense::hover() });
     let hovered = enabled && resp.hovered();
     let focused = enabled && resp.has_focus();
     let p = ui.painter();
     if hovered || focused {
         let outline = if focused { pal.success } else { pal.border_visible };
-        p.circle_stroke(rect.center(), 18.0, Stroke::new(if focused { 1.6 } else { 1.0_f32 }, outline));
+        p.circle_stroke(rect.center(), if header { 13. } else { 18. }, Stroke::new(if focused { 1.6 } else { 1.0_f32 }, outline));
     }
     let color = icon_color.unwrap_or_else(|| {
         if focused { pal.success } else if hovered { pal.text_display } else { pal.text_secondary }
@@ -997,6 +1072,7 @@ pub fn icon_button_at_rect(
     // O anel maior fica centralizado e preserva uma margem interna na área clicável.
     let ring_radius = carousel_control_ring_radius(rect.width(), rect.height());
 
+    if !pal.dark { painter.circle_filled(rect.center(), ring_radius, Color32::WHITE); }
     if hovered || focused {
         let outline = if focused { pal.success } else { pal.border_visible };
         painter.circle_stroke(
@@ -1080,6 +1156,145 @@ pub fn choice_card(ui: &mut Ui, pal: &Palette, width: f32, min_height: f32, titl
     resp
 }
 
+/// Shared dimensions for the complete PC preset grid. Measure all translated titles
+/// and descriptions so every card has the same height, including at narrow widths.
+pub struct ProfileCardLayout {
+    width: f32,
+    height: f32,
+    pad: f32,
+    gap: f32,
+    icon_size: f32,
+    title_size: f32,
+    title_height: f32,
+    description_size: f32,
+    description_width: f32,
+    compact: bool,
+}
+
+impl ProfileCardLayout {
+    pub fn new(ui: &Ui, width: f32, compact: bool, profiles: &[(&str, &str)]) -> Self {
+        let pad = if compact { SP_SM } else { SP_MD };
+        let gap = if compact { SP_XS } else { SP_SM };
+        let icon_size = if compact { SP_2XL } else { SP_2XL + SP_LG };
+        let title_size = if compact || width < 250.0 { FS_14 } else { FS_TITLE };
+        let description_size = if compact { FS_12 } else { FS_BODY };
+        let inner = (width - 2.0 * pad).max(1.0);
+        let description_width = if compact { (inner - MARKER_HEIGHT - gap).max(1.0) } else { inner };
+        let (title_height, description_height) = ui.fonts(|f| {
+            let mut th = f.row_height(&sans_medium(title_size));
+            let mut dh = 3.0 * f.row_height(&sans(description_size));
+            for (title, description) in profiles {
+                th = th.max(f.layout((*title).to_owned(), sans_medium(title_size), Color32::WHITE, inner).size().y);
+                dh = dh.max(f.layout((*description).to_owned(), sans(description_size), Color32::WHITE, description_width).size().y);
+            }
+            (th, dh)
+        });
+        let footer = if compact { 0.0 } else { 2.0 * gap + MARKER_HEIGHT };
+        let height = 2.0 * pad + icon_size + title_height + MARKER_HEIGHT + description_height + 3.0 * gap + footer;
+        Self { width, height, pad, gap, icon_size, title_size, title_height, description_size, description_width, compact }
+    }
+}
+
+/// Data already computed by the Home filter. The widget has no filtering state.
+pub struct ProfileCard<'a> {
+    pub title: &'a str,
+    pub description: &'a str,
+    pub count: &'a str,
+    pub vram_gb: u8,
+    pub ram_gb: u8,
+    pub performance: &'a str,
+    pub level: usize,
+    pub selected: bool,
+    pub enabled: bool,
+}
+
+/// A single keyboard-focusable button, drawn with the same semantic palette as choice_card.
+pub fn profile_card(ui: &mut Ui, pal: &Palette, layout_spec: &ProfileCardLayout, card: ProfileCard<'_>) -> Response {
+    let l = layout_spec;
+    let enabled = card.enabled && ui.is_enabled();
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(l.width, l.height), if enabled { Sense::click() } else { Sense::hover() });
+    let hovered = enabled && resp.hovered();
+    let selected = card.selected;
+    let p = ui.painter();
+    let radius = Rounding::same(RADIUS_CARD);
+    let fg = |color| if enabled { color } else { pal.text_disabled };
+    let surface = if selected { mix(pal.surface_raised, pal.success, if hovered { 0.18 } else { 0.10 }) }
+        else if hovered { mix(pal.surface_raised, pal.surface, 0.35) } else { pal.surface_raised };
+    if selected && enabled {
+        p.rect_stroke(rect.expand(SP_HALF), Rounding::same(RADIUS_CARD + SP_HALF), Stroke::new(SP_XS, tint(pal.success, 42)));
+    }
+    p.rect_filled(rect, radius, if enabled { surface } else { mix(surface, pal.surface, 0.60) });
+    let border = if selected { pal.success } else if hovered { pal.text_secondary } else if enabled { pal.border_visible } else { pal.border };
+    p.rect_stroke(rect, radius, Stroke::new(if selected { STROKE_STRONG } else { STROKE_HAIRLINE }, border));
+    if enabled && resp.has_focus() {
+        p.rect_stroke(rect.expand(FOCUS_RING_GAP + SP_HALF), Rounding::same(RADIUS_CARD + FOCUS_RING_GAP + SP_HALF), Stroke::new(STROKE_STRONG, pal.text_primary));
+    }
+
+    let p = p.with_clip_rect(rect);
+    let inner = rect.shrink(l.pad);
+    let x = inner.left();
+    let icon_rect = Rect::from_min_size(inner.min, Vec2::splat(l.icon_size));
+    let icon_bg = if selected && enabled { pal.success } else { mix(pal.surface_raised, pal.border_visible, 0.18) };
+    p.rect_filled(icon_rect, Rounding::same(RADIUS_CARD), icon_bg);
+    paint_icon(&p, Icon::Pc, Rect::from_center_size(icon_rect.center(), Vec2::splat(l.icon_size * 0.60)),
+        if selected && enabled { pal.on_success() } else { fg(pal.success) });
+
+    let count_width = (inner.width() - l.icon_size - SP_XS).max(1.0);
+    let (number, suffix) = card.count.split_once(' ').unwrap_or((card.count, ""));
+    let mut count_job = LayoutJob::default();
+    count_job.append(number, 0.0, TextFormat { font_id: mono(FS_13), color: fg(pal.text_primary), ..Default::default() });
+    count_job.append(suffix, SP_XS, TextFormat { font_id: mono(FS_11), color: fg(pal.text_secondary), ..Default::default() });
+    count_job.wrap.max_width = count_width;
+    let count = ui.fonts(|f| f.layout_job(count_job));
+    p.galley(Pos2::new(inner.right() - count.size().x, inner.top() + SP_HALF), count, fg(pal.text_secondary));
+    let title_y = icon_rect.bottom() + l.gap;
+    let title = ui.fonts(|f| f.layout(card.title.to_owned(), sans_medium(l.title_size), Color32::WHITE, inner.width()));
+    p.galley_with_override_text_color(Pos2::new(x, title_y), title, fg(pal.text_primary));
+
+    let chip_y = title_y + l.title_height + l.gap;
+    let mut chip_x = x;
+    for (name, value) in [("VRAM", card.vram_gb), ("RAM", card.ram_gb)] {
+        let key = layout(ui, name, mono(FS_MARKER), LS_LABEL_SM);
+        let value = layout(ui, &format!("{value} GB"), mono(FS_MARKER), LS_LABEL_SM);
+        let chip_w = key.size().x + value.size().x + 2.0 * SP_XS + SP_XS;
+        let chip = Rect::from_min_size(Pos2::new(chip_x, chip_y), Vec2::new(chip_w, MARKER_HEIGHT));
+        p.rect_stroke(chip, Rounding::same(pill(MARKER_HEIGHT)), Stroke::new(STROKE_HAIRLINE, if enabled { pal.border_visible } else { pal.border }));
+        let value_x = chip.left() + 2.0 * SP_XS + key.size().x;
+        p.galley_with_override_text_color(Pos2::new(chip.left() + SP_XS, chip.center().y - key.size().y / 2.0), key, fg(pal.text_secondary));
+        p.galley_with_override_text_color(Pos2::new(value_x, chip.center().y - value.size().y / 2.0), value, fg(pal.success));
+        chip_x = chip.right() + SP_XS;
+    }
+
+    let description = ui.fonts(|f| f.layout(card.description.to_owned(), sans(l.description_size), Color32::WHITE, l.description_width));
+    p.galley_with_override_text_color(Pos2::new(x, chip_y + MARKER_HEIGHT + l.gap), description, fg(pal.text_secondary));
+    let check_center = Pos2::new(inner.right() - MARKER_HEIGHT / 2.0, inner.bottom() - MARKER_HEIGHT / 2.0);
+    if !l.compact {
+        let footer_y = inner.bottom() - MARKER_HEIGHT;
+        let line_y = footer_y - l.gap;
+        p.line_segment([Pos2::new(x, line_y), Pos2::new(inner.right(), line_y)], Stroke::new(STROKE_HAIRLINE, if selected { mix(pal.border, pal.success, 0.35) } else { pal.border }));
+        // Same typography as caps(), at marker size to reserve room for all four bars.
+        let label = layout(ui, &card.performance.to_uppercase(), mono(FS_MARKER), LS_LABEL_SM);
+        let y = footer_y + MARKER_HEIGHT / 2.0;
+        let bar_x = x + label.size().x + SP_XS;
+        p.galley_with_override_text_color(Pos2::new(x, y - label.size().y / 2.0), label, fg(pal.text_secondary));
+        let end = inner.right() - MARKER_HEIGHT - SP_XS;
+        let seg_w = ((end - bar_x - 3.0 * SP_HALF) / 4.0).max(0.0);
+        for i in 0..4 {
+            let segment = Rect::from_min_size(Pos2::new(bar_x + i as f32 * (seg_w + SP_HALF), y - SP_HALF), Vec2::new(seg_w, SP_XS));
+            p.rect_filled(segment, Rounding::same(SP_HALF), if i < card.level && enabled { pal.success } else { pal.border_visible });
+        }
+    }
+    if selected && enabled {
+        p.circle_filled(check_center, MARKER_HEIGHT / 2.0, pal.success);
+        paint_icon(&p, Icon::Check, Rect::from_center_size(check_center, Vec2::splat(SP_MD)), pal.on_success());
+    }
+    if hovered {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, enabled, selected, format!("{} — {} — VRAM {} GB / RAM {} GB", card.title, card.count, card.vram_gb, card.ram_gb)));
+    resp
+}
+
 /// Divisor horizontal de 1px na largura disponível.
 pub fn divider(ui: &mut Ui, pal: &Palette) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), Sense::hover());
@@ -1112,6 +1327,76 @@ mod tests {
     use super::*;
     use eframe::egui::epaint::Shape as EShape;
 
+    #[test]
+    fn pc_profile_cards_share_geometry_and_disabled_cards_are_inert() {
+        let ctx = Context::default();
+        install_fonts(&ctx);
+        let profiles = [
+            ("PC ENTRADA", "ideal para jogos leves e e-sports em 1080p."),
+            ("PC INTERMEDIÁRIO", "roda a maioria dos jogos atuais em 1080p com boa fluidez."),
+            ("PC AVANÇADO", "focado em 1440p e jogos pesados com configurações altas."),
+            ("PC TOPO", "máximo desempenho para 4K, ray tracing e altas taxas de quadros."),
+        ];
+        for mode in [super::super::color::ThemeMode::Dark, super::super::color::ThemeMode::Light] {
+            let pal = Palette::for_mode(mode);
+            for compact in [false, true] {
+                for width in [213.0, 280.0, 440.0] {
+                    let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            let l = ProfileCardLayout::new(ui, width, compact, &profiles);
+                            for (index, (title, description)) in profiles.iter().enumerate() {
+                                let resp = profile_card(ui, &pal, &l, ProfileCard {
+                                    title, description, count: "0 projetos", vram_gb: 4, ram_gb: 8,
+                                    performance: "Desempenho", level: index + 1, selected: index == 0, enabled: index == 0,
+                                });
+                                assert!((resp.rect.width() - l.width).abs() < 0.01);
+                                assert!((resp.rect.height() - l.height).abs() < 0.01);
+                                if index > 0 {
+                                    assert!(!resp.clicked() && !resp.has_focus());
+                                }
+                            }
+                        });
+                    });
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn pc_profile_card_pointer_click_requires_enabled() {
+        let ctx = Context::default();
+        install_fonts(&ctx);
+        let pal = Palette::for_mode(super::super::color::ThemeMode::Dark);
+        let render = |events: Vec<egui::Event>, enabled: bool| {
+            let mut response = None;
+            let _ = ctx.run(egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(480.0, 400.0))),
+                events,
+                ..Default::default()
+            }, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let profiles = [("PC ENTRADA", "ideal para jogos leves e e-sports em 1080p.")];
+                    let l = ProfileCardLayout::new(ui, 280.0, true, &profiles);
+                    response = Some(profile_card(ui, &pal, &l, ProfileCard {
+                        title: profiles[0].0, description: profiles[0].1,
+                        count: if enabled { "10 projetos" } else { "0 projetos" },
+                        vram_gb: 4, ram_gb: 8, performance: "Desempenho", level: 1,
+                        selected: false, enabled,
+                    }));
+                });
+            });
+            response.unwrap()
+        };
+        let pos = render(vec![], true).rect.center();
+        let pointer = |pressed| egui::Event::PointerButton {
+            pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE,
+        };
+        render(vec![egui::Event::PointerMoved(pos), pointer(true)], true);
+        assert!(render(vec![pointer(false)], true).clicked());
+        render(vec![pointer(true)], false);
+        assert!(!render(vec![pointer(false)], false).clicked());
+    }
+
     /// Renderiza uma aba sem janela e devolve (retângulo da aba, retângulo do texto desenhado).
     fn render_tab(label: &str, icon: Icon, active: bool) -> (Rect, Rect) {
         let ctx = Context::default();
@@ -1137,6 +1422,59 @@ mod tests {
             }
         }
         (tab_rect, text_rect)
+    }
+
+    #[test]
+    fn home_disabled_select_keeps_contrast_in_both_themes() {
+        for mode in [
+            super::super::ThemeMode::Light,
+            super::super::ThemeMode::Dark,
+        ] {
+            let ctx = Context::default();
+            install_fonts(&ctx);
+            let pal = Palette::for_mode(mode).performance();
+            super::super::apply_theme(&ctx, &pal);
+            let mut selected = 0u8;
+            let mut field = Rect::NOTHING;
+            let output = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    ui.scope_builder(
+                        egui::UiBuilder::new()
+                            .ui_stack_info(egui::UiStackInfo::default().with_tag("home-setting")),
+                        |ui| {
+                            ui.add_enabled_ui(false, |ui| {
+                                let (response, changed) = select_menu(
+                                    ui,
+                                    &pal,
+                                    "disabled-test",
+                                    &mut selected,
+                                    "Automático",
+                                    &[SelectOption::new(0, "Automático")],
+                                    126.,
+                                );
+                                assert!(!response.enabled() && !changed);
+                                field = response.rect;
+                            });
+                        },
+                    );
+                });
+            });
+            assert_eq!(field.height(), 26.);
+            let value = output
+                .shapes
+                .iter()
+                .find_map(|item| match &item.shape {
+                    egui::Shape::Text(text) if text.galley.text() == "Automático" => Some(text),
+                    _ => None,
+                })
+                .expect("disabled value");
+            assert!(field.contains_rect(Rect::from_min_size(value.pos, value.galley.size())));
+            assert_eq!(
+                value.galley.job.sections[0].format.color,
+                pal.text_secondary
+            );
+            assert_eq!(value.opacity_factor, 1.);
+        }
     }
 
     #[test]

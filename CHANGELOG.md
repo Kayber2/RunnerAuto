@@ -1,5 +1,27 @@
 # Histórico de alterações
 
+## [1.3.7] - 2026-12-20
+
+- Carrossel infinito na Home com seleção após o movimento, filtros, atalhos, arrasto, roda e controles segmentados.
+- Preferências para galeria simples, reprodução automática opcional e intervalo. O modo de movimento reduzido impede a reprodução automática.
+- StivenLVDK de Stiven Melo no catálogo do Windows. Instalação do ZIP completo, seleção de núcleo por GPU, presets, saves e cache. AMD experimental.
+- Créditos, links e licenças de PengVIn e StivenLVDK nos READMEs em português, inglês e espanhol.
+- A tela Sobre calcula a quantidade de fontes pelo catálogo. Os controles do carrossel têm traduções próprias nos três idiomas. O monitor exibe detalhes de erro ao passar o mouse sobre o aviso.
+- Ranking global pela melhor pontuação por projeto da mesma marca de GPU. Top 10, sessões por projeto e piores resultados em abas separadas.
+- Histórico e ranking com resolução base, saída, modo de upscaling e geração de quadros. O símbolo ≈ indica uma estimativa da escala nominal, sem medição da resolução dinâmica.
+- XeSS 2× nos presets compatíveis, inclusive os quatro experimentais. LarpCity, LarpNeo e MiniXS usam FSR 2×. Personalizada preserva a seleção manual.
+
+- Histórico com dados em colunas, seis métricas na mesma linha em janelas largas e detalhes técnicos expansíveis.
+- Última sessão em três cartões com duração e atalho para o histórico.
+- Editor com marcadores maiores, espaço lateral para presets e navegação direta entre o topo e o fim.
+- Monitor desligado com desfoque e tons de cinza. Seletor branco no tema claro.
+
+- Histórico com CPU e versões de arquivos DLL reconhecidos no processo medido.
+- Contagem de parâmetros por projeto e restauração de ajustes avançados ao sair dos perfis experimentais.
+- Novo preset Nativo e ajustes dos perfis experimentais por compatibilidade.
+- Revisão do histórico de sessões, classificação, painel de perfil e tema claro.
+- Ajustes de rolagem, marcadores e navegação no editor.
+
 ## [1.3.6] - 2026-12-19
 
 - Revisão do editor de configurações: alinhamento da navegação por abas e presets, busca redesenhada, cantos e alturas consistentes, títulos das opções no verde da interface e seletor com marcador de seleção mais visível.

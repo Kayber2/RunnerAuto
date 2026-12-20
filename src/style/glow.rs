@@ -514,3 +514,31 @@ mod individual_card_hover_tests {
         assert!(!rect_contains(right, left));
     }
 }
+
+#[test]
+fn scrolled_editor_rows_receive_glow_in_both_themes() {
+    for dark in [true,false] {
+        let ctx=egui::Context::default();
+        ctx.set_visuals(if dark {egui::Visuals::dark()}else{egui::Visuals::light()});
+        let viewport=Rect::from_min_size(Pos2::ZERO,egui::vec2(900.,620.));
+        let mut active=false;
+        for frame in 0..4 {
+            let _=ctx.run(egui::RawInput {
+                screen_rect:Some(viewport),
+                time:Some(frame as f64*0.2),
+                events:vec![egui::Event::PointerMoved(Pos2::new(300.,350.))],
+                ..Default::default()
+            },|ctx|{
+                egui::CentralPanel::default().show(ctx,|ui|{
+                    update_group(ctx,ui.clip_rect(),ui.layer_id());
+                    for index in 0..18 {
+                        let rect=Rect::from_min_size(Pos2::new(30.,index as f32*100.-900.),egui::vec2(650.,88.));
+                        let glow=card_shape(ctx,rect,12.).is_some();
+                        if index==12{active=glow;}else{assert!(!glow);}
+                    }
+                });
+            });
+        }
+        assert!(active);
+    }
+}

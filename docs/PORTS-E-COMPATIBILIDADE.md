@@ -16,6 +16,8 @@ A integração e a disponibilidade dependem das releases publicadas pelos manten
 | Project-Kovak (`git.gtahub.st/github/wagnur--Project-Kovak`) | Windows x64, NVIDIA; AMD Radeon experimental | RunnerAuto usa o runtime `kovak.exe`; não abre `kovak-launcher.exe`. Não oferece controles gráficos sem formato verificável. |
 | [Radeon City](https://github.com/Motatech2009/RadeonCity/releases) | Windows x64 · AMD Radeon | 0.6.0 · Sherex AMD 2.4.28 · FSR / XeSS |
 | [Clancy](https://github.com/ka1qux/clancy-larp/releases) | Windows x64 · AMD / NVIDIA / Intel Arc | 1.10.0 · Series S/X · Direct3D 12 |
+| [StivenLVDK](https://github.com/Stiven0101/StivenLVDK) | Windows x64 · NVIDIA RTX / AMD experimental | Stiven Melo · v3.9+ · GPL-3.0 |
+| [PengVIn](https://radicle.network/nodes/iris.radicle.network/rad%3Az2K8fticzSEZb5PF9YDFk2GHY3V3b) | Linux x86_64 · TOML | Equipe PengVIn · GPL-3.0-or-later |
 | SHADDER v10.0 (`shadder6/SHADDER`) | Windows x64, NVIDIA e AMD | RunnerAuto usa `shadder-v10-engine.exe`; não abre `Shadder.exe`. Os presets avançados são ajustados no menu F10 em jogo. Intel Arc não é habilitada sem confirmação explícita do upstream. |
 
 O RunnerAuto não garante que toda release futura continue compatível. O repositório upstream é a fonte de verdade para requisitos, hashes, limitações e notas de versão.

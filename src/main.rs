@@ -22,6 +22,7 @@ mod connectivity;
 mod game_settings;
 mod gpu_caps;
 mod home_panels;
+mod home_carousel;
 mod inspector;
 pub(crate) mod ini;
 #[allow(dead_code)]
@@ -594,7 +595,7 @@ fn card_background_bytes(card: HomeProjectCard) -> &'static [u8] {
         HomeProjectCard::VodkaRdna => include_bytes!("../assets/cards/vodka_rdna.png"),
         HomeProjectCard::SherexAmd => include_bytes!("../assets/cards/sherex_amd.png"),
         HomeProjectCard::Jaxe => include_bytes!("../assets/cards/jaxe.png"),
-        HomeProjectCard::RadeonCity | HomeProjectCard::Clancy => &[],
+        HomeProjectCard::StivenLvdk | HomeProjectCard::RadeonCity | HomeProjectCard::Clancy => &[],
         HomeProjectCard::ProjectKovak => include_bytes!("../assets/cards/project_kovak.png"),
         HomeProjectCard::Shadder => include_bytes!("../assets/cards/shadder.png"),
         HomeProjectCard::LegacyUnsupported => &[],
@@ -772,6 +773,7 @@ enum HomeProjectCard {
     Jaxe,
     RadeonCity,
     Clancy,
+    StivenLvdk,
     ProjectKovak,
     Shadder,
     #[serde(skip_serializing)]
@@ -793,6 +795,7 @@ impl<'de> Deserialize<'de> for HomeProjectCard {
             "SherexAmd" => Self::SherexAmd,
             "Jaxe" => Self::Jaxe,
             "RadeonCity" => Self::RadeonCity,
+            "StivenLvdk" => Self::StivenLvdk,
             "Clancy" => Self::Clancy,
             "ProjectKovak" => Self::ProjectKovak,
             "Shadder" => Self::Shadder,
@@ -807,9 +810,9 @@ impl HomeProjectCard {
     /// Origens alternativas verificadas do runtime, não launchers gráficos.
     fn alternative_releases_url(self) -> Option<&'static str> { port_manager::port(self).and_then(|entry| entry.alternative) }
 
-    const ALL: [Self; 13] = [Self::LarpCity, Self::LarpNeo, Self::LarpAmd, Self::LarpZero, Self::MiniXs, Self::Vodka, Self::VodkaRdna, Self::SherexAmd, Self::Jaxe, Self::ProjectKovak, Self::Shadder, Self::RadeonCity, Self::Clancy];
+    const ALL: [Self; 14] = [Self::LarpCity, Self::LarpNeo, Self::LarpAmd, Self::LarpZero, Self::MiniXs, Self::Vodka, Self::VodkaRdna, Self::SherexAmd, Self::Jaxe, Self::ProjectKovak, Self::Shadder, Self::RadeonCity, Self::Clancy, Self::StivenLvdk];
 
-    fn filtered(filter: u8) -> Vec<Self> {
+    fn filtered(filter: u8) -> home_carousel::Cards {
         Self::ALL.into_iter().filter(|card| project_gpu_filter_matches(*card, filter)).collect()
     }
 
@@ -825,6 +828,7 @@ impl HomeProjectCard {
             Self::SherexAmd => "sherex_amd",
             Self::Jaxe => "jaxe",
             Self::RadeonCity => "radeon_city",
+            Self::StivenLvdk => "stivenlvdk",
             Self::Clancy => "clancy",
             Self::ProjectKovak => "project_kovak",
             Self::Shadder => "shadder",
@@ -848,6 +852,7 @@ impl HomeProjectCard {
             Self::SherexAmd => "Sherex AMD",
             Self::Jaxe => "JAXE",
             Self::RadeonCity => "Radeon City",
+            Self::StivenLvdk => "StivenLVDK",
             Self::Clancy => "Clancy",
             Self::ProjectKovak => "Project-Kovak",
             Self::Shadder => "SHADDER",
@@ -876,6 +881,7 @@ impl HomeProjectCard {
             Self::LarpNeo => i18n::tr(locale,"Experimental","Experimental","Experimental"),
             Self::LarpZero => "AVX2 · Radeon RDNA 2+",
             Self::LarpAmd | Self::SherexAmd => "AMD Radeon",
+            Self::StivenLvdk => "RTX · AMD experimental",
             Self::Clancy => "Intel Arc · DirectX 12",
             Self::Vodka => "AMD experimental · Intel Arc",
             Self::RadeonCity => "Radeon RDNA 2+ · FSR / XeSS",
@@ -893,12 +899,12 @@ impl HomeProjectCard {
             Self::LarpNeo => Some(ProjectKind::LarpNeo),
             Self::LarpAmd => Some(ProjectKind::LarpAmd),
             Self::LarpZero => Some(ProjectKind::LarpZero),
-            Self::MiniXs | Self::Vodka | Self::VodkaRdna | Self::SherexAmd | Self::Jaxe | Self::ProjectKovak | Self::Clancy | Self::RadeonCity | Self::Shadder | Self::LegacyUnsupported => None,
+            Self::MiniXs | Self::Vodka | Self::VodkaRdna | Self::SherexAmd | Self::Jaxe | Self::ProjectKovak | Self::StivenLvdk | Self::Clancy | Self::RadeonCity | Self::Shadder | Self::LegacyUnsupported => None,
         }
     }
 
     fn is_external_engine(self) -> bool {
-        matches!(self, Self::MiniXs | Self::Vodka | Self::VodkaRdna | Self::SherexAmd | Self::Jaxe | Self::ProjectKovak | Self::Clancy | Self::RadeonCity | Self::Shadder)
+        matches!(self, Self::MiniXs | Self::Vodka | Self::VodkaRdna | Self::SherexAmd | Self::Jaxe | Self::ProjectKovak | Self::StivenLvdk | Self::Clancy | Self::RadeonCity | Self::Shadder)
     }
 
     fn uses_native_launcher(self) -> bool {
@@ -1041,7 +1047,7 @@ struct ExternalEngineInstallation {
 /// Keep the RDNA manifest consistent with a manual folder selection. An explicit
 /// project folder wins over the global default, including on secondary drives.
 fn sync_managed_game_path(record: &mut ExternalEngineInstallation, global: Option<&Path>) -> Result<()> {
-    if !matches!(record.project, HomeProjectCard::VodkaRdna | HomeProjectCard::RadeonCity | HomeProjectCard::Clancy) || record.linked { return Ok(()); }
+    if !matches!(record.project, HomeProjectCard::VodkaRdna | HomeProjectCard::StivenLvdk | HomeProjectCard::RadeonCity | HomeProjectCard::Clancy) || record.linked { return Ok(()); }
     let Some(folder) = record.game_dir.as_deref().and_then(setup_wizard::validate)
         .or_else(|| global.and_then(setup_wizard::validate))
         .or_else(|| record.game_executable.as_deref().and_then(setup_wizard::validate))
@@ -1058,7 +1064,7 @@ fn sync_managed_game_path(record: &mut ExternalEngineInstallation, global: Optio
 
 /// Resolve the same game directory for UI and launch, including older installations.
 fn resolve_engine_game_dir(record: &ExternalEngineInstallation, global: Option<&Path>) -> Option<PathBuf> {
-    if matches!(record.project, HomeProjectCard::Clancy | HomeProjectCard::RadeonCity) {
+    if matches!(record.project, HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity) {
         return record.game_dir.as_deref().and_then(setup_wizard::validate)
             .or_else(||record.game_executable.as_deref().filter(|p|new_ports::game_file(p)).and_then(setup_wizard::validate))
             .or_else(||global.and_then(setup_wizard::validate));
@@ -1385,6 +1391,12 @@ struct UserConfig {
     /// Exibe o filtro inteligente de GPU, VRAM e RAM na galeria de projetos.
     #[serde(default = "default_true")]
     smart_project_filter_enabled: bool,
+    #[serde(default="default_true")]
+    infinite_carousel: bool,
+    #[serde(default)]
+    carousel_auto: bool,
+    #[serde(default="home_carousel::interval")]
+    carousel_seconds: f32,
     /// Ativa o Multi Card Glow Hover individual em todos os cartões da interface.
     #[serde(default = "default_true")]
     multi_card_glow_hover_enabled: bool,
@@ -1417,6 +1429,8 @@ struct UserConfig {
     #[serde(default)]
     clancy_console: EngineConsoleMode,
     #[serde(default)]
+    stiven_console: EngineConsoleMode,
+    #[serde(default)]
     kovak_console: EngineConsoleMode,
     #[serde(default)]
     shadder_console: EngineConsoleMode,
@@ -1432,6 +1446,7 @@ impl UserConfig {
             HomeProjectCard::SherexAmd => self.sherex_console,
             HomeProjectCard::RadeonCity => self.radeon_city_console,
             HomeProjectCard::Clancy => self.clancy_console,
+            HomeProjectCard::StivenLvdk => self.stiven_console,
             HomeProjectCard::ProjectKovak => self.kovak_console,
             HomeProjectCard::Shadder => self.shadder_console,
             _ => EngineConsoleMode::default(),
@@ -1446,6 +1461,7 @@ impl UserConfig {
             HomeProjectCard::SherexAmd => self.sherex_console = console,
             HomeProjectCard::RadeonCity => self.radeon_city_console = console,
             HomeProjectCard::Clancy => self.clancy_console = console,
+            HomeProjectCard::StivenLvdk => self.stiven_console = console,
             HomeProjectCard::ProjectKovak => self.kovak_console = console,
             HomeProjectCard::Shadder => self.shadder_console = console,
             _ => {}
@@ -1488,6 +1504,7 @@ impl Default for UserConfig {
             auto_backup_minutes: save_monitor::default_minutes(),
             reduce_motion: false,
             smart_project_filter_enabled: true,
+            infinite_carousel:true, carousel_auto:false, carousel_seconds:home_carousel::interval(),
             multi_card_glow_hover_enabled: true,
             minixs_preset: EnginePreset::default(),
             vodka_preset: EnginePreset::default(),
@@ -1500,6 +1517,7 @@ impl Default for UserConfig {
             sherex_console: EngineConsoleMode::default(),
             radeon_city_console: EngineConsoleMode::default(),
             clancy_console: EngineConsoleMode::default(),
+            stiven_console: EngineConsoleMode::default(),
             kovak_console: EngineConsoleMode::default(),
             shadder_console: EngineConsoleMode::default(),
         }
@@ -2419,7 +2437,7 @@ impl AuroraBackground {
             egui::Color32::from_rgba_unmultiplied(r, g, b, (255.0 * peak * amount).round() as u8)
         };
         // A single continuous mesh avoids seams between separate strips.
-        if let Some(base) = style::horizontal_edge_fade_mesh(viewport, egui::Color32::WHITE, style::GALLERY_WALLPAPER_FADE_STRENGTH) {
+        if let Some(base) = style::horizontal_edge_fade_mesh(viewport, egui::Color32::WHITE, style::GALLERY_WALLPAPER_FADE_STRENGTH * 0.68) {
             for layer in 0..5 {
                 let mut mesh = base.clone();
                 if layer == 0 { mesh.texture_id = texture.id(); }
@@ -2574,6 +2592,7 @@ struct RunnerAutoApp {
     jaxe_releases: Vec<GithubRelease>,
     radeon_city_releases: Vec<GithubRelease>,
     clancy_releases: Vec<GithubRelease>,
+    stiven_releases: Vec<GithubRelease>,
     kovak_releases: Vec<GithubRelease>,
     shadder_releases: Vec<GithubRelease>,
     engine_release_errors: HashMap<HomeProjectCard, String>,
@@ -2705,6 +2724,7 @@ struct RunnerAutoApp {
     home_eq_height: f32,
     /// Posição horizontal efetivamente exibida pela galeria de projetos.
     project_gallery_scroll_offset: f32,
+    carousel: home_carousel::State,
     /// Destino da rolagem; separado do offset atual para permitir transições suaves.
     project_gallery_target_offset: f32,
     storage_open: bool,
@@ -2959,6 +2979,7 @@ impl RunnerAutoApp {
             jaxe_releases: Vec::new(),
             radeon_city_releases: Vec::new(),
             clancy_releases: Vec::new(),
+            stiven_releases: Vec::new(),
             kovak_releases: Vec::new(),
             shadder_releases: Vec::new(),
             engine_release_errors: HashMap::new(),
@@ -3072,6 +3093,7 @@ impl RunnerAutoApp {
             home_nat: [0.0; 3],
             home_eq_height: 0.0,
             project_gallery_scroll_offset: 0.0,
+            carousel: Default::default(),
             project_gallery_target_offset: 0.0,
             storage_open: false,
             project_filter: 0,
@@ -3351,6 +3373,7 @@ impl RunnerAutoApp {
             HomeProjectCard::Jaxe => &self.jaxe_releases,
             HomeProjectCard::RadeonCity => &self.radeon_city_releases,
             HomeProjectCard::Clancy => &self.clancy_releases,
+            HomeProjectCard::StivenLvdk => &self.stiven_releases,
             HomeProjectCard::ProjectKovak => &self.kovak_releases,
             HomeProjectCard::Shadder => &self.shadder_releases,
             _ => return &[],
@@ -3805,7 +3828,7 @@ impl RunnerAutoApp {
         let mut ready = self.config.external_engine_installations.iter().filter(|record| {
             record.executable.is_file() && self.external_engine_installation(record.project).is_some_and(|selected| selected.path == record.path) && match record.project {
                 HomeProjectCard::Jaxe => record.game_executable.as_ref().is_some_and(|game| game.is_file()),
-                HomeProjectCard::Clancy | HomeProjectCard::RadeonCity | HomeProjectCard::MiniXs | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd => record.game_dir.as_ref().is_some_and(|dir| dir.join("game_scarlett_master.exe").is_file()),
+                HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity | HomeProjectCard::MiniXs | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd => record.game_dir.as_ref().is_some_and(|dir| dir.join("game_scarlett_master.exe").is_file()),
                 _ => false,
             }
         });
@@ -4338,6 +4361,7 @@ impl RunnerAutoApp {
                                 HomeProjectCard::Jaxe => self.jaxe_releases = releases,
                                 HomeProjectCard::RadeonCity => self.radeon_city_releases = releases,
                                 HomeProjectCard::Clancy => self.clancy_releases = releases,
+                                HomeProjectCard::StivenLvdk => self.stiven_releases = releases,
                                 HomeProjectCard::ProjectKovak => self.kovak_releases = releases,
                                 HomeProjectCard::Shadder => self.shadder_releases = releases,
                                 _ => {}
@@ -4366,7 +4390,7 @@ impl RunnerAutoApp {
                                 !(item.project == record.project && external_engine_record_gpu(item) == record_gpu)
                             });
                             let mut record = record.clone();
-                            if matches!(record.project, HomeProjectCard::VodkaRdna | HomeProjectCard::RadeonCity | HomeProjectCard::Clancy) {
+                            if matches!(record.project, HomeProjectCard::VodkaRdna | HomeProjectCard::StivenLvdk | HomeProjectCard::RadeonCity | HomeProjectCard::Clancy) {
                                 if let Err(err) = sync_managed_game_path(&mut record, self.config.game_root_dir.as_deref()) {
                                     self.error_dialog = Some(format!("RA-ENGINE-GAME-002\n{err:#}"));
                                 }
@@ -4385,7 +4409,7 @@ impl RunnerAutoApp {
                             }
                             self.config.external_engine_installations.push(record.clone());
                             dedupe_external_engine_installations(&mut self.config.external_engine_installations, Some(&record.path));
-                            if matches!(record.project, HomeProjectCard::Clancy | HomeProjectCard::RadeonCity | HomeProjectCard::MiniXs | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe) {
+                            if matches!(record.project, HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity | HomeProjectCard::MiniXs | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe) {
                                 self.config.active_engine_path = Some(record.path.clone());
                                 self.config.active_id = None;
                                 self.selected_home_project = record.project;
@@ -4463,6 +4487,7 @@ impl RunnerAutoApp {
                             let hint = i18n::ui_text(self.locale,"Check the game folder, runtime files and launch log.");
                             let (code, detail) = match project {
                                 HomeProjectCard::RadeonCity => ("RA-RC-PLAY-001",hint.as_str()),
+                                HomeProjectCard::StivenLvdk => ("RA-STIVEN-PLAY-001",hint.as_str()),
                                 HomeProjectCard::Clancy => ("RA-CLANCY-PLAY-001",hint.as_str()),
                                 HomeProjectCard::SherexAmd => ("RA-SHEREX-PLAY-002", "O script de inicialização Sherex não conseguiu iniciar o jogo. Confira a Pasta do Game e o log."),
                                 HomeProjectCard::Jaxe => ("RA-JAXE-PLAY-002", "O JAXE CLI não conseguiu iniciar o executável informado. Confira se a GPU AMD é RX 6000+, se a release está atualizada e consulte o log de inicialização."),
@@ -4931,7 +4956,7 @@ impl RunnerAutoApp {
         } else {
             self.active_installation_index().and_then(|i| self.config.installations.get(i)).cloned()
         };
-        let managed_external = matches!(selected_external_project, Some(HomeProjectCard::Clancy | HomeProjectCard::RadeonCity | HomeProjectCard::MiniXs | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd));
+        let managed_external = matches!(selected_external_project, Some(HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity | HomeProjectCard::MiniXs | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd));
         let jaxe_selected = selected_external_project == Some(HomeProjectCard::Jaxe);
         let direct_exe_engine_selected = jaxe_selected;
         let launch_supported = selected_external_project
@@ -5168,6 +5193,9 @@ impl RunnerAutoApp {
     }
 
     fn draw_project_card_art(&mut self, ui: &egui::Ui, rect: egui::Rect, card: HomeProjectCard) {
+        self.tinted_art(ui,rect,card,1.0);
+    }
+    fn tinted_art(&mut self,ui:&egui::Ui,rect:egui::Rect,card:HomeProjectCard,light:f32){
         // Cards fora do viewport não precisam de textura: evita decodificar e descartar imagens
         // continuamente enquanto o layout horizontal mede todos os itens da galeria.
         if !rect.intersects(ui.clip_rect()) {
@@ -5197,7 +5225,7 @@ impl RunnerAutoApp {
         let top = if card == HomeProjectCard::LarpCity { 0.0 } else { (1.0 - v) / 2.0 };
         let uv = egui::Rect::from_min_size(egui::Pos2::new((1.0 - u) / 2.0, top), egui::Vec2::new(u, v));
         egui::Image::new((texture_id, rect.size()))
-            .uv(uv)
+            .uv(uv).tint(egui::Color32::from_gray((255.0*light) as u8))
             .rounding(Rounding::same(style::project_card_rounding(rect.height() / style::PROJECT_CARD_ASPECT)))
             .paint_at(ui, rect);
     }
@@ -5277,6 +5305,7 @@ impl RunnerAutoApp {
                 text(at(0.39), "JAXE", style::CARD_HEAVY, fit("JAXE", style::CARD_HEAVY, 0.44), white);
             }
             HomeProjectCard::RadeonCity => text(at(0.39), "RADEON CITY", style::CARD_WIDE, fit("RADEON CITY", style::CARD_WIDE, 0.63), white),
+            HomeProjectCard::StivenLvdk => text(at(0.39),"StivenLVDK",style::CARD_WIDE,fit("StivenLVDK",style::CARD_WIDE,0.78),white),
             HomeProjectCard::Clancy => text(at(0.39), "CLANCY", style::CARD_WIDE, fit("CLANCY", style::CARD_WIDE, 0.63), white),
             HomeProjectCard::ProjectKovak => {
                 text(at(0.39), "KOVAK", style::CARD_HEAVY, fit("KOVAK", style::CARD_HEAVY, 0.48), white);
@@ -5326,7 +5355,7 @@ impl RunnerAutoApp {
         step: f32,
         keyboard_navigation_handled: &mut bool,
     ) {
-        use egui::{Align2, Color32, Pos2, Vec2};
+        use egui::Vec2;
         let pal = self.pal;
         // IDs persistentes por projeto mantêm a navegação por teclado estável mesmo quando
         // o usuário desloca a galeria ou muda a largura da janela.
@@ -5349,128 +5378,8 @@ impl RunnerAutoApp {
         let card_id = egui::Id::new(("home-project-card", card));
         let response = ui.interact(rect, card_id, egui::Sense::click());
         let selected = self.selected_home_project == card;
-        let focused = response.has_focus();
-        let ctx = ui.ctx().clone();
-        let hover_t = ctx.animate_bool_with_time(response.id.with("hover"), response.hovered(), 140.0);
-
-        if selected {
-            // Indicador de seleção discreto; os antigos traços em "L" nos cantos foram
-            // removidos para deixar a arte do card limpa.
-            let center = rect.right_top() + Vec2::new(-15.0, 15.0) * scale;
-            ui.painter().circle_filled(center, 8.5 * scale, pal.success);
-            let check = Stroke::new(1.6 * scale.clamp(1.0, 1.8), if pal.dark { Color32::BLACK } else { Color32::WHITE });
-            ui.painter().line_segment([center + Vec2::new(-3.5, 0.0) * scale, center + Vec2::new(-0.8, 2.8) * scale], check);
-            ui.painter().line_segment([center + Vec2::new(-0.8, 2.8) * scale, center + Vec2::new(4.0, -3.0) * scale], check);
-        }
-
-        // Seleção e hover usam o verde de identidade do RunnerAuto, sem realces brancos.
-        let border_rgb = if focused || selected {
-            pal.success
-        } else if response.hovered() {
-            pal.success.gamma_multiply(0.62)
-        } else {
-            Color32::from_rgb(55, 55, 62)
-        };
-        let line_scale = scale.clamp(1.0, 1.6);
-        let border_width = if focused || selected { 2.0 * line_scale } else { (1.0 + 0.25 * hover_t) * line_scale };
-        ui.painter().rect_stroke(rect.shrink(border_width * 0.5 + 0.5), Rounding::same(rounding - border_width * 0.5), Stroke::new(border_width, border_rgb));
-        if focused {
-            ui.painter().rect_stroke(rect.expand(2.0 * line_scale), Rounding::same(rounding + 2.0 * line_scale), Stroke::new(line_scale, pal.success.gamma_multiply(0.72)));
-        }
-
-        // Selo de "instalado": traço fino monocromático, sem preenchimento colorido.
-        let installed = self.home_card_is_installed(card);
-        if installed {
-            let c = rect.left_bottom() + Vec2::new(14.0, -14.0) * scale;
-            let v = |x: f32, y: f32| Vec2::new(x, y) * scale;
-            let ink = Color32::from_rgb(214, 215, 224);
-            ui.painter().circle(c, 7.5 * scale, Color32::from_rgba_unmultiplied(8, 12, 14, 210), Stroke::new(line_scale, ink));
-            let line = Stroke::new(1.15 * line_scale, ink);
-            ui.painter().line_segment([c + v(0.0, -4.0), c + v(0.0, 1.0)], line);
-            ui.painter().add(egui::Shape::line(
-                vec![c + v(-2.4, -1.0), c + v(0.0, 1.0), c + v(2.4, -1.0)], line,
-            ));
-            ui.painter().add(egui::Shape::line(
-                vec![c + v(-3.6, 2.0), c + v(-3.6, 3.6), c + v(3.6, 3.6), c + v(3.6, 2.0)], line,
-            ));
-        }
-        let sha_verified = installed && self.home_card_sha256_verified(card);
-
-        self.draw_card_name(ui, rect, card);
-        let dark_ink = Color32::from_rgb(18, 14, 8);
-        let (badge_fill, badge_ink) = match card {
-            HomeProjectCard::LarpCity => (Color32::from_rgb(85, 48, 196), Color32::WHITE),
-            HomeProjectCard::LarpZero | HomeProjectCard::LarpNeo | HomeProjectCard::Vodka => (Color32::from_rgb(232, 147, 10), dark_ink),
-            HomeProjectCard::LarpAmd | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd => (Color32::from_rgb(37, 196, 90), dark_ink),
-            HomeProjectCard::MiniXs => (Color32::from_rgb(10, 124, 204), Color32::WHITE),
-            HomeProjectCard::Jaxe => (Color32::from_rgb(205, 70, 45), Color32::WHITE),
-            HomeProjectCard::RadeonCity => (Color32::from_rgb(170, 45, 45), Color32::WHITE),
-            HomeProjectCard::Clancy => (Color32::from_rgb(23, 109, 142), Color32::WHITE),
-            HomeProjectCard::ProjectKovak => (Color32::from_rgb(33, 150, 93), Color32::WHITE),
-            HomeProjectCard::Shadder => (Color32::from_rgb(205, 70, 45), Color32::WHITE),
-            HomeProjectCard::LegacyUnsupported => (Color32::TRANSPARENT, Color32::TRANSPARENT),
-        };
-        let badge_font = (10.5 * scale).clamp(9.0, 30.0);
-        let badge_label = card.badge(self.locale);
-        let hardware_label = card.hardware(self.locale);
-        let galley = ui.painter().layout_no_wrap(badge_label.to_string(), style::sans_medium(badge_font), badge_ink);
-        let badge_height = (if height < 120.0 { 19.0 } else { 21.0 }) * scale.max(1.0);
-        let badge_rect = egui::Rect::from_center_size(
-            Pos2::new(rect.center().x, rect.top() + height * 0.665),
-            Vec2::new((galley.size().x + 18.0 * scale).min(width - 10.0 * scale), badge_height),
-        );
-        ui.painter().rect_filled(badge_rect, Rounding::same(6.0 * scale), badge_fill);
-        ui.painter().galley(badge_rect.center() - galley.size() / 2.0, galley, badge_ink);
-        let detail_size=(9.0 * scale).clamp(7.5, 28.0);
-        let detail_ink=Color32::from_rgb(225,226,232);
-        let measured=ui.painter().layout_no_wrap(hardware_label.to_owned(),style::mono(detail_size),detail_ink);
-        let fit=((width-12.0*scale)/measured.size().x.max(1.0)).clamp(0.5,1.0);
-        ui.painter().text(
-            Pos2::new(rect.center().x, rect.top() + height * 0.835), Align2::CENTER_CENTER,
-            hardware_label, style::mono(detail_size*fit), detail_ink,
-        );
-        if self.config.smart_project_filter_enabled {
-            let memory_status = project_memory_status(card, self.project_filter_ram_gb, self.project_filter_vram_gb);
-            let (status_text, status_color) = match memory_status {
-                ProjectMemoryStatus::Unverified => (self.tr("NÃO VERIFICADO", "NOT VERIFIED", "NO VERIFICADO"), pal.warning),
-                ProjectMemoryStatus::ReportedUnverified => (self.tr("DADOS NÃO VERIFICADOS", "UNVERIFIED DATA", "DATOS NO VERIFICADOS"), pal.text_secondary),
-                ProjectMemoryStatus::DocumentedProfile => (self.tr("PERFIL DE HARDWARE DOCUMENTADO", "DOCUMENTED HARDWARE PROFILE", "PERFIL DE HARDWARE DOCUMENTADO"), pal.success),
-                ProjectMemoryStatus::PotentialPressure => (self.tr("PRESSÃO POTENCIAL", "POTENTIAL PRESSURE", "PRESIÓN POTENCIAL"), pal.warning),
-            };
-            ui.painter().text(
-                Pos2::new(rect.center().x, rect.top() + height * 0.93), Align2::CENTER_CENTER,
-                status_text, style::mono((7.2 * scale).clamp(6.5, 18.0)), status_color,
-            );
-        }
-
-        let mut tooltip = format!("{}  ·  {}  ·  {}", card.repository(), badge_label, hardware_label);
-        if card==HomeProjectCard::Vodka {tooltip.push_str("  ·  RDNA 2+ · AVX2");}
-        if installed {
-            tooltip.push_str("  ·  ");
-            tooltip.push_str(self.tr("Instalado", "Installed", "Instalado"));
-        }
-        if sha_verified {
-            tooltip.push_str("  ·  ");
-            tooltip.push_str(self.tr(
-                "SHA-256 do pacote comparado antes da extração (não é uma auditoria contínua dos arquivos locais)",
-                "SHA-256 package hash compared before extraction (not a continuous audit of local files)",
-                "Hash SHA-256 del paquete comparado antes de extraerlo (no es una auditoría continua de archivos locales)",
-            ));
-        }
-        if selected {
-            tooltip.push_str("  ·  ");
-            tooltip.push_str(self.tr("Projeto selecionado", "Selected project", "Proyecto seleccionado"));
-        }
-        response.widget_info(|| egui::WidgetInfo::labeled(
-            egui::WidgetType::Button,
-            true,
-            format!("{} — {}", card.label(), if selected {
-                self.tr("projeto selecionado", "selected project", "proyecto seleccionado")
-            } else {
-                self.tr("selecionar projeto", "select project", "seleccionar proyecto")
-            }),
-        ));
-
+        self.card_details(ui,card,&response,selected,scale,true);
+        let focused=response.has_focus();
         // As setas do teclado navegam somente quando um card da galeria tem foco.
         let (key_left, key_right) = ui.input(|input| (
             input.key_pressed(egui::Key::ArrowLeft),
@@ -5510,7 +5419,141 @@ impl RunnerAutoApp {
             self.select_home_project(card);
             ui.ctx().request_repaint();
         }
-        let _response_with_tooltip = response.on_hover_text(tooltip);
+    }
+
+    fn card_details(&self,ui:&egui::Ui,card:HomeProjectCard,response:&egui::Response,selected:bool,scale:f32,details:bool){
+        use egui::{Align2, Color32, Pos2, Vec2};
+        let rect=response.rect;
+        let (width,height)=(rect.width(),rect.height());
+        let rounding=style::project_card_rounding(width);
+        let pal=self.pal;
+        let focused = response.has_focus();
+        let ctx = ui.ctx().clone();
+        let hover_t = ctx.animate_bool_with_time(response.id.with("hover"), response.hovered(), 140.0);
+
+        if selected {
+            // Indicador de seleção discreto; os antigos traços em "L" nos cantos foram
+            // removidos para deixar a arte do card limpa.
+            let center = rect.right_top() + Vec2::new(-15.0, 15.0) * scale;
+            ui.painter().circle_filled(center, 8.5 * scale, pal.success);
+            let check = Stroke::new(1.6 * scale.clamp(1.0, 1.8), if pal.dark { Color32::BLACK } else { Color32::WHITE });
+            ui.painter().line_segment([center + Vec2::new(-3.5, 0.0) * scale, center + Vec2::new(-0.8, 2.8) * scale], check);
+            ui.painter().line_segment([center + Vec2::new(-0.8, 2.8) * scale, center + Vec2::new(4.0, -3.0) * scale], check);
+        }
+
+        // Seleção e hover usam o verde de identidade do RunnerAuto, sem realces brancos.
+        let border_rgb = if focused || selected {
+            pal.success
+        } else if response.hovered() {
+            pal.success.gamma_multiply(0.62)
+        } else {
+            Color32::from_rgb(55, 55, 62)
+        };
+        let line_scale = scale.clamp(1.0, 1.6);
+        let border_width = if focused || selected { 2.0 * line_scale } else { (1.0 + 0.25 * hover_t) * line_scale };
+        ui.painter().rect_stroke(rect.shrink(border_width * 0.5 + 0.5), Rounding::same(rounding - border_width * 0.5), Stroke::new(border_width, border_rgb));
+        if focused {
+            ui.painter().rect_stroke(rect.expand(2.0 * line_scale), Rounding::same(rounding + 2.0 * line_scale), Stroke::new(line_scale, pal.success.gamma_multiply(0.72)));
+        }
+
+        // Selo de "instalado": traço fino monocromático, sem preenchimento colorido.
+        if !details {return;}
+        let installed = self.home_card_is_installed(card);
+        if installed {
+            let c = rect.left_bottom() + Vec2::new(14.0, -14.0) * scale;
+            let v = |x: f32, y: f32| Vec2::new(x, y) * scale;
+            let ink = Color32::from_rgb(214, 215, 224);
+            ui.painter().circle(c, 7.5 * scale, Color32::from_rgba_unmultiplied(8, 12, 14, 210), Stroke::new(line_scale, ink));
+            let line = Stroke::new(1.15 * line_scale, ink);
+            ui.painter().line_segment([c + v(0.0, -4.0), c + v(0.0, 1.0)], line);
+            ui.painter().add(egui::Shape::line(
+                vec![c + v(-2.4, -1.0), c + v(0.0, 1.0), c + v(2.4, -1.0)], line,
+            ));
+            ui.painter().add(egui::Shape::line(
+                vec![c + v(-3.6, 2.0), c + v(-3.6, 3.6), c + v(3.6, 3.6), c + v(3.6, 2.0)], line,
+            ));
+        }
+        let sha_verified = installed && self.home_card_sha256_verified(card);
+
+        if sha_verified {ui.painter().text(rect.left_top()+Vec2::splat(10.0*scale),Align2::LEFT_TOP,"SHA-256",style::mono(8.0*scale),pal.success);}
+        self.draw_card_name(ui, rect, card);
+        let dark_ink = Color32::from_rgb(18, 14, 8);
+        let (badge_fill, badge_ink) = match card {
+            HomeProjectCard::LarpCity => (Color32::from_rgb(85, 48, 196), Color32::WHITE),
+            HomeProjectCard::LarpZero | HomeProjectCard::LarpNeo | HomeProjectCard::Vodka => (Color32::from_rgb(232, 147, 10), dark_ink),
+            HomeProjectCard::LarpAmd | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd => (Color32::from_rgb(37, 196, 90), dark_ink),
+            HomeProjectCard::MiniXs => (Color32::from_rgb(10, 124, 204), Color32::WHITE),
+            HomeProjectCard::Jaxe => (Color32::from_rgb(205, 70, 45), Color32::WHITE),
+            HomeProjectCard::RadeonCity => (Color32::from_rgb(170, 45, 45), Color32::WHITE),
+            HomeProjectCard::StivenLvdk => (style::STIVEN_PINK, dark_ink),
+            HomeProjectCard::Clancy => (Color32::from_rgb(23, 109, 142), Color32::WHITE),
+            HomeProjectCard::ProjectKovak => (Color32::from_rgb(33, 150, 93), Color32::WHITE),
+            HomeProjectCard::Shadder => (Color32::from_rgb(205, 70, 45), Color32::WHITE),
+            HomeProjectCard::LegacyUnsupported => (Color32::TRANSPARENT, Color32::TRANSPARENT),
+        };
+        let badge_font = 10.5 * scale;
+        let badge_label = card.badge(self.locale);
+        let hardware_label = card.hardware(self.locale);
+        let galley = ui.painter().layout_no_wrap(badge_label.to_string(), style::sans_medium(badge_font), badge_ink);
+        let badge_height = (if height < 120.0 { 19.0 } else { 21.0 }) * scale;
+        let badge_rect = egui::Rect::from_center_size(
+            Pos2::new(rect.center().x, rect.top() + height * 0.665),
+            Vec2::new((galley.size().x + 18.0 * scale).min(width - 10.0 * scale), badge_height),
+        );
+        ui.painter().rect_filled(badge_rect, Rounding::same(6.0 * scale), badge_fill);
+        ui.painter().galley(badge_rect.center() - galley.size() / 2.0, galley, badge_ink);
+        let detail_size=9.0 * scale;
+        let detail_ink=Color32::from_rgb(225,226,232);
+        let measured=ui.painter().layout_no_wrap(hardware_label.to_owned(),style::mono(detail_size),detail_ink);
+        let fit=((width-12.0*scale)/measured.size().x.max(1.0)).clamp(0.5,1.0);
+        ui.painter().text(
+            Pos2::new(rect.center().x, rect.top() + height * 0.835), Align2::CENTER_CENTER,
+            hardware_label, style::mono(detail_size*fit), detail_ink,
+        );
+        if self.config.smart_project_filter_enabled {
+            let memory_status = project_memory_status(card, self.project_filter_ram_gb, self.project_filter_vram_gb);
+            let (status_text, status_color) = match memory_status {
+                ProjectMemoryStatus::Unverified => (self.tr("NÃO VERIFICADO", "NOT VERIFIED", "NO VERIFICADO"), pal.warning),
+                ProjectMemoryStatus::ReportedUnverified => (self.tr("DADOS NÃO VERIFICADOS", "UNVERIFIED DATA", "DATOS NO VERIFICADOS"), pal.text_secondary),
+                ProjectMemoryStatus::DocumentedProfile => (self.tr("PERFIL DE HARDWARE DOCUMENTADO", "DOCUMENTED HARDWARE PROFILE", "PERFIL DE HARDWARE DOCUMENTADO"), pal.success),
+                ProjectMemoryStatus::PotentialPressure => (self.tr("PRESSÃO POTENCIAL", "POTENTIAL PRESSURE", "PRESIÓN POTENCIAL"), pal.warning),
+            };
+            ui.painter().text(
+                Pos2::new(rect.center().x, rect.top() + height * 0.93), Align2::CENTER_CENTER,
+                status_text, style::mono(7.2 * scale), status_color,
+            );
+        }
+
+        if response.hovered(){
+        let mut tooltip = format!("{}  ·  {}  ·  {}", card.repository(), badge_label, hardware_label);
+        if card==HomeProjectCard::Vodka {tooltip.push_str("  ·  RDNA 2+ · AVX2");}
+        if installed {
+            tooltip.push_str("  ·  ");
+            tooltip.push_str(self.tr("Instalado", "Installed", "Instalado"));
+        }
+        if sha_verified {
+            tooltip.push_str("  ·  ");
+            tooltip.push_str(self.tr(
+                "SHA-256 do pacote comparado antes da extração (não é uma auditoria contínua dos arquivos locais)",
+                "SHA-256 package hash compared before extraction (not a continuous audit of local files)",
+                "Hash SHA-256 del paquete comparado antes de extraerlo (no es una auditoría continua de archivos locales)",
+            ));
+        }
+        if selected {
+            tooltip.push_str("  ·  ");
+            tooltip.push_str(self.tr("Projeto selecionado", "Selected project", "Proyecto seleccionado"));
+        }
+        response.clone().on_hover_text(tooltip);
+        }
+        response.widget_info(|| egui::WidgetInfo::labeled(
+            egui::WidgetType::Button,
+            true,
+            format!("{} — {}", card.label(), if selected {
+                self.tr("projeto selecionado", "selected project", "proyecto seleccionado")
+            } else {
+                self.tr("selecionar projeto", "select project", "seleccionar proyecto")
+            }),
+        ));
 
     }
 
@@ -5547,7 +5590,7 @@ impl RunnerAutoApp {
         vram_gb: Option<u8>,
         ram_gb: Option<u8>,
         documented_only: bool,
-    ) -> Vec<HomeProjectCard> {
+    ) -> home_carousel::Cards {
         if !self.config.smart_project_filter_enabled {
             return HomeProjectCard::ALL.into_iter().collect();
         }
@@ -5570,7 +5613,7 @@ impl RunnerAutoApp {
         self.filtered_home_projects_with(gpu_filter, vram_gb, ram_gb, documented_only).len()
     }
 
-    fn filtered_home_projects_for_gpu(&self, gpu_filter: u8) -> Vec<HomeProjectCard> {
+    fn filtered_home_projects_for_gpu(&self, gpu_filter: u8) -> home_carousel::Cards {
         self.filtered_home_projects_with(
             gpu_filter,
             self.project_filter_vram_gb,
@@ -5579,12 +5622,13 @@ impl RunnerAutoApp {
         )
     }
 
-    fn filtered_home_projects(&self) -> Vec<HomeProjectCard> {
+    fn filtered_home_projects(&self) -> home_carousel::Cards {
         self.filtered_home_projects_for_gpu(self.project_filter)
     }
 
     fn ensure_selected_project_visible(&mut self) {
         let visible = self.filtered_home_projects();
+        self.carousel.reset();
         if !visible.contains(&self.selected_home_project) {
             if let Some(first) = visible.first().copied() {
                 self.select_home_project(first);
@@ -5608,6 +5652,8 @@ impl RunnerAutoApp {
     fn draw_project_filter(&mut self, ui: &mut egui::Ui) {
         let pal = self.pal;
         let width = ui.available_width().max(1.0);
+        let compact_ring=self.config.infinite_carousel && ui.ctx().screen_rect().height()<980.;
+        let inline=compact_ring && width>=1130.;
         let mut next_gpu = self.project_filter;
         let mut next_vram = self.project_filter_vram_gb;
         let mut next_ram = self.project_filter_ram_gb;
@@ -5650,7 +5696,7 @@ impl RunnerAutoApp {
         let inner_width = (width - pad_x * 2.0).max(1.0);
 
         Frame::none()
-        .inner_margin(Margin::symmetric(pad_x, style::HOME_FILTER_BAR_PAD_Y))
+        .inner_margin(Margin::symmetric(pad_x, if compact_ring {2.}else{style::HOME_FILTER_BAR_PAD_Y}))
         .show(ui, |bar| {
             bar.set_min_width(inner_width);
             let (row_rect, _) = bar.allocate_exact_size(
@@ -5662,23 +5708,23 @@ impl RunnerAutoApp {
             let left_galley = painter.layout_no_wrap(
                 self.tr("Filtros", "Filters", "Filtros").to_string(),
                 style::sans_medium(label_size),
-                style::HOME_FILTER_TEXT,
+                if pal.dark { style::HOME_FILTER_TEXT } else { pal.text_primary },
             );
             let key_galley = painter.layout_no_wrap(
                 "F".to_string(),
                 style::mono(key_size),
-                style::HOME_FILTER_MUTED,
+                if pal.dark { style::HOME_FILTER_MUTED } else { pal.text_secondary },
             );
             let right_galley = painter.layout_no_wrap(
                 right_label.clone(),
                 style::sans(right_size),
-                style::HOME_FILTER_MUTED,
+                if pal.dark { style::HOME_FILTER_MUTED } else { pal.text_secondary },
             );
             let tab_galleys: Vec<_> = tab_labels.iter().map(|label| {
                 painter.layout_no_wrap(
                     label.clone(),
                     style::sans_medium(tab_size),
-                    style::HOME_FILTER_TEXT,
+                    if pal.dark { style::HOME_FILTER_TEXT } else { pal.text_primary },
                 )
             }).collect();
 
@@ -5721,13 +5767,13 @@ impl RunnerAutoApp {
                 egui::Sense::click(),
             );
             let left_round = Rounding::same(left_height * 0.5);
-            painter.rect_filled(left_rect, left_round, style::HOME_FILTER_CONTROL_BG);
+            painter.rect_filled(left_rect, left_round, if pal.dark { style::HOME_FILTER_CONTROL_BG } else { pal.surface });
             painter.rect_stroke(
                 left_rect,
                 left_round,
                 Stroke::new(
                     1.0_f32,
-                    if left_response.hovered() { style::HOME_FILTER_BORDER_HOVER } else { style::HOME_FILTER_BORDER },
+                    if left_response.hovered() { if pal.dark { style::HOME_FILTER_BORDER_HOVER } else { pal.success } } else { if pal.dark { style::HOME_FILTER_BORDER } else { pal.border_visible } },
                 ),
             );
             let mut text_x = left_rect.left() + left_pad;
@@ -5735,24 +5781,24 @@ impl RunnerAutoApp {
                 egui::pos2(text_x + icon_size * 0.5, left_rect.center().y),
                 egui::Vec2::splat(icon_size),
             );
-            style::icons::paint_icon(&painter, Icon::Sliders, icon_rect, style::HOME_FILTER_TEXT);
+            style::icons::paint_icon(&painter, Icon::Sliders, icon_rect, if pal.dark { style::HOME_FILTER_TEXT } else { pal.text_primary });
             text_x += icon_size + control_gap;
             painter.galley_with_override_text_color(
                 egui::pos2(text_x, left_rect.center().y - left_galley.size().y * 0.5),
                 left_galley.clone(),
-                style::HOME_FILTER_TEXT,
+                if pal.dark { style::HOME_FILTER_TEXT } else { pal.text_primary },
             );
             text_x += left_galley.size().x + control_gap;
             let key_rect = egui::Rect::from_center_size(
                 egui::pos2(text_x + key_w * 0.5, left_rect.center().y),
                 egui::vec2(key_w, key_h),
             );
-            painter.rect_filled(key_rect, Rounding::same(5.0), style::HOME_FILTER_KEYCAP_BG);
-            painter.rect_stroke(key_rect, Rounding::same(5.0), Stroke::new(1.0_f32, style::HOME_FILTER_BORDER));
+            painter.rect_filled(key_rect, Rounding::same(5.0), if pal.dark { style::HOME_FILTER_KEYCAP_BG } else { pal.surface_raised });
+            painter.rect_stroke(key_rect, Rounding::same(5.0), Stroke::new(1.0_f32, if pal.dark { style::HOME_FILTER_BORDER } else { pal.border_visible }));
             painter.galley_with_override_text_color(
                 egui::pos2(key_rect.center().x - key_galley.size().x * 0.5, key_rect.center().y - key_galley.size().y * 0.5),
                 key_galley,
-                style::HOME_FILTER_MUTED,
+                if pal.dark { style::HOME_FILTER_MUTED } else { pal.text_secondary },
             );
             if left_response.hovered() {
                 bar.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -5765,12 +5811,12 @@ impl RunnerAutoApp {
             painter.rect_filled(
                 center_rect,
                 Rounding::same(center_height * 0.5),
-                style::HOME_FILTER_TRACK_BG,
+                if pal.dark { style::HOME_FILTER_TRACK_BG } else { pal.surface },
             );
             painter.rect_stroke(
                 center_rect,
                 Rounding::same(center_height * 0.5),
-                Stroke::new(1.0_f32, style::HOME_FILTER_BORDER),
+                Stroke::new(1.0_f32, if pal.dark { style::HOME_FILTER_BORDER } else { pal.border_visible }),
             );
             let mut segment_x = center_rect.left() + 4.0;
             for index in 0..tab_values.len() {
@@ -5788,15 +5834,15 @@ impl RunnerAutoApp {
                     painter.rect_filled(
                         segment_rect,
                         Rounding::same(style::HOME_FILTER_SEGMENT_HEIGHT * 0.5),
-                        style::HOME_FILTER_ACTIVE,
+                        if pal.dark { style::HOME_FILTER_ACTIVE } else { pal.success },
                     );
                 }
                 let text_color = if active {
-                    style::HOME_FILTER_ACTIVE_TEXT
+                    if pal.dark { style::HOME_FILTER_ACTIVE_TEXT } else { egui::Color32::WHITE }
                 } else if response.hovered() {
-                    style::HOME_FILTER_TEXT
+                    if pal.dark { style::HOME_FILTER_TEXT } else { pal.text_primary }
                 } else {
-                    style::HOME_FILTER_MUTED
+                    if pal.dark { style::HOME_FILTER_MUTED } else { pal.text_secondary }
                 };
                 let galley = &tab_galleys[index];
                 painter.galley_with_override_text_color(
@@ -5817,12 +5863,15 @@ impl RunnerAutoApp {
                 segment_x += segment_widths[index] + tab_gap;
             }
 
+            if inline {
+                self.carousel.toolbar=Some(row_rect.right_center()-egui::vec2(202.,0.));
+            }else{
             // Direita: total filtrado, sempre alinhado à borda direita da barra.
             painter.galley_with_override_text_color(
                 egui::pos2(right_rect.left(), right_rect.top()),
                 right_galley,
-                style::HOME_FILTER_MUTED,
-            );
+                if pal.dark { style::HOME_FILTER_MUTED } else { pal.text_secondary },
+            );}
         });
 
         if toggle_panel {
@@ -5838,11 +5887,11 @@ impl RunnerAutoApp {
             && !ui.ctx().wants_keyboard_input() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.project_filter_panel_open = false;
         }
-        if filter_hotkey && !ui.ctx().wants_keyboard_input() {
+        if filter_hotkey && !self.carousel.blocked && !ui.memory(|m|m.any_popup_open() || (m.focused().is_some() && !m.has_focus(egui::Id::new("home-ring-center")))) {
             self.project_filter_panel_open = !self.project_filter_panel_open;
         }
 
-        ui.add_space(style::SP_SM);
+        if !compact_ring { ui.add_space(style::SP_SM); }
 
         if self.project_filter_panel_open {
             ui.add_space(style::SP_XS);
@@ -5866,40 +5915,67 @@ impl RunnerAutoApp {
                     });
                 });
                 ui.add_space(style::SP_XS);
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing.x = style::SP_XS;
-                    for preset in project_filter::HARDWARE_PRESETS {
-                        let selected = next_vram == Some(preset.vram_gb) && next_ram == Some(preset.ram_gb);
-                        let count = self.project_filter_count_for(
-                            next_gpu,
-                            Some(preset.vram_gb),
-                            Some(preset.ram_gb),
-                            next_documented,
-                        );
-                        let preset_name = match preset.label {
-                            "Entrada" => self.tr("Entrada", "Entry-level", "Entrada"),
-                            "Intermediário" => self.tr("Intermediário", "Mid-range", "Intermedio"),
-                            "Avançado" => self.tr("Avançado", "Advanced", "Avanzado"),
-                            _ => self.tr("Topo", "High-end", "Gama alta"),
-                        };
-                        let label = format!("{}  ·  {} GB / {} GB  ({count})", preset_name, preset.vram_gb, preset.ram_gb);
-                        if style::button_dense(
-                            ui,
-                            &pal,
-                            &label,
-                            if selected { BtnKind::Success } else { BtnKind::Secondary },
-                            Icon::None,
-                            count > 0 || selected,
-                        ).clicked() {
-                            if selected {
-                                next_vram = None;
-                                next_ram = None;
-                            } else {
-                                next_vram = Some(preset.vram_gb);
-                                next_ram = Some(preset.ram_gb);
+                let profiles = project_filter::HARDWARE_PRESETS.map(|preset| match preset.label {
+                    "Entrada" => (
+                        self.tr("PC ENTRADA", "ENTRY-LEVEL PC", "PC ENTRADA"),
+                        self.tr("ideal para jogos leves e e-sports em 1080p.", "ideal for light games and esports at 1080p.", "ideal para juegos ligeros y esports en 1080p."),
+                    ),
+                    "Intermediário" => (
+                        self.tr("PC INTERMEDIÁRIO", "MID-RANGE PC", "PC INTERMEDIO"),
+                        self.tr("roda a maioria dos jogos atuais em 1080p com boa fluidez.", "runs most current games smoothly at 1080p.", "ejecuta la mayoría de los juegos actuales en 1080p con buena fluidez."),
+                    ),
+                    "Avançado" => (
+                        self.tr("PC AVANÇADO", "ADVANCED PC", "PC AVANZADO"),
+                        self.tr("focado em 1440p e jogos pesados com configurações altas.", "focused on 1440p and demanding games at high settings.", "enfocado en 1440p y juegos exigentes con ajustes altos."),
+                    ),
+                    _ => (
+                        self.tr("PC TOPO", "HIGH-END PC", "PC GAMA ALTA"),
+                        self.tr("máximo desempenho para 4K, ray tracing e altas taxas de quadros.", "maximum performance for 4K, ray tracing and high frame rates.", "máximo rendimiento para 4K, trazado de rayos y altas tasas de fotogramas."),
+                    ),
+                });
+                let width = ui.available_width();
+                let columns = if width >= 900.0 { 4 } else if width >= 560.0 { 2 } else { 1 };
+                let card_width = ((width - style::SP_MD * (columns - 1) as f32) / columns as f32).floor().max(1.0);
+                let card_layout = style::ProfileCardLayout::new(ui, card_width, compact_ring, &profiles);
+                let performance = self.tr("Desempenho", "Performance", "Rendimiento");
+                let projects = self.tr("projetos", "projects", "proyectos");
+                ui.scope(|ui| {
+                    ui.spacing_mut().item_spacing = egui::vec2(style::SP_MD, style::SP_MD);
+                    for (row, presets) in project_filter::HARDWARE_PRESETS.chunks(columns).enumerate() {
+                        ui.horizontal_top(|ui| {
+                            for (column, preset) in presets.iter().enumerate() {
+                                let index = row * columns + column;
+                                let selected = next_vram == Some(preset.vram_gb) && next_ram == Some(preset.ram_gb);
+                                let count = self.project_filter_count_for(
+                                    next_gpu,
+                                    Some(preset.vram_gb),
+                                    Some(preset.ram_gb),
+                                    next_documented,
+                                );
+                                let (title, description) = profiles[index];
+                                let count_label = format!("{count} {projects}");
+                                if style::profile_card(ui, &pal, &card_layout, style::ProfileCard {
+                                    title,
+                                    description,
+                                    count: &count_label,
+                                    vram_gb: preset.vram_gb,
+                                    ram_gb: preset.ram_gb,
+                                    performance,
+                                    level: index + 1,
+                                    selected,
+                                    enabled: count > 0 || selected,
+                                }).clicked() {
+                                    if selected {
+                                        next_vram = None;
+                                        next_ram = None;
+                                    } else {
+                                        next_vram = Some(preset.vram_gb);
+                                        next_ram = Some(preset.ram_gb);
+                                    }
+                                    changed = true;
+                                }
                             }
-                            changed = true;
-                        }
+                        });
                     }
                 });
 
@@ -6052,6 +6128,7 @@ impl RunnerAutoApp {
             block_width: _,
         } = style::project_gallery_metrics(total, screen.height());
 
+        if self.config.infinite_carousel && !visible.is_empty() { self.draw_ring(ui,&visible); return; }
         // Estado vazio: a galeria nunca fica reduzida a um espaço em branco quando
         // a combinação de filtros não retorna cartões. O painel usa a mesma altura
         // responsiva calculada para os cards do carrossel.
@@ -6300,6 +6377,7 @@ impl RunnerAutoApp {
     }
 
     fn draw_home(&mut self, ui: &mut egui::Ui) {
+        self.carousel.toolbar=None;
         #[cfg(target_os="linux")]
         self.draw_pengvin(ui);
         let inset = (style::page_margin(ui.ctx().screen_rect().width()) - style::HOME_GALLERY_PAGE_MARGIN).max(0.0);
@@ -6315,7 +6393,7 @@ impl RunnerAutoApp {
         let total = ui.available_width().max(1.0);
         let columns = style::home_columns_for_width(total);
         let gap = style::home_column_gap(total);
-        let col_pad = style::home_column_padding(total);
+        let col_pad = if self.config.infinite_carousel && ui.ctx().screen_rect().height()<820. {8.}else{style::home_column_padding(total)};
 
         self.home_layout = HomeLayout { col_pad, columns };
         self.layout_metrics = LayoutMetrics {
@@ -6339,7 +6417,7 @@ impl RunnerAutoApp {
         // Densidade própria da Home: controles de 30 pt para caber sem rolagem.
         ui.spacing_mut().interact_size.y = 26.0;
         ui.spacing_mut().button_padding.y = 4.0;
-        ui.spacing_mut().item_spacing.y = 4.0;
+        ui.spacing_mut().item_spacing.y = 2.0;
         self.home_nat = [0.0; 3];
         match columns {
             3 => ui.columns(3, |cols| {
@@ -6530,7 +6608,7 @@ impl RunnerAutoApp {
                         kind: "engine-config".to_string(), settings: self.config.vodka_preset,
                     })?,
                     HomeProjectCard::ProjectKovak | HomeProjectCard::Shadder => self.capture_native_preset(record)?,
-                    HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => new_ports::capture(&self.config.install_root, record, self.config.engine_console(record.project))?,
+                    HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => new_ports::capture(&self.config.install_root, record, self.config.engine_console(record.project))?,
                     HomeProjectCard::VodkaRdna => serde_json::to_value(rdna_preset::Portable::capture(
                         &external_quick::settings_path(&self.config.install_root,record,GpuVendor::Amd)?,
                         self.config.vodka_rdna_preset, record.path.join("nr/vodka_nr.dll").is_file())?)?,
@@ -6629,7 +6707,7 @@ impl RunnerAutoApp {
                 }
                 match record.project {
                     HomeProjectCard::ProjectKovak | HomeProjectCard::Shadder => { self.validate_native_preset(record, &document.payload)?; }
-                    HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => {
+                    HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => {
                         new_ports::decode(record.project, document.payload.clone())?.validate_gpu(record.project, self.caps_for(external_engine_record_gpu(record).unwrap_or(self.gpu.vendor)))?;
                     }
                     HomeProjectCard::VodkaRdna => {
@@ -6744,7 +6822,7 @@ impl RunnerAutoApp {
                         self.config.vodka_preset = payload.settings;
                     }
                     HomeProjectCard::ProjectKovak | HomeProjectCard::Shadder => { self.apply_native_preset(&record, &document.payload, persist_config.then_some(save_config_checked))?; }
-                    HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => {
+                    HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => {
                         let mode = new_ports::apply(&self.config.install_root, &record, document.payload.clone())?;
                         self.config.set_engine_console(record.project, mode);
                     }
@@ -7071,7 +7149,7 @@ impl RunnerAutoApp {
                             entry.name
                         );
                     }
-                    if preset.payload.get("advanced").is_some()||matches!(entry.id.as_str(),"ka1qux/clancy-larp"|"motatech2009/radeoncity")||preset.payload["kind"]=="vodka-rdna" {
+                    if preset.payload.get("advanced").is_some()||matches!(entry.id.as_str(),"Stiven0101/StivenLVDK"|"ka1qux/clancy-larp"|"motatech2009/radeoncity")||preset.payload["kind"]=="vodka-rdna" {
                         operations.push((target.clone(),preset));
                         continue;
                     }
@@ -7122,7 +7200,7 @@ impl RunnerAutoApp {
                         self.validate_native_preset(record,data)?
                     }else if matches!(record.project,HomeProjectCard::ProjectKovak|HomeProjectCard::Shadder){
                         self.validate_native_preset(record,&document.payload)?
-                    }else if matches!(record.project,HomeProjectCard::SherexAmd|HomeProjectCard::RadeonCity|HomeProjectCard::Clancy|HomeProjectCard::VodkaRdna){
+                    }else if matches!(record.project,HomeProjectCard::SherexAmd|HomeProjectCard::StivenLvdk | HomeProjectCard::RadeonCity|HomeProjectCard::Clancy|HomeProjectCard::VodkaRdna){
                         external_quick::settings_path(&self.config.install_root,record,self.gpu.vendor)?
                     }else{continue;};
                     let sidecar=match record.project {
@@ -7256,7 +7334,7 @@ impl RunnerAutoApp {
         let Some(record) = self.external_settings_record.clone() else { return };
         let Some(target) = self.external_editor_target(ui, &record, &path) else { return };
         let pal = self.pal;
-        let project = match engine { "Clancy" => HomeProjectCard::Clancy, "Radeon City" => HomeProjectCard::RadeonCity, "JAXE" => HomeProjectCard::Jaxe, "MiniXS" => HomeProjectCard::MiniXs, "KOVAK" => HomeProjectCard::ProjectKovak, "SHADDER" => HomeProjectCard::Shadder, _ => HomeProjectCard::SherexAmd };
+        let project = match engine { "StivenLVDK"=>HomeProjectCard::StivenLvdk, "Clancy" => HomeProjectCard::Clancy, "Radeon City" => HomeProjectCard::RadeonCity, "JAXE" => HomeProjectCard::Jaxe, "MiniXS" => HomeProjectCard::MiniXs, "KOVAK" => HomeProjectCard::ProjectKovak, "SHADDER" => HomeProjectCard::Shadder, _ => HomeProjectCard::SherexAmd };
         let gpu = self.external_settings_record.as_ref().and_then(external_engine_record_gpu).unwrap_or(self.gpu.vendor);
         let caps = self.caps_for(gpu);
         let groups: Vec<String> = native_catalog::GROUPS.iter().map(|name| self.tr_source(name)).collect();
@@ -7268,7 +7346,7 @@ impl RunnerAutoApp {
         let tab=self.external_settings_tab.min(groups.len());
         let all=tab==groups.len();
         let needle=self.vodka_settings_filter.trim().to_lowercase();
-        let category=groups.get(tab).map(String::as_str).unwrap_or_else(||self.tr("TUDO","ALL","TODO"));
+        let category=groups.get(tab).map(String::as_str).unwrap_or_else(||self.tr("TODOS","ALL","TODOS"));
         ui.label(style::caps_accent(&pal,&format!("{category} / {options_label}")));
         if tab==5 {ui.label(style::body(&pal,&experimental_notice));}
         let original = match performance_profiles::read_source(&path, self.locale) {
@@ -7414,7 +7492,7 @@ impl RunnerAutoApp {
         let tab=self.external_settings_tab.min(groups.len());
         let all=tab==groups.len();
         let needle=self.vodka_settings_filter.trim().to_lowercase();
-        let category=groups.get(tab).map(String::as_str).unwrap_or_else(||self.tr("TUDO","ALL","TODO"));
+        let category=groups.get(tab).map(String::as_str).unwrap_or_else(||self.tr("TODOS","ALL","TODOS"));
         ui.label(style::caps_accent(&pal,&format!("{category} / {options_label}")));
         if tab==5 {ui.label(style::body(&pal,&experimental_notice));}
         let gpu = external_engine_record_gpu(record).unwrap_or(self.gpu.vendor);
@@ -7438,7 +7516,7 @@ impl RunnerAutoApp {
         if !resolution.is_empty() {
             changes.push(inspector::ChangeItem {
                 label: self.tr_source("Resolution"), key: "display::resolution".to_string(),
-                from: self.tr("Automática", "Auto", "Automática").to_string(), to: resolution.clone(),
+                from: self.tr("Auto", "Auto", "Auto").to_string(), to: resolution.clone(),
             });
         }
         let count = changes.len();
@@ -7554,7 +7632,7 @@ impl RunnerAutoApp {
         let mut back = false;
         let mut open_settings_folder = false;
         let mut open_folder_action = false;
-        style::glow::update_group(ui.ctx(), ui.max_rect(), ui.layer_id());
+        style::glow::update_group(ui.ctx(), ui.clip_rect(), ui.layer_id());
         egui::Frame::none()
             .fill(pal.bg)
             .inner_margin(egui::Margin::same(style::SUPPORT_OUTER_MARGIN))
@@ -7591,14 +7669,14 @@ impl RunnerAutoApp {
                     self.draw_minixs_native_settings(ui, &record);
                 } else {
                     let entries = match record.project {
-                        HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => new_ports::entries(record.project),
+                        HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => new_ports::entries(record.project),
                         HomeProjectCard::ProjectKovak => kovak_catalog::entries(),
                         HomeProjectCard::Shadder => shadder_catalog::entries(),
                         HomeProjectCard::SherexAmd => sherex_catalog::entries(),
                         _ => Vec::new(),
                     };
                     match external_quick::settings_path(&self.config.install_root, &record, self.gpu.vendor) {
-                        Ok(path) => self.draw_shared_native_settings(ui, match record.project { HomeProjectCard::Clancy => "Clancy", HomeProjectCard::RadeonCity => "Radeon City", HomeProjectCard::ProjectKovak => "KOVAK", HomeProjectCard::Shadder => "SHADDER", _ => "Sherex AMD" }, path, entries),
+                        Ok(path) => self.draw_shared_native_settings(ui, match record.project { HomeProjectCard::StivenLvdk=>"StivenLVDK", HomeProjectCard::Clancy => "Clancy", HomeProjectCard::RadeonCity => "Radeon City", HomeProjectCard::ProjectKovak => "KOVAK", HomeProjectCard::Shadder => "SHADDER", _ => "Sherex AMD" }, path, entries),
                         Err(error) => { ui.label(format!("{error:#}")); }
                     }
                 }
@@ -7901,7 +7979,7 @@ impl RunnerAutoApp {
     fn draw_help(&mut self, ui: &mut egui::Ui) {
         let pal = self.pal;
         // Grupo local da página para aplicar Multi Card Glow Hover em todas as seções de ajuda.
-        style::glow::update_group(ui.ctx(), ui.max_rect(), ui.layer_id());
+        style::glow::update_group(ui.ctx(), ui.clip_rect(), ui.layer_id());
         // Mesmo padrão da página Apoiar: camada de fundo #1A1A1A, título verde e recuo de 32 px.
         style::preferences_page_frame(&pal)
             .inner_margin(Margin::symmetric(style::SUPPORT_CARD_PAD_X, style::SUPPORT_CARD_PAD_Y))
@@ -8837,6 +8915,7 @@ impl RunnerAutoApp {
                     save_config(&self.config);
                 }
                 ui.add_space(style::SP_LG);
+                self.carousel_preferences(ui);
                 self.draw_edge_docking_preferences(ui);
                 ui.add_space(style::SP_LG);
                 self.draw_smart_game_mode_preferences(ui);
@@ -9143,7 +9222,7 @@ impl RunnerAutoApp {
     fn draw_about_page(&mut self, ui: &mut egui::Ui) {
         let pal = self.pal;
         // Mantém todos os cards de Sobre no mesmo grupo de hover, inclusive grids e chips.
-        style::glow::update_group(ui.ctx(), ui.max_rect(), ui.layer_id());
+        style::glow::update_group(ui.ctx(), ui.clip_rect(), ui.layer_id());
         let page_width = ui.available_width();
         ui.set_width(page_width);
         ui.spacing_mut().item_spacing = egui::vec2(style::SP_MD, style::SP_MD);
@@ -9296,10 +9375,10 @@ impl RunnerAutoApp {
                     ui.label(style::caps(&pal, self.tr("Fontes dos projetos", "Project sources", "Fuentes de los proyectos")));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.label(RichText::new(self.tr(
-                            "13 fontes de projetos · versões consultadas sob demanda",
-                            "13 project sources · versions checked on demand",
-                            "13 fuentes de proyectos · versiones consultadas bajo demanda",
-                        )).font(style::sans(12.0)).color(pal.text_secondary));
+                            "{count} fontes de projetos · versões consultadas sob demanda",
+                            "{count} project sources · versions checked on demand",
+                            "{count} fuentes de proyectos · versiones consultadas bajo demanda",
+                        ).replace("{count}", &HomeProjectCard::ALL.len().to_string())).font(style::sans(12.0)).color(pal.text_secondary));
                     });
                 });
                 ui.add_space(style::SP_MD);
@@ -11014,6 +11093,7 @@ impl eframe::App for RunnerAutoApp {
             let open = data.get_temp::<bool>(id).unwrap_or(false);
             data.insert_temp(id, false); open
         });
+        self.carousel.blocked = self.working || modal_active || select_open || self.quick_guide_open || self.recovery.is_some() || self.game_workload_active();
         let block_hide = self.quick_guide_open || modal_active || select_open || ctx.wants_keyboard_input() || ctx.memory(|m| m.any_popup_open())
             || ctx.input(|i| i.pointer.any_down());
         let game = self.game_workload_active();
@@ -11093,7 +11173,7 @@ impl eframe::App for RunnerAutoApp {
                 } else if self.working {
                     (self.tr("Em andamento", "In progress", "En curso"), pal.warning)
                 } else { ("", pal.text_disabled) };
-                let version = concat!("RUNNERAUTO ", env!("CARGO_PKG_VERSION"), " | R3.12.15 GALLERY + ABOUT");
+                let version = concat!("RUNNERAUTO ", env!("CARGO_PKG_VERSION"), " | CAROUSEL");
                 let events = format!("{} {}", self.tr("EVENTOS", "EVENTS", "EVENTOS"), self.notifications.len());
                 // Conectividade é um evento, não um estado padrão: só aparece quando não há rede.
                 let net_label = match self.connection.state() {
@@ -11176,29 +11256,22 @@ impl eframe::App for RunnerAutoApp {
                 style::glow::set_enabled(ui.ctx(), this.config.multi_card_glow_hover_enabled
                     && !smart_game_mode::quiet_visuals(this.config.smart_game_mode, this.game_is_running(), focused));
                 // Grupo do brilho dos cartões (equivalente ao `#cards` do CodePen): a área central inteira.
-                style::glow::update_group(ui.ctx(), ui.max_rect(), ui.layer_id());
+                style::glow::update_group(ui.ctx(), ui.clip_rect(), ui.layer_id());
                 // Barra nativa da egui permanece visível quando o conteúdo ultrapassa o viewport.
-                // O botão flutuante envia a posição-alvo e a egui interpola o deslocamento.
+                // Navegação entre o início e o fim do editor.
                 ui.spacing_mut().scroll = egui::style::ScrollStyle::floating();
                 let scroll_key = egui::Id::new("runnerauto-main-content-smooth");
                 let offset_key = scroll_key.with("offset");
                 let target_key = scroll_key.with("target");
                 let current_offset = ctx.data(|d| d.get_temp::<f32>(offset_key)).unwrap_or(0.0);
-                let target_offset = if this.screen == Screen::GameSettings {
-                    ctx.data(|d| d.get_temp::<f32>(target_key))
-                } else {
-                    ctx.data_mut(|d| d.remove_temp::<f32>(target_key));
-                    None
-                };
-                let animated_offset = ctx.animate_value_with_time(
-                    scroll_key.with("animation"), target_offset.unwrap_or(current_offset), 0.28,
-                );
+                // Consume the jump once so subsequent wheel input is never overridden.
+                let target_offset = ctx.data_mut(|d| d.remove_temp::<f32>(target_key));
                 let mut scroll_area = egui::ScrollArea::vertical()
                     .id_salt("runnerauto-main-content")
                     .scroll_bar_visibility(egui::containers::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
                     .auto_shrink([false, false]);
-                if target_offset.is_some() {
-                    scroll_area = scroll_area.vertical_scroll_offset(animated_offset);
+                if let Some(offset) = target_offset.filter(|_| this.screen == Screen::GameSettings) {
+                    scroll_area = scroll_area.vertical_scroll_offset(offset);
                 }
                 let output = scroll_area.show(ui, |ui| Frame::none().inner_margin(Margin { right: (content_margin - 4.0).max(12.0), ..Default::default() }).show(ui, |ui| {
                         match this.screen {
@@ -11208,7 +11281,7 @@ impl eframe::App for RunnerAutoApp {
                             Screen::Settings => this.draw_settings(ui),
                             Screen::Help => this.with_page_panel(ui, |this, ui| this.draw_help(ui)),
                         }
-                        ui.add_space(style::page_bottom_gap(viewport_width));
+                        ui.add_space(if this.screen==Screen::GameSettings {style::page_bottom_gap(viewport_width).max(64.)} else if this.screen==Screen::Home && this.config.infinite_carousel && ctx.screen_rect().height()<980. {5.} else {style::page_bottom_gap(viewport_width)});
                     }));
                 ctx.data_mut(|d| d.insert_temp(offset_key, output.state.offset.y));
                 let max_offset = (output.content_size.y - output.inner_rect.height()).max(0.0);
@@ -11219,9 +11292,6 @@ impl eframe::App for RunnerAutoApp {
                     // +Y é avanço para baixo; -Y é retorno para cima.
                     scroll_direction = if movement > 0.0 { 1 } else { -1 };
                     ctx.data_mut(|d| d.insert_temp(direction_key, scroll_direction));
-                }
-                if target_offset.is_some_and(|target| (output.state.offset.y - target).abs() < 1.0) {
-                    ctx.data_mut(|d| d.remove_temp::<f32>(target_key));
                 }
                 if this.screen == Screen::GameSettings && output.content_size.y > output.inner_rect.height() + 24.0 {
                     let can_scroll_up = output.state.offset.y > 1.0;
@@ -11237,30 +11307,25 @@ impl eframe::App for RunnerAutoApp {
                     };
                     egui::Area::new(egui::Id::new("runnerauto-floating-scroll-controls"))
                         .order(egui::Order::Foreground)
-                        .anchor(egui::Align2::RIGHT_CENTER, egui::vec2(-13.0, 0.0))
+                        .pivot(egui::Align2::CENTER_BOTTOM)
+                        .fixed_pos(output.inner_rect.center_bottom() - egui::vec2(0., 10.))
+                        .movable(false)
                         .show(ctx, |ui| {
                             let (rect, response) = ui.allocate_exact_size(
-                                egui::vec2(30.0, 30.0), egui::Sense::click(),
+                                egui::vec2(40.0, 40.0), egui::Sense::click(),
                             );
                             let hovered = response.hovered();
-                            let fill = if hovered { pal.surface_raised } else { pal.surface.gamma_multiply(0.88) };
-                            ui.painter().rect_filled(rect, egui::Rounding::same(15.0), fill);
-                            ui.painter().rect_stroke(
-                                rect, egui::Rounding::same(15.0),
-                                egui::Stroke::new(1.0, if hovered { pal.border_visible } else { pal.border }),
-                            );
+                            let fill = if hovered {style::mix(pal.success,pal.text_primary,0.12)} else {pal.success};
+                            ui.painter().circle_filled(rect.center()+egui::vec2(0.,2.),21.,egui::Color32::from_black_alpha(30));
+                            ui.painter().circle_filled(rect.center(),20.,fill);
                             style::icons::paint_icon(
                                 ui.painter(), icon,
-                                egui::Rect::from_center_size(rect.center(), egui::vec2(14.0, 14.0)),
-                                if hovered { pal.success } else { pal.text_secondary },
+                                egui::Rect::from_center_size(rect.center(), egui::vec2(20.0, 20.0)),
+                                if pal.dark {pal.on_success()} else {egui::Color32::WHITE},
                             );
                             if hovered { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
                             if response.clicked() {
-                                let next = if show_up {
-                                    (output.state.offset.y - output.inner_rect.height() * 0.68).max(0.0)
-                                } else {
-                                    (output.state.offset.y + output.inner_rect.height() * 0.68).min(max_offset)
-                                };
+                                let next = if show_up {0.0} else {max_offset};
                                 ctx.data_mut(|d| {
                                     d.insert_temp(target_key, next);
                                     d.insert_temp(direction_key, if show_up { -1_i8 } else { 1_i8 });
@@ -11435,6 +11500,7 @@ fn effective_engine_preset(project: HomeProjectCard, gpu: GpuVendor, mut preset:
 fn external_engine_gpu_group(project: HomeProjectCard, gpu: GpuVendor) -> Result<&'static str> {
     if !project_registry::supports_gpu(project, gpu) {
         let message = match project {
+            HomeProjectCard::StivenLvdk => "StivenLVDK · Windows x64 · RTX / AMD experimental",
             HomeProjectCard::Jaxe => "JAXE requer GPU AMD Radeon RX 6000 ou mais recente.",
             HomeProjectCard::MiniXs => "MiniXS requer GPU AMD ou NVIDIA.",
             HomeProjectCard::Vodka => "VODKA requer NVIDIA ou Radeon RDNA2+, Windows x64 e CPU com AVX2.",
@@ -11501,12 +11567,14 @@ fn normalize_external_engine_installation(record: &mut ExternalEngineInstallatio
 
     // Prefere o runtime de execução direta do registro. Isso migra manifests antigos
     // que apontavam para kovak-launcher.exe / Shadder.exe sem iniciar esses arquivos.
-    let executable = WalkDir::new(&install_path).max_depth(12).into_iter().filter_map(|item| item.ok())
+    let executable = if record.project==HomeProjectCard::StivenLvdk {
+        Some(integrations::stiven::core(&install_path,gpu))
+    } else { WalkDir::new(&install_path).max_depth(12).into_iter().filter_map(|item| item.ok())
         .find(|item| item.file_type().is_file()
             && project_registry::runtime_matches(record.project,&item.file_name().to_string_lossy(),executable_name))
         .map(|item| item.path().to_path_buf())
         .or_else(|| record.executable.canonicalize().ok()
-            .filter(|path| path.starts_with(&install_path) && path.is_file()));
+            .filter(|path| path.starts_with(&install_path) && path.is_file())) };
     let Some(executable) = executable else { return false; };
     let Ok(executable) = fs::canonicalize(executable) else { return false; };
     if !executable.starts_with(&install_path) || !executable.is_file() { return false; }
@@ -11528,6 +11596,7 @@ fn external_engine_installation_files_exist(record: &ExternalEngineInstallation)
     // Executável deve pertencer à pasta da instalação, não ser um caminho externo reaproveitado.
     if !record.executable.starts_with(&record.path) { return false; }
     match record.project {
+        HomeProjectCard::StivenLvdk => record.gpu.is_some_and(|gpu| integrations::stiven::core(&record.path,gpu)==record.executable),
         HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => new_ports::layout(record.project,&record.path).is_ok_and(|path| path == record.executable),
         HomeProjectCard::ProjectKovak => record.executable.file_name()
             .is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case("kovak.exe")),
@@ -11884,6 +11953,7 @@ fn install_external_engine_package(project: HomeProjectCard, source: &Path, root
             if &signature != b"MZ" { bail!("jaxe.exe não possui assinatura PE/Windows válida."); }
             executable
         }
+        HomeProjectCard::StivenLvdk => integrations::stiven::extract(source,&destination,gpu)?,
         HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => {
             let name = source.file_name().and_then(|n| n.to_str()).unwrap_or_default();
             anyhow::ensure!(project_registry::package_name_matches(project, name), "RA-PACKAGE-001 · {}", project.label());
@@ -12045,6 +12115,9 @@ fn uninstall_external_engine_installation(record: &ExternalEngineInstallation, r
 }
 
 fn engine_release_supported_for_gpu(project: HomeProjectCard, gpu: GpuVendor, release: &GithubRelease) -> bool {
+    if project==HomeProjectCard::StivenLvdk {
+        return project_registry::supports_gpu(project,gpu) && release_version_triplet(&release.tag_name).is_some_and(|v|v>=(3,9,0));
+    }
     if project == HomeProjectCard::VodkaRdna { return gpu == GpuVendor::Amd; }
     if project != HomeProjectCard::Vodka { return true; }
     match gpu {
@@ -13658,7 +13731,7 @@ mod release_compatibility_tests {
         let wide_card = 215.0;
         let five_cards_width = wide_card * 5.0 + 12.0 * 4.0;
         assert_eq!(RunnerAutoApp::project_gallery_columns_for_width(five_cards_width, wide_card, 12.0), 5);
-        assert_eq!(HomeProjectCard::ALL.len(), 13);
+        assert_eq!(HomeProjectCard::ALL.len(), 14);
         assert!(HomeProjectCard::ALL.contains(&HomeProjectCard::LarpAmd));
         assert!(HomeProjectCard::ALL.contains(&HomeProjectCard::MiniXs));
         assert!(HomeProjectCard::ALL.contains(&HomeProjectCard::Vodka));
@@ -13703,7 +13776,7 @@ mod release_compatibility_tests {
         let mut config = UserConfig::default();
         let engines = [
             HomeProjectCard::MiniXs, HomeProjectCard::Vodka, HomeProjectCard::VodkaRdna, HomeProjectCard::Jaxe,
-            HomeProjectCard::SherexAmd, HomeProjectCard::ProjectKovak, HomeProjectCard::Shadder, HomeProjectCard::Clancy, HomeProjectCard::RadeonCity,
+            HomeProjectCard::SherexAmd, HomeProjectCard::ProjectKovak, HomeProjectCard::Shadder, HomeProjectCard::StivenLvdk, HomeProjectCard::Clancy, HomeProjectCard::RadeonCity,
         ];
         for project in engines { assert_eq!(config.engine_console(project), EngineConsoleMode::SeriesS); }
         for project in engines {
@@ -13854,11 +13927,11 @@ mod release_compatibility_tests {
 
     #[test]
     fn home_grid_breakpoints_collapse_from_three_to_one_column() {
-        assert_eq!(style::home_columns_for_width(1120.0), 3);
-        assert_eq!(style::home_columns_for_width(1119.0), 2);
+        assert_eq!(style::home_columns_for_width(1000.0), 3);
+        assert_eq!(style::home_columns_for_width(999.0), 2);
         assert_eq!(style::home_columns_for_width(900.0), 2);
-        assert_eq!(style::home_columns_for_width(700.0), 2);
-        assert_eq!(style::home_columns_for_width(699.0), 1);
+        assert_eq!(style::home_columns_for_width(640.0), 2);
+        assert_eq!(style::home_columns_for_width(639.0), 1);
         assert_eq!(style::home_columns_for_width(320.0), 1);
     }
 
@@ -14118,10 +14191,10 @@ mod release_compatibility_tests {
     #[test]
     fn home_layout_breakpoints_keep_every_column_in_the_flow() {
         assert_eq!(style::home_columns_for_width(0.0), 1);
-        assert_eq!(style::home_columns_for_width(699.9), 1);
-        assert_eq!(style::home_columns_for_width(700.0), 2);
-        assert_eq!(style::home_columns_for_width(1119.9), 2);
-        assert_eq!(style::home_columns_for_width(1120.0), 3);
+        assert_eq!(style::home_columns_for_width(639.9), 1);
+        assert_eq!(style::home_columns_for_width(640.0), 2);
+        assert_eq!(style::home_columns_for_width(999.9), 2);
+        assert_eq!(style::home_columns_for_width(1000.0), 3);
     }
 
     #[test]
@@ -16579,3 +16652,5 @@ fn global_library_search_is_modal_safe_and_focus_is_consumed_once() {
         });
     }
 }
+
+

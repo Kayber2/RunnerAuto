@@ -150,19 +150,22 @@ pub fn experimental_cap(project: HomeProjectCard, key: &str, value: &str) -> boo
 pub fn fields(project: HomeProjectCard) -> &'static [Field] {
     match project {
         HomeProjectCard::Jaxe => JAXE, HomeProjectCard::MiniXs => MINIXS,
-        HomeProjectCard::RadeonCity | HomeProjectCard::Clancy => new_ports::quick(project),
+        HomeProjectCard::StivenLvdk | HomeProjectCard::RadeonCity | HomeProjectCard::Clancy => new_ports::quick(project),
         HomeProjectCard::ProjectKovak => PROJECTKOVAK, HomeProjectCard::Shadder => SHADDER,
         HomeProjectCard::SherexAmd => SHEREXAMD, HomeProjectCard::Vodka => VODKA, HomeProjectCard::VodkaRdna => RDNA,
         _ => &[],
     }
 }
 pub fn allows(project: HomeProjectCard, key: &str, value: &str, generator: &str, caps: gpu_caps::GpuCaps) -> bool {
-    if matches!(project,HomeProjectCard::RadeonCity|HomeProjectCard::Clancy) && !new_ports::allowed(project,key,value,generator,caps) {return false;}
+    if matches!(project,HomeProjectCard::StivenLvdk | HomeProjectCard::RadeonCity|HomeProjectCard::Clancy) && !new_ports::allowed(project,key,value,generator,caps) {return false;}
     if project == HomeProjectCard::VodkaRdna && value != "default" {
         if let Some(field) = RDNA.iter().find(|f| f.key == key) { return field.values.contains(&value); }
     }
+    if project==HomeProjectCard::StivenLvdk && key=="frame_generation" && matches!(value,"3x"|"4x"|"5x"|"6x") {
+        return generator=="mvfg" || (generator=="dlss" && caps.dlss_upscaling());
+    }
     if project == HomeProjectCard::Clancy && key=="frame_generation" && generator=="mvfg" { return matches!(value,"default"|"off"|"2x"|"3x"|"4x"|"5x"|"6x"); }
-    let bundled_mfg = matches!(project, HomeProjectCard::Vodka | HomeProjectCard::Shadder)
+    let bundled_mfg = matches!(project, HomeProjectCard::StivenLvdk | HomeProjectCard::Vodka | HomeProjectCard::Shadder)
         && caps.vendor == GpuVendor::Nvidia && caps.dlss_upscaling();
     if key == "frame_generation" && matches!(value, "5x" | "6x") {
         return matches!(project, HomeProjectCard::MiniXs | HomeProjectCard::Clancy) && matches!(generator, "default" | "dlss")
@@ -234,7 +237,7 @@ pub fn normalize(ini: &mut ini::IniFile, project: HomeProjectCard, key: &str, va
     if key == "frame_generator" {
         if let Some(multiplier) = ini.get("frame_generation") {
             let valid = match project {
-                HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => allows(project, "frame_generation", &multiplier, value, caps),
+                HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => allows(project, "frame_generation", &multiplier, value, caps),
                 _ => matches!(multiplier.as_str(), "default" | "off" | "2x" | "3x" | "4x"),
             };
             if !valid {

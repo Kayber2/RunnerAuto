@@ -10,7 +10,7 @@ use crate::quick_settings::{self, QuickChange, QuickSettings, UPSCALE_OPTIONS};
 use eframe::egui::{Color32, Rect, Sense, Shape, Vec2};
 
 const HOME_PANEL_HEADER_HEIGHT: f32 = 28.0;
-const HOME_PANEL_HEADER_ICON_SIZE: f32 = 22.0;
+const HOME_PANEL_HEADER_ICON_SIZE: f32 = 18.0;
 const HOME_PANEL_BODY_SIZE: f32 = style::FS_12;
 
 const CONSOLE_PRESETS: [EngineConsoleMode; 2] = [EngineConsoleMode::SeriesS, EngineConsoleMode::SeriesX];
@@ -129,15 +129,21 @@ fn card_header(ui: &mut egui::Ui, pal: &Palette, glyph: Glyph, title: &str, righ
         paint_glyph(ui.painter(), glyph, rect.shrink(1.0), pal.success);
         ui.add_space(6.0);
         ui.label(style::caps_accent(pal, title));
-        ui.with_layout(Layout::right_to_left(Align::Center), right);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.spacing_mut().item_spacing.x = 4.;
+            ui.scope_builder(egui::UiBuilder::new().ui_stack_info(egui::UiStackInfo::default().with_tag("home-heading")), right);
+        });
     });
-    ui.add_space(style::SP_SM);
+    ui.add_space(4.);
 }
 
 fn finish_home_height(ui: &mut egui::Ui, top: f32, target: f32) -> f32 {
     let natural = (ui.min_rect().bottom() - top).max(0.0);
     if target > natural + 0.5 {
-        ui.allocate_space(Vec2::new(0.0, target - natural));
+        ui.expand_to_include_rect(Rect::from_min_size(
+            Pos2::new(ui.min_rect().left(), top),
+            Vec2::new(0., target),
+        ));
     }
     natural
 }
@@ -157,60 +163,94 @@ fn measured_profile_card(frame: style::CardFrame, ui: &mut egui::Ui, target: f32
 fn bounded_label(ui: &mut egui::Ui, text: &str, font: egui::FontId, color: Color32) {
     let mut job = egui::text::LayoutJob::single_section(text.to_owned(), egui::TextFormat { font_id: font, color, ..Default::default() });
     job.wrap.max_width = ui.available_width().max(1.0);
-    job.wrap.break_anywhere = true;
+    job.wrap.break_anywhere = false;
     ui.add(egui::Label::new(job).wrap()).on_hover_text(text);
 }
 
 /// Destaque da coluna Versões: número em Doto, descrição curta e autor (repositório) com selo.
 fn version_hero(ui: &mut egui::Ui, pal: &Palette, version: &str, about: &str, repo: &str, badge: &str, badge_color: Color32) {
     let width = ui.available_width();
-    style::hero(ui, pal, version, 36.0, width);
-    ui.add_space(style::SP_SM);
+    style::hero(ui, pal, version, 38.0, width);
+    ui.add_space(4.);
     let top=ui.cursor().top();
     ui.add(egui::Label::new(RichText::new(about).font(style::sans(HOME_PANEL_BODY_SIZE)).color(pal.text_secondary)).wrap());
     let height=ui.fonts(|f|f.row_height(&style::sans(HOME_PANEL_BODY_SIZE)))*3.;
     ui.add_space((height-(ui.cursor().top()-top)).max(0.));
     ui.add_space(style::SP_XS);
-    bounded_label(ui, repo, style::mono(style::FS_10_5), pal.text_disabled);
-    style::badge(ui, badge, badge_color);
-    ui.add_space(style::SP_MD);
+    bounded_label(ui, &repo.to_uppercase(), style::mono(style::FS_10_5), pal.text_disabled);
+    style::chip(ui, badge, badge_color);
+    ui.add_space(6.);
 }
 
 /// Distribui links dentro da coluna e quebra a linha quando necessário.
-fn centered_action_row(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui)) {
+fn centered_action_row(ui: &mut egui::Ui, compact: bool, add_contents: impl FnOnce(&mut egui::Ui)) {
     // A altura é natural e os botões nunca impõem uma largura mínima maior que a coluna.
     ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(8.0, 4.0);
+        ui.spacing_mut().item_spacing = Vec2::new(if compact {6.} else {8.}, 4.0);
         add_contents(ui);
     });
 }
 
 /// Linha responsiva "rótulo à esquerda, controle à direita". O seletor recebe apenas a largura
 /// reservada ao controle; o rótulo pode quebrar linha e nunca empurra a borda do cartão.
-fn setting_row(ui: &mut egui::Ui, pal: &Palette, label: &str, controls: impl FnOnce(&mut egui::Ui)) {
+fn setting_row(
+    ui: &mut egui::Ui,
+    pal: &Palette,
+    label: &str,
+    controls: impl FnOnce(&mut egui::Ui),
+) {
     let width = ui.available_width().max(1.0);
     if width < 160.0 {
         ui.vertical(|ui| {
-            bounded_label(ui, label, style::sans(HOME_PANEL_BODY_SIZE), pal.text_primary);
+            bounded_label(
+                ui,
+                label,
+                style::sans(HOME_PANEL_BODY_SIZE),
+                pal.text_primary,
+            );
             controls(ui);
         });
         return;
     }
-    let height = 30.0;
-    let control_width = style::SELECT_WIDTH.min(width * 0.56);
+    let height = 32.0;
+    let control_width = 126_f32.min(width * 0.46);
     let label_width = (width - control_width - 8.0).max(1.0);
-    ui.allocate_ui_with_layout(Vec2::new(width, height), Layout::left_to_right(Align::Center), |ui| {
-        ui.set_min_size(Vec2::new(width, height));
-        ui.allocate_ui_with_layout(Vec2::new(label_width, height), Layout::left_to_right(Align::Center), |label_ui| {
-            label_ui.add(egui::Label::new(
-                RichText::new(label).font(style::sans(HOME_PANEL_BODY_SIZE)).color(pal.text_primary),
-            ).wrap());
-        });
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.set_max_width(control_width);
-            controls(ui);
-        });
-    });
+    ui.allocate_ui_with_layout(
+        Vec2::new(width, height),
+        Layout::left_to_right(Align::Center),
+        |ui| {
+            ui.set_min_size(Vec2::new(width, height));
+            ui.allocate_ui_with_layout(
+                Vec2::new(label_width, height),
+                Layout::left_to_right(Align::Center),
+                |label_ui| {
+                    let text = label.to_uppercase();
+                    let mut job = egui::text::LayoutJob::single_section(
+                        text,
+                        egui::TextFormat {
+                            font_id: style::mono(11.),
+                            extra_letter_spacing: 0.75,
+                            color: pal.text_display,
+                            ..Default::default()
+                        },
+                    );
+                    job.wrap.max_width = label_width;
+                    let galley = label_ui.painter().layout_job(job);
+                    let (rect, _) = label_ui.allocate_exact_size(galley.size(), Sense::hover());
+                    style::emphasized_galley(
+                        label_ui.painter(),
+                        rect.min,
+                        galley,
+                        pal.text_display,
+                    );
+                },
+            );
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.set_max_width(control_width);
+                ui.scope_builder(egui::UiBuilder::new().ui_stack_info(egui::UiStackInfo::default().with_tag("home-setting")), controls);
+            });
+        },
+    );
 }
 
 /// Linha compacta de dado (rótulo e valor em mono), usada no bloco de armazenamento.
@@ -346,8 +386,13 @@ impl RunnerAutoApp {
         if repo.is_empty() { return None; }
         let releases = project.release_page_url();
         let mut link = None;
-        centered_action_row(ui, |ui| {
-            if style::button(ui, &self.pal, self.tr("NOTAS", "NOTES", "NOTAS"), BtnKind::Ghost, Icon::None, true).clicked() {
+        let compact = inline_notes.is_some();
+        let link_button = |ui: &mut egui::Ui, label: &str| {
+            if compact { style::version_link(ui, &self.pal, label) }
+            else { style::button(ui, &self.pal, label, BtnKind::Ghost, Icon::None, true) }
+        };
+        centered_action_row(ui, compact, |ui| {
+            if link_button(ui, self.tr("NOTAS", "NOTES", "NOTAS")).clicked() {
                 if let Some(toggle) = inline_notes { *toggle = true; }
                 else { link = Some(notes_url.filter(|s| !s.is_empty()).unwrap_or(releases).to_owned()); }
             }
@@ -358,7 +403,7 @@ impl RunnerAutoApp {
                 (self.tr("FONTE ALTERNATIVA", "ALTERNATIVE SOURCE", "FUENTE ALTERNATIVA"), project.alternative_releases_url()),
             ] {
                 if let Some(url) = url {
-                    if style::button(ui, &self.pal, title, BtnKind::Ghost, Icon::None, true).on_hover_text(url).clicked() {
+                    if link_button(ui, title).on_hover_text(url).clicked() {
                         link = Some(url.to_owned());
                     }
                 }
@@ -395,7 +440,7 @@ impl RunnerAutoApp {
     }
 
     fn card(&self) -> style::CardFrame {
-        style::card_frame(&self.pal)
+        style::card_frame(&self.pal).static_panel().rounding(Rounding::same(16.))
             .inner_margin(Margin::same(self.home_layout.col_pad.clamp(8.0, 12.0)))
     }
 
@@ -419,7 +464,7 @@ impl RunnerAutoApp {
             self.draw_engine_profile_card(ui);
             return;
         }
-        let pal = self.pal;
+        let pal = self.pal.performance();
         let record = self.installed_record_for_selection();
         let quick = self.quick_for(&record);
         let enabled = record.is_some() && !self.working && !self.game_workload_active();
@@ -451,7 +496,7 @@ impl RunnerAutoApp {
                     .collect();
                 style::select_menu(ui, &pal, "project_launcher_mode", &mut launcher_mode, &current_label, &options, style::SELECT_WIDTH);
             });
-            ui.add_space(style::SP_SM);
+            ui.add_space(4.);
 
             // Preset gráfico fica logo depois do preset do motor.
             let profile_target = record.as_ref().map(|r| performance_profiles::Target::native(r, app.caps_for(r.gpu)));
@@ -460,7 +505,7 @@ impl RunnerAutoApp {
                     app.draw_smart_profile(ui, "native_profile_selector", profile_target, style::SELECT_WIDTH);
                 });
             });
-            ui.add_space(style::SP_SM);
+            ui.add_space(4.);
 
             ui.add_enabled_ui(enabled, |ui| {
                 setting_row(ui, &pal, &window_label, |ui| {
@@ -540,7 +585,7 @@ impl RunnerAutoApp {
                 });
             });
             if record.is_none() {
-                ui.add_space(style::SP_SM);
+                ui.add_space(4.);
                 ui.label(RichText::new(&hint).font(style::mono(style::FS_9_5)).extra_letter_spacing(0.5).color(pal.text_disabled));
             }
         });
@@ -585,7 +630,7 @@ impl RunnerAutoApp {
         }
     }
     fn unavailable_profile_row(&self, ui: &mut egui::Ui, id: &str, label: &str) {
-        let pal = self.pal;
+        let pal = self.pal.performance();
         let text = self.tr("Indisponível", "Unavailable", "No disponible");
         ui.add_enabled_ui(false, |ui| {
             setting_row(ui, &pal, label, |ui| {
@@ -616,26 +661,29 @@ impl RunnerAutoApp {
     }
 
     fn profile_card(&mut self, ui: &mut egui::Ui, enabled: bool, controls: impl FnOnce(&mut Self, &mut egui::Ui)) -> bool {
-        let pal = self.pal;
+        let pal = self.pal.performance();
         let slot = self.home_col_slot;
         let mut edit = false;
         let natural = measured_profile_card(self.card(), ui, self.profile_height_target(), |ui| {
             card_header(ui, &pal, Glyph::Monitor, self.tr("Perfil", "Profile", "Perfil"), |ui| {
                 edit = style::icon_button(ui, &pal, Icon::Gear, if self.game_workload_active() {self.game_lock_hint()} else {self.tr("Editar presets", "Edit presets", "Editar presets")}, enabled).clicked();
             });
+            egui::Frame::none().fill(pal.surface_raised).stroke(Stroke::new(1.0_f32,pal.border)).rounding(12.).inner_margin(8.).show(ui,|ui|{
             if self.game_workload_active() {
                 let area = ui.add_enabled_ui(false, |ui| controls(self, ui)).response;
                 if area.contains_pointer() {
                     egui::show_tooltip_at_pointer(ui.ctx(), ui.layer_id(), area.id.with("session"), |ui| { ui.label(self.game_lock_hint()); });
                 }
             } else { controls(self, ui); }
+            });
+            self.profile_recap(ui);
         });
         if slot < self.home_nat.len() { self.home_nat[slot] = natural; }
         edit
     }
 
     fn draw_engine_profile_card(&mut self, ui: &mut egui::Ui) {
-        let pal = self.pal;
+        let pal = self.pal.performance();
         let project = self.selected_home_project;
         let installed = self.external_engine_installation(project);
         let enabled = installed.as_ref().is_some_and(|r| r.executable.is_file() && project_registry::supports_gpu(project, external_engine_record_gpu(r).unwrap_or(self.gpu.vendor))) && self.external_engine_supported(project) && !self.working && !self.game_workload_active();
@@ -666,7 +714,7 @@ impl RunnerAutoApp {
         let project = record.project;
         let gpu = external_engine_record_gpu(record).unwrap_or(self.gpu.vendor);
         let caps = self.caps_for(gpu);
-        let pal = self.pal;
+        let pal = self.pal.performance();
         let path = match native::settings_path(&self.config.install_root, record, gpu) {
             Ok(p) => p, Err(e) => { ui.label(format!("{e:#}")); return; }
         };
@@ -703,14 +751,14 @@ impl RunnerAutoApp {
             let mut options = vec![style::SelectOption::new("default".to_string(), self.tr("Automático", "Automatic", "Automático"))];
             let fg = key == "frame_generation";
             let enabled = !fg || active_xess || native::profile_fg_enabled(project, &generator, caps);
-            let values: &[&str] = if fg && !matches!(project, HomeProjectCard::Clancy | HomeProjectCard::RadeonCity) { &["off", "2x", "3x", "4x"] } else { field.values };
+            let values: &[&str] = if fg && !matches!(project, HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity) { &["off", "2x", "3x", "4x"] } else { field.values };
             if separate && key=="frame_generator" {
                 options.push(style::SelectOption::new("xess".to_string(),"XeSS"));
             }
             let values = if active_xess && fg { &["off","2x"][..] } else { values };
             for &v in values {
                 let allowed = native::allows(project, key, v, &generator, caps);
-                if !allowed && (!fg || matches!(project,HomeProjectCard::Clancy | HomeProjectCard::RadeonCity)) { continue; }
+                if !allowed && (!fg || matches!(project,HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity)) { continue; }
                 let label = match (key, v) {
                     ("borderless", "on") => self.tr("Tela sem bordas","Borderless","Sin bordes").to_owned(),
                     ("borderless", "off") => self.tr("Janela","Windowed","Ventana").to_owned(),
@@ -784,7 +832,7 @@ impl RunnerAutoApp {
     /// Mede disco e cache em segundo plano, no máximo uma varredura por vez.
     pub(crate) fn draw_col_info(&mut self, ui: &mut egui::Ui) {
         self.ensure_disk_scan();
-        let pal = self.pal;
+        let pal = self.pal.performance();
         let title = self.tr("Hardware", "Hardware", "Hardware").to_string();
         let gpu_name = self
             .gpu
@@ -814,15 +862,14 @@ impl RunnerAutoApp {
                 style::chip(ui, self.gpu.vendor.label(), if compatible { pal.success } else { pal.warning });
             });
             ui.label(style::caps(&pal, self.tr("GPU DETECTADA NESTE PC", "GPU DETECTED ON THIS PC", "GPU DETECTADA EN ESTE PC")));
-            ui.add(egui::Label::new(RichText::new(&gpu_name).font(style::mono(style::FS_10_5)).color(pal.text_primary)).truncate()).on_hover_text(&gpu_name);
-            ui.add_space(style::SP_SM);
-            ui.separator();
+            ui.add(egui::Label::new(RichText::new(&gpu_name).font(style::sans_medium(14.)).color(pal.text_display)).truncate()).on_hover_text(&gpu_name);
+            ui.add_space(6.);
             self.draw_fps(ui);
             // Armazenamento.
-            ui.add_space(style::SP_SM);
+            ui.add_space(8.);
             self.draw_project_usage(ui);
             if !self.storage_open && compatible { return; }
-            ui.add_space(style::SP_SM);
+            ui.add_space(4.);
             if let Some(status_text) = &status_text { status_banner(ui, Glyph::Bolt, if compatible { pal.success } else { pal.warning }, status_text); }
         })(ui);
             // Altura natural = só o conteúdo (independente de `eq_h`); depois completa até a coluna mais alta.

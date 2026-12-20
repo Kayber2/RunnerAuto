@@ -55,6 +55,8 @@ pub enum Icon {
     Behavior,
     /// Hardware: chip com pinos.
     Hardware,
+    /// Computador de mesa: monitor com gabinete ao lado.
+    Pc,
     /// Aparência: sol geométrico, legível em tamanhos pequenos.
     Appearance,
     /// Comportamento: três controles deslizantes independentes (SVG).
@@ -207,7 +209,7 @@ pub(crate) fn paint_icon(p: &egui::Painter, icon: Icon, c: Rect, color: Color32)
                 Pos2::new(c.center().x, y - 2.5 * direction),
                 Pos2::new(c.center().x + 5.0, y + 3.5 * direction),
             ];
-            p.add(Shape::line(pts, Stroke::new(1.8, color)));
+            p.add(Shape::line(pts, Stroke::new(1.8_f32, color)));
         }
         Icon::External => {
             let a = c.left_bottom() + Vec2::new(1.0, -1.0);
@@ -332,6 +334,19 @@ pub(crate) fn paint_icon(p: &egui::Painter, icon: Icon, c: Rect, color: Color32)
             p.circle_stroke(Pos2::new(center.x, center.y - r * 0.6), r, s);
             p.line_segment([Pos2::new(c.left() + 2.0, c.bottom() - 2.0), Pos2::new(c.right() - 2.0, c.bottom() - 2.0)], s);
             p.line_segment([Pos2::new(center.x, center.y + r * 0.4), Pos2::new(center.x, c.bottom() - 4.0)], s);
+        }
+        Icon::Pc => {
+            let point = |x: f32, y: f32| Pos2::new(c.left() + c.width() * x, c.top() + c.height() * y);
+            let monitor = Rect::from_min_max(point(0.04, 0.16), point(0.68, 0.63));
+            p.rect_stroke(monitor, Rounding::same(2.0), s);
+            p.line_segment([point(0.36, 0.63), point(0.36, 0.77)], s);
+            p.line_segment([point(0.24, 0.77), point(0.48, 0.77)], s);
+            let tower = Rect::from_min_max(point(0.76, 0.25), point(0.96, 0.85));
+            p.rect_stroke(tower, Rounding::same(2.0), s);
+            for y in [0.36, 0.46, 0.56] {
+                p.circle_filled(point(0.86, y), 0.85, color);
+            }
+            p.line_segment([point(0.82, 0.73), point(0.90, 0.73)], s);
         }
         Icon::Hardware => {
             // Microchip simétrico: corpo com núcleo interno e três pinos por lado.

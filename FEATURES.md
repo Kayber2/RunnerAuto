@@ -2,7 +2,11 @@
 
 **Português (Brasil)** · [English (United States)](FEATURES_EN.md) · [Español (España)](FEATURES_ES.md)
 
-**Versão 1.3.0 · Aplicativo desktop open-source · Rust · MIT**
+**Versão 1.3.7 · Aplicativo desktop open-source · Rust · MIT**
+
+A Home ganhou um carrossel infinito e o catálogo inclui o StivenLVDK, de Stiven Melo. Selecione um projeto com as setas, a roda, o arrasto ou os segmentos. Com o card em foco, Home e End vão aos extremos e Espaço alterna a reprodução automática. Em Preferências, escolha a galeria simples ou ajuste o intervalo. O autoplay começa desligado, com intervalo de 2,8 s.
+
+**[StivenLVDK](https://github.com/Stiven0101/StivenLVDK)** · Windows x64 · NVIDIA RTX / AMD experimental. Use o pacote completo da release. A integração usa os SDKs incluídos e o editor grava apenas opções documentadas em `data/7952987A/settings.ini`.
 
 O RunnerAuto centraliza a descoberta, instalação, atualização, configuração e execução de projetos de jogos. A proposta é simplificar tarefas que normalmente exigiriam downloads manuais, edição de arquivos de configuração e uso de vários launchers independentes.
 
@@ -12,7 +16,7 @@ O RunnerAuto centraliza a descoberta, instalação, atualização, configuraçã
 
 | Área | O que o RunnerAuto oferece |
 | --- | --- |
-| Catálogo | Treze projetos integrados, seleção de releases e filtros de hardware |
+| Catálogo | Quatorze projetos integrados, seleção de releases e filtros de hardware |
 | Instalação | Download, extração, validação de integridade e organização de arquivos |
 | Biblioteca local | Gerenciamento de instalações, execução, presets, saves e cache |
 | Configuração gráfica | Perfis rápidos e editores específicos dos motores |
@@ -25,7 +29,7 @@ O RunnerAuto centraliza a descoberta, instalação, atualização, configuraçã
 
 ## Gerenciamento e recuperação
 
-- Recuperação de saves entre releases com seleção por data e hora; escolha independente entre reutilizar o cache anterior e iniciar com cache limpo nos treze projetos. As cópias existentes são preservadas; a compatibilidade entre versões depende do jogo.
+- Recuperação de saves entre releases com seleção por data e hora; escolha independente entre reutilizar o cache anterior e iniciar com cache limpo nos quatorze projetos. As cópias existentes são preservadas; a compatibilidade entre versões depende do jogo.
 - Verificação de snapshots antes de jogar, a cada cinco minutos durante a sessão e ao terminar; dados inalterados não geram novas cópias. Resultados em `save-backup.log`.
 - Backups separados em `Backup/Save` e `Backup/Preset`, por GPU, projeto e release; migração sem mesclar snapshots conflitantes.
 - Armazenamento ordenado por espaço utilizado, com categorias Cache, Game Cache, Data, Project, Logs, Download e Backup.
@@ -72,6 +76,8 @@ O RunnerAuto centraliza a descoberta, instalação, atualização, configuraçã
 | Project-Kovak | Windows x64 · NVIDIA / AMD; Radeon experimental | Motor direto `kovak.exe` |
 | [Radeon City](https://github.com/Motatech2009/RadeonCity/releases) | Windows x64 · AMD Radeon | 0.6.0 · Sherex AMD 2.4.28 · FSR / XeSS |
 | [Clancy](https://github.com/ka1qux/clancy-larp/releases) | Windows x64 · AMD / NVIDIA / Intel Arc | 1.10.0 · Series S/X · Direct3D 12 |
+| [StivenLVDK](https://github.com/Stiven0101/StivenLVDK) | Windows x64 · NVIDIA RTX / AMD experimental | Stiven Melo · v3.9+ · GPL-3.0 |
+| [PengVIn](https://radicle.network/nodes/iris.radicle.network/rad%3Az2K8fticzSEZb5PF9YDFk2GHY3V3b) | Linux x86_64 · TOML | Equipe PengVIn · GPL-3.0-or-later |
 | SHADDER | Windows x64 · AMD / NVIDIA | Motor direto `shadder-v10-engine.exe` na integração v10.0 |
 
 > A disponibilidade dos pacotes e a compatibilidade real dependem da release, do hardware e dos drivers. O catálogo do VODKA aplica filtros adicionais: AMD a partir de v0.7.0 e Intel Arc a partir de v0.7.6, em releases estáveis. Isso descreve o filtro implementado, não uma certificação de funcionamento em Intel Arc. Linux possui suporte de compilação da aplicação e seleção de plataforma, mas as integrações externas da tabela são direcionadas ao Windows. Consulte as notas dos respectivos projetos. Releases de motores externos incompatíveis podem ser consultadas, mas não instaladas pelo adaptador incompatível. O histórico remoto pode estar incompleto se as fontes estiverem indisponíveis.
@@ -249,7 +255,7 @@ O diagnóstico usa os dados observáveis pelo aplicativo e não promete identifi
 
 ## 12. Arquitetura e manutenção do código-fonte
 
-- `port_manager.rs`: registro comum de fontes e adaptadores dos treze projetos, consulta de releases, detecção de instalações e worker compartilhado de instalação; mantém os formatos de registro e a preparação de SDKs/runtimes existentes. A unificação completa do ciclo de atualização e Rollback ainda é incremental.
+- `port_manager.rs`: registro comum de fontes e adaptadores dos quatorze projetos, consulta de releases, detecção de instalações e worker compartilhado de instalação; mantém os formatos de registro e a preparação de SDKs/runtimes existentes. A unificação completa do ciclo de atualização e Rollback ainda é incremental.
 - Código Rust com integrações modulares, registro central de projetos e adaptadores por motor.
 - Operações de download, instalação e outras tarefas pesadas em threads de trabalho nos fluxos implementados.
 - Catálogos JSON de localização, carregados por idioma sob demanda, com validação no `build.rs`.

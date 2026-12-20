@@ -14,12 +14,14 @@
 >
 > RunnerAuto foi criado originalmente por **Kayber**. Consulte a seção de licença e créditos para informações sobre forks.
 
-## RunnerAuto 1.3.6
+## RunnerAuto 1.3.7
+
+A Home ganhou um carrossel infinito e o catálogo inclui o [StivenLVDK](https://github.com/Stiven0101/StivenLVDK), de Stiven Melo.
 
 > [!WARNING]
 > **A versão Linux é experimental e ainda não foi testada em uso real ou em jogo.**
 
-**[PengVIn](https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b) 0.3.0** · Equipe PengVIn · [GPL-3.0-or-later](LICENSES/PengVIn.txt) · [Presets](docs/PENGVIN.md)
+**[PengVIn](https://radicle.network/nodes/iris.radicle.network/rad%3Az2K8fticzSEZb5PF9YDFk2GHY3V3b) 0.3.0** · Equipe PengVIn · [GPL-3.0-or-later](LICENSES/PengVIn.txt) · [Presets](docs/PENGVIN.md)
 
 No Linux, vincule seu executável local na Início ou em Instalados. Edite o preset no RunnerAuto e importe o TOML no PengVIn.
 
@@ -119,7 +121,7 @@ Compatibilidade prevista (não testada): Ubuntu 24.04/26.04, Mint 22.x, Debian 1
 4. Selecione a instalação em **Instalados** ou no catálogo. Confira **Pasta do Game** e escolha um dos [perfis gráficos](#perfis-runner) no seletor ao lado de **JOGAR**.
 5. Clique em **JOGAR**. Para encerrar uma sessão gerenciada, use **STOP** quando disponível ou feche o jogo normalmente.
 
-**Pronto!** Não é necessário baixar os treze projetos: instale apenas o que for compatível com seu PC.
+**Pronto!** Não é necessário baixar os quatorze projetos: instale apenas o que for compatível com seu PC.
 
 ### Demonstrações do RunnerAuto
 
@@ -161,7 +163,7 @@ Você também pode trocar de perfil pelo painel **Perfil**. A animação ilustra
 
 | Recurso | O que oferece ao jogador |
 | --- | --- |
-| Catálogo com 13 projetos | Seleção por GPU/SO, releases principais e experimentais. |
+| Catálogo com 14 projetos | Seleção por GPU/SO, releases principais e experimentais. |
 | Smart Filters | Filtros de VRAM, RAM, perfil do PC e requisitos de hardware. |
 | Smart Performance Profiles | **Runner FPS+**, **Runner Qualidade**, Padrão, Performance, Equilibrado, Quality e Personalizado. **Performance** seleciona Series S e restaura os ajustes gráficos originais do motor. |
 | Smart Game Mode | Ativado por padrão; projetado para reduzir o trabalho do launcher durante o jogo, sem prometer ganho de FPS ou economia fixa de RAM. |
@@ -182,7 +184,7 @@ Os modos inteligentes dependem do motor e da plataforma. Os ajustes recentes sã
 
 ### Gerenciamento e recuperação
 
-- Recuperação de saves entre releases com seleção por data e hora; escolha independente entre reutilizar o cache anterior e iniciar com cache limpo nos treze projetos. As cópias existentes são preservadas; a compatibilidade entre versões depende do jogo.
+- Recuperação de saves entre releases com seleção por data e hora; escolha independente entre reutilizar o cache anterior e iniciar com cache limpo nos quatorze projetos. As cópias existentes são preservadas; a compatibilidade entre versões depende do jogo.
 - Verificação de snapshots antes de jogar, a cada cinco minutos durante a sessão e ao terminar; dados inalterados não geram novas cópias. Resultados em `save-backup.log`.
 - Backups separados em `Backup/Save` e `Backup/Preset`, por GPU, projeto e release; migração sem mesclar snapshots conflitantes.
 - Armazenamento ordenado por espaço utilizado, com categorias Cache, Game Cache, Data, Project, Logs, Download e Backup.
@@ -208,6 +210,8 @@ Os modos inteligentes dependem do motor e da plataforma. Os ajustes recentes sã
 | [Project-Kovak](https://git.gtahub.st/github/wagnur--Project-Kovak) | Windows x64 · NVIDIA / AMD; Radeon experimental. |
 | [Radeon City](https://github.com/Motatech2009/RadeonCity/releases) | Windows x64 · AMD Radeon |
 | [Clancy](https://github.com/ka1qux/clancy-larp/releases) | Windows x64 · AMD / NVIDIA / Intel Arc |
+| [StivenLVDK](https://github.com/Stiven0101/StivenLVDK) | Windows x64 · NVIDIA RTX / AMD experimental |
+| [PengVIn](https://radicle.network/nodes/iris.radicle.network/rad%3Az2K8fticzSEZb5PF9YDFk2GHY3V3b) | Linux x86_64 · TOML |
 | [SHADDER](https://github.com/shadder6/SHADDER) | Windows x64 · AMD / NVIDIA, conforme release. |
 
 A disponibilidade de cada pacote, tecnologia de upscaling e função gráfica depende da versão do motor, GPU e drivers. Consulte [Projetos e compatibilidade](docs/PORTS-E-COMPATIBILIDADE.md).
@@ -230,7 +234,7 @@ A disponibilidade de cada pacote, tecnologia de upscaling e função gráfica de
 
 ### Arquitetura e engenharia
 
-O núcleo compartilhado coordena registro de projetos, descoberta de releases, detecção de instalações, validação inicial de destino e distribuição de tarefas de instalação. Downloads, integridade e extração utilizam serviços comuns. Os adaptadores preservam SDKs, runtimes, configuração e execução específicos. Os treze projetos compartilham a coluna Versões e a lista de instalações.
+O núcleo compartilhado coordena registro de projetos, descoberta de releases, detecção de instalações, validação inicial de destino e distribuição de tarefas de instalação. Downloads, integridade e extração utilizam serviços comuns. Os adaptadores preservam SDKs, runtimes, configuração e execução específicos. Os quatorze projetos compartilham a coluna Versões e a lista de instalações.
 
 ![Arquitetura do sistema RunnerAuto](assets/SystemArchitectureEngineering-v1.0-pt.webp)
 
@@ -277,6 +281,9 @@ Para Linux x86_64, execute `bash build_linux.sh --install-deps` (Ubuntu/Debian) 
 Para contribuir, faça um fork, crie uma branch, execute os testes, descreva as mudanças e abra um pull request. Ao alterar strings, atualize os três idiomas e a documentação correspondente. Preserve a compatibilidade das instalações existentes e teste a seleção por GPU, modo offline, downloads, integridade, presets, saves e ciclo de abertura/minimização/encerramento. Não inclua arquivos originais do jogo, segredos ou binários de terceiros sem autorização.
 
 ### Open source, autor e créditos
+
+- [PengVIn](https://radicle.network/nodes/iris.radicle.network/rad%3Az2K8fticzSEZb5PF9YDFk2GHY3V3b) — **Equipe PengVIn** · [GPL-3.0-or-later](LICENSES/PengVIn.txt)
+- [StivenLVDK](https://github.com/Stiven0101/StivenLVDK) — **Stiven Melo** ([Stiven0101](https://github.com/Stiven0101)) · [GPL-3.0](LICENSES/StivenLVDK.txt) · [Releases](https://github.com/Stiven0101/StivenLVDK/releases)
 
 O código próprio do RunnerAuto é distribuído sob a licença **MIT**. O autor original é **Kayber**.
 

@@ -217,6 +217,8 @@ impl RunnerAutoApp {
             _ => {
                 if project == HomeProjectCard::RadeonCity {
                     self.tr("Motor Radeon City 0.6.1 para AMD Radeon. Usa os shaders do Sherex AMD 2.4.28 e mantém saves separados.", "Radeon City 0.6.1 engine for AMD Radeon. Uses Sherex AMD 2.4.28 shaders and keeps saves separate.", "Motor Radeon City 0.6.1 para AMD Radeon. Usa los shaders de Sherex AMD 2.4.28 y guarda las partidas por separado.")
+                } else if project == HomeProjectCard::StivenLvdk {
+                    self.tr("Projeto de Stiven Melo. VODKA para NVIDIA RTX e larp-amd experimental para Radeon.", "By Stiven Melo. VODKA for NVIDIA RTX and experimental larp-amd for Radeon.", "Proyecto de Stiven Melo. VODKA para NVIDIA RTX y larp-amd experimental para Radeon.")
                 } else if project == HomeProjectCard::Clancy {
                     self.tr("Execução direta no Windows x64 com Direct3D 12. Suporta AMD, NVIDIA e Intel Arc.", "Direct launch on Windows x64 with Direct3D 12. Supports AMD, NVIDIA and Intel Arc.", "Inicio directo en Windows x64 con Direct3D 12. Compatible con AMD, NVIDIA e Intel Arc.")
                 } else if project == HomeProjectCard::VodkaRdna {
@@ -269,6 +271,7 @@ impl RunnerAutoApp {
                 "CLI engine installation is available only on Windows x64 in this version.",
                 "La instalación del motor CLI solo está disponible en Windows x64 en esta versión.",
             )),
+            (HomeProjectCard::StivenLvdk, _, _) => Some("StivenLVDK · Windows x64 · NVIDIA RTX / AMD experimental"),
             (HomeProjectCard::Clancy, _, _) => Some(self.tr("Clancy requer Windows x64 e GPU AMD, NVIDIA ou Intel Arc.", "Clancy requires Windows x64 and AMD, NVIDIA or Intel Arc graphics.", "Clancy requiere Windows x64 y GPU AMD, NVIDIA o Intel Arc.")),
             (HomeProjectCard::RadeonCity, _, _) => Some(self.tr("Radeon City requer Windows x64 e AMD Radeon compatível.", "Radeon City requires Windows x64 and compatible AMD Radeon graphics.", "Radeon City requiere Windows x64 y AMD Radeon compatible.")),
             (HomeProjectCard::VodkaRdna, _, _) => Some(self.tr("VODKA RDNA requer Windows x64, AVX2 e Radeon RDNA2+.", "VODKA RDNA requires Windows x64, AVX2 and Radeon RDNA2+.", "VODKA RDNA requiere Windows x64, AVX2 y Radeon RDNA2+.")),
@@ -306,7 +309,7 @@ impl RunnerAutoApp {
         }
     }
     pub(crate) fn draw_col_version(&mut self, ui: &mut egui::Ui) {
-        let pal = self.pal;
+        let pal = self.pal.performance();
         let card = self.selected_home_project;
         let native = card.larp_kind();
         let working = self.working || self.game_workload_active();
@@ -490,21 +493,21 @@ impl RunnerAutoApp {
                     .filter(|a| a.size > 0)
                     .map(|a| format_bytes(a.size))
                     .unwrap_or_else(|| self.tr("N/D", "N/A", "N/D").into());
-                style::stat_row(
+                style::stat_row_last(
                     ui,
                     &pal,
                     self.tr("Arquivo", "File", "Archivo"),
                     asset.map_or("--", |a| a.name.as_str()),
                     pal.text_primary,
                 );
-                style::stat_row(
+                style::stat_row_last(
                     ui,
                     &pal,
                     self.tr("Tamanho", "Size", "Tamaño"),
                     &size,
                     pal.text_primary,
                 );
-                style::stat_row(
+                style::stat_row_last(
                     ui,
                     &pal,
                     self.tr("Publicada em", "Published on", "Publicado el"),
@@ -532,16 +535,13 @@ impl RunnerAutoApp {
                     status_banner(ui, Glyph::Bolt, pal.warning, reason)
                 } else if current {
                     ui.horizontal(|ui| {
-                        let (rect, _) = ui.allocate_exact_size(Vec2::splat(16.), Sense::hover());
+                        let (rect, _) = ui.allocate_exact_size(Vec2::splat(20.), Sense::hover());
                         paint_glyph(ui.painter(), Glyph::Check, rect.shrink(1.), pal.success);
-                        ui.label(style::body(
-                            &pal,
-                            self.tr(
+                        ui.label(RichText::new(self.tr(
                                 "Projeto instalado e já na versão mais recente.",
                                 "Project is installed and already up to date.",
                                 "El proyecto está instalado y ya está actualizado.",
-                            ),
-                        ));
+                            )).font(style::sans_medium(12.)).color(pal.success));
                     });
                 } else if let Some(version) = &installed {
                     let msg = match op {
@@ -595,56 +595,14 @@ impl RunnerAutoApp {
                 };
                 let enabled = !working && blocked.is_none() && picked.is_none();
                 let caption = state.to_uppercase();
-                let needed = ui.fonts(|f| {
-                    f.layout_no_wrap(
-                        caption.clone(),
-                        style::mono(style::FS_9),
-                        pal.text_secondary,
-                    )
-                    .size()
-                    .x + f
-                        .layout_no_wrap(label.to_uppercase(), style::mono(13.), pal.text_primary)
-                        .size()
-                        .x
-                }) + 102.;
-                let stacked = ui.available_width() < needed;
-                if stacked {
-                    ui.label(
-                        RichText::new(&caption)
-                            .font(style::mono(style::FS_9))
-                            .color(pal.text_secondary),
-                    );
-                }
-                ui.horizontal(|ui| {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        install = style::button(
-                            ui,
-                            &pal,
-                            label,
-                            BtnKind::Success,
-                            Icon::Download,
-                            enabled,
-                        )
-                        .clicked();
-                        if !stacked {
-                            ui.with_layout(
-                                egui::Layout::left_to_right(egui::Align::Center),
-                                |ui| {
-                                    ui.label(
-                                        RichText::new(caption)
-                                            .font(style::mono(style::FS_9))
-                                            .color(pal.text_secondary),
-                                    );
-                                },
-                            );
-                        }
-                    })
-                });
+                ui.label(RichText::new(caption).font(style::mono(style::FS_9)).color(pal.text_secondary));
+                ui.add_space(13.);
+                install = style::version_action(ui, &pal, label, enabled).clicked();
             } else if error.is_none() {
                 let msg=self.version_block(card).unwrap_or_else(||self.tr("Nenhuma versão compatível encontrada. Verifique a plataforma, a GPU e a conexão.","No compatible version found. Check the platform, GPU and connection.","No se encontró una versión compatible. Comprueba la plataforma, la GPU y la conexión."));
                 ui.label(style::body(&pal, msg));
             }
-            ui.add_space(style::SP_SM);
+            ui.add_space(8.);
             link = self.project_links(ui, card, None, Some(&mut toggle_notes));
             if self.show_release_notes {
                 ui.add_space(style::SP_SM);
@@ -816,6 +774,7 @@ mod unified_tests {
         app.jaxe_releases = vec![release("jaxe-v2026.12.18.6.zip")];
         app.radeon_city_releases = vec![release("RadeonCity_0.6.0_RX7600.zip")];
         app.clancy_releases = vec![release("Clancy-1.10.0.zip")];
+        app.stiven_releases = vec![GithubRelease{tag_name:"v3.9".into(),..release("StivenLVDK-v3.9.zip")}];
         app.kovak_releases = vec![release("kovak-win64.zip")];
         app.shadder_releases = vec![release("shadder-v10.0-windows.zip")];
         for card in HomeProjectCard::ALL {

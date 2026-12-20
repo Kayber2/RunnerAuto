@@ -69,7 +69,7 @@ pub(super) fn button(
 }
 
 pub(super) fn page(width: f32, total: usize, offset: usize) -> (usize, usize) {
-    let visible = (((width - 80.) / 146.).floor() as usize)
+    let visible = (((width - 104.) / 146.).floor() as usize)
         .clamp(1, 6)
         .min(total);
     (offset.min(total - visible), visible)
@@ -114,11 +114,11 @@ pub(super) fn strip(
         }
     }
     let more = n < items.len();
-    let cell = (width - if more { 80. } else { 0. }) / n as f32;
+    let cell = (width - if more { 104. } else { 0. }) / n as f32;
     let mut click = None;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.;
-        let group_width = n as f32 * cell.min(160.) - 6. + if more { 80. } else { 0. };
+        let group_width = n as f32 * cell.min(160.) - 6. + if more { 104. } else { 0. };
         ui.add_space(((width - group_width).max(0.0)) * 0.5);
         if more
             && ui
@@ -128,13 +128,14 @@ pub(super) fn strip(
         {
             start = start.saturating_sub(1);
         }
+        if more { ui.add_space(12.); }
         let cell = cell.min(160.);
         let (track, _) =
             ui.allocate_exact_size(Vec2::new(n as f32 * cell - 6., 36.), egui::Sense::hover());
         let position = ui
             .ctx()
             .animate_value_with_time(id.with("slide"), start as f32, 0.16);
-        let shift = (start as f32 - position).clamp(-1., 1.) * cell;
+        let shift = (start as f32 - position).clamp(-1., 1.) * 3.;
         for (i, (title, hint, enabled)) in items.iter().enumerate().skip(start).take(n) {
             let pos = track.min + egui::vec2((i - start) as f32 * cell + shift, 0.);
             let rect = egui::Rect::from_min_size(pos, Vec2::new(cell - 6., 36.));
@@ -144,7 +145,7 @@ pub(super) fn strip(
                     .max_rect(rect)
                     .layout(Layout::left_to_right(Align::Center)),
             );
-            slot.set_clip_rect(track.expand2(egui::vec2(0., 6.)).intersect(ui.clip_rect()));
+            slot.set_clip_rect(track.expand2(egui::vec2(10., 7.)).intersect(ui.clip_rect()));
             if !enabled {
                 slot.disable();
             }
@@ -153,6 +154,7 @@ pub(super) fn strip(
                 click = Some(i);
             }
         }
+        if more { ui.add_space(12.); }
         if more
             && ui
                 .add_enabled_ui(start + n < items.len(), |ui| {
@@ -251,7 +253,7 @@ pub(super) fn tabs(
                                     continue;
                                 }
                                 let name = if i == all {
-                                    i18n::tr(locale, "TUDO", "ALL", "TODO")
+                                    i18n::tr(locale, "TODOS", "ALL", "TODOS")
                                 } else {
                                     groups[i].as_str()
                                 };
@@ -363,13 +365,14 @@ pub(super) fn control(
                     }
                     let gap = 3.0;
                     let segments = (((track_width + gap) / 8.0).floor() as usize).clamp(5, 20);
-                    let block_width = ((track.width() - gap * (segments - 1) as f32) / segments as f32).max(2.0);
+                    let block_width = 5.0;
+                    let gap = (track.width()-5.0*segments as f32)/(segments-1) as f32;
                     let active_segment = index * (segments - 1) / (options.len() - 1).max(1);
                     for segment in 0..segments {
                         let x = track.left() + segment as f32 * (block_width + gap);
                         let rect = egui::Rect::from_min_size(
-                            egui::pos2(x, track.center().y - 4.0),
-                            Vec2::new(block_width, 8.0),
+                            egui::pos2(x, track.center().y - 2.5),
+                            Vec2::new(block_width, 5.0),
                         );
                         ui.painter().rect_filled(
                             rect,
@@ -417,13 +420,17 @@ pub(super) fn control(
                     {
                         index = next.unwrap_or(index);
                     }
-                    let n = options.len().min(16);
+                    // Keep the full marker row below the select, including its focus halo.
+                    let n = options.len().min(16).min(((r.rect.width()+4.)/12.).floor().max(1.) as usize);
+                    let marker_y = r.rect.bottom()+14.;
+                    ui.expand_to_include_rect(egui::Rect::from_center_size(
+                        egui::pos2(r.rect.center().x,marker_y),Vec2::new(r.rect.width(),12.)));
                     for i in 0..n {
-                        let x = r.rect.center().x + (i as f32 - (n as f32 - 1.) / 2.) * 9.;
+                        let x = r.rect.center().x + (i as f32 - (n as f32 - 1.) / 2.) * 12.;
                         ui.painter().rect_filled(
                             egui::Rect::from_center_size(
-                                egui::pos2(x, r.rect.bottom() + 4.),
-                                Vec2::new(7., 4.),
+                                egui::pos2(x, marker_y),
+                                Vec2::new(8., 8.),
                             ),
                             2.,
                             if i == index * n / options.len().max(1) {
@@ -579,7 +586,7 @@ impl RunnerAutoApp {
                         list.label(RichText::new(self.tr("Nenhuma opção foi alterada.", "No options have been changed.", "No se han cambiado opciones.")).color(p.text_secondary));
                     }
                     for change in changes {
-                        egui::Frame::none().fill(p.surface).stroke(Stroke::new(1., p.border)).rounding(9.).inner_margin(egui::Margin::symmetric(12., 9.)).show(list, |row| {
+                        egui::Frame::none().fill(p.surface).stroke(Stroke::new(1_f32, p.border)).rounding(9.).inner_margin(egui::Margin::symmetric(12., 9.)).show(list, |row| {
                             row.horizontal(|row| {
                                 row.vertical(|column| {
                                     column.label(RichText::new(&change.label).font(style::sans_medium(12.)).color(p.text_display));
@@ -704,5 +711,47 @@ mod tests {
         }]);
         frame(vec![Event::Text("frame".into())]);
         assert_eq!(filter, "frame");
+    }
+}
+
+#[test]
+fn preset_end_caps_and_select_markers_have_clearance() {
+    for width in [960., 1242., 1920.] {
+        for active in [0,11] {
+            let ctx=egui::Context::default();
+            style::install_fonts(&ctx);
+            let p=Palette::for_mode(ThemeMode::Light);
+            let items:Vec<_>=(0..12).map(|i|(format!("Preset {i}"),String::new(),true)).collect();
+            let out=ctx.run(egui::RawInput{
+                screen_rect:Some(egui::Rect::from_min_size(egui::Pos2::ZERO,Vec2::new(width,500.))),
+                ..Default::default()
+            },|ctx|{
+                egui::CentralPanel::default().show(ctx,|ui|{
+                    ui.add_space(15.);
+                    strip(ui,&p,"edge",&items,Some(active));
+                    let options:Vec<_>=(0..12).map(|i|style::SelectOption::new(format!("x{i}"),format!("Item {i}"))).collect();
+                    control(ui,&p,"test",&mut "x0".to_string(),"Item 0",&options);
+                });
+            });
+            let mut markers=0;
+            let mut end=false;
+            let mut bottom=None;
+            for s in &out.shapes {
+                if let egui::Shape::Rect(r)=&s.shape {
+                    if r.fill==p.success && r.rect.width()>80. {
+                        assert!(s.clip_rect.contains_rect(r.rect));
+                        end=true;
+                    }
+                    if r.rect.width()>100. && r.rect.height()<=30. {bottom=Some(r.rect.bottom());}
+                    if r.rect.size()==Vec2::splat(8.) {
+                        assert!(r.rect.top()-bottom.unwrap()>=9.);
+                        assert!(s.clip_rect.contains_rect(r.rect));
+                        markers+=1;
+                    }
+                }
+            }
+            assert!(end);
+            assert_eq!(markers,12);
+        }
     }
 }

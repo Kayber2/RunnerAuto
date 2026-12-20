@@ -119,6 +119,11 @@ pub struct CardFrame {
 }
 
 impl CardFrame {
+    pub(crate) fn static_panel(mut self) -> Self {
+        self.glow = false;
+        self
+    }
+
     pub fn inner_margin(mut self, margin: Margin) -> Self {
         self.frame.inner_margin = margin;
         self
@@ -311,17 +316,17 @@ pub fn trailing_top<R>(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> 
 // ───────────────────────────── pontos de quebra da Home ─────────────────────────────
 /// Número de colunas dos painéis Versões / Perfil / Hardware conforme a largura útil.
 pub fn home_columns_for_width(width: f32) -> u8 {
-    if width >= 1120.0 { 3 } else if width >= 700.0 { 2 } else { 1 }
+    if width >= 1000.0 { 3 } else if width >= 640.0 { 2 } else { 1 }
 }
 
 /// Espaço entre as colunas da Home.
-pub fn home_column_gap(total: f32) -> f32 {
-    if total < 520.0 { SP_SM } else if total < 900.0 { SP_MD } else { SP_LG }
+pub fn home_column_gap(_total: f32) -> f32 {
+    8.0
 }
 
 /// Preenchimento interno das colunas da Home.
-pub fn home_column_padding(total: f32) -> f32 {
-    if total < 560.0 { SP_SM } else if total < 900.0 { SP_MD } else { SP_LG }
+pub fn home_column_padding(_total: f32) -> f32 {
+    12.0
 }
 
 /// A máscara é concentrada nas extremidades, evitando escurecer os cartões centrais.
@@ -539,4 +544,11 @@ mod solid_card_tests {
             assert_eq!(field.stroke.color, pal.border);
         }
     }
+}
+
+/// Central card size, reserving a 34-point toolbar within the Home height budget.
+pub fn project_carousel_metrics(width: f32, height: f32) -> egui::Vec2 {
+    let cap = (height * 0.26).min(project_gallery_metrics(width,height).card_height + 14.0);
+    let w = (width * 0.30).clamp(240.0,480.0).min(cap / PROJECT_CARD_ASPECT);
+    egui::vec2(w,w*PROJECT_CARD_ASPECT)
 }

@@ -1,3 +1,5 @@
+#[path="modules.rs"]
+mod modules;
 use super::*;
 use metrics::Feed;
 use std::{
@@ -471,6 +473,8 @@ pub(super) fn collect(mut task: Task, stop: Receiver<bool>) -> Result<()> {
     let start = Instant::now();
     let mut saved = start;
     let mut candidate_scan = start;
+    let mut observed_pid=0;
+    let mut next_inventory=0;
     let (ram_total_mb, vram_total_mb) =
         system_memory_totals(task.session.gpu.as_deref(), &task.session.gpu_vendor);
     let mut peaks = HashMap::new();
@@ -525,6 +529,13 @@ pub(super) fn collect(mut task: Task, stop: Receiver<bool>) -> Result<()> {
             f.sample()
         };
         if let Some((pid, mut metrics, live)) = sample {
+            if pid!=observed_pid || elapsed>=next_inventory {
+                if pid!=observed_pid { task.session.profile["modules"]=serde_json::json!([]); }
+                observed_pid=pid;
+                next_inventory=elapsed+if elapsed<10 {10}else{60};
+                let files=modules::scan(pid);
+                if !files.is_empty(){task.session.profile["modules"]=serde_json::json!(files);}
+            }
             if task.prefs.memory {
                 let (r, v) = peaks.entry(pid).or_insert((None::<f64>, None::<f64>));
                 if let Some(x) = ram(pid) {

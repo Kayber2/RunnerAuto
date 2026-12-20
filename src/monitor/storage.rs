@@ -421,7 +421,7 @@ mod tests {
                 assert!(paths.insert(path(root, v, &s.project_id)));
             }
         }
-        assert_eq!(paths.len(), 39);
+        assert_eq!(paths.len(), HomeProjectCard::ALL.len() * 3);
         for i in 2..=32 {
             commit(root, &row(i), 30).unwrap();
         }

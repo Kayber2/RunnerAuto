@@ -5,18 +5,25 @@ use super::*;
 use crate::{gpu_caps::GpuCaps, ini::IniFile};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum Profile { Default, RunnerFps, Normal, Quality, RunnerQuality, Original, Custom, PengS, PengX, PengFive, PengPro }
+pub(super) enum Profile { Default, RunnerFps, Normal, Quality, RunnerQuality, Original, Custom, PengS, PengX, PengFive, PengPro, NativeScale }
 impl Profile {
     // The first four persisted IDs must remain compatible with older 1.3.1 installs.
-    const SELECTABLE: [Self; 10] = [Self::Default, Self::RunnerFps, Self::Normal, Self::Quality, Self::RunnerQuality, Self::Original, Self::PengS, Self::PengX, Self::PengFive, Self::PengPro];
+    const SELECTABLE: [Self; 11] = [Self::Default, Self::RunnerFps, Self::Normal, Self::Quality, Self::RunnerQuality, Self::Original, Self::PengS, Self::PengX, Self::PengFive, Self::PengPro, Self::NativeScale];
     const PENG: [Self;4] = [Self::PengS, Self::PengX, Self::PengFive, Self::PengPro];
     fn peng(self) -> Option<usize> { Self::PENG.iter().position(|&p| p == self) }
     const MENU: [Self; 6] = [Self::RunnerFps, Self::RunnerQuality, Self::Default, Self::Original, Self::Normal, Self::Quality];
     fn runner(self) -> bool { matches!(self, Self::RunnerFps | Self::RunnerQuality) }
     fn series_s(self) -> bool { self.runner() || self == Self::Original }
     fn index(self) -> Option<usize> { Self::SELECTABLE.iter().position(|&p|p==self) }
-    fn label_key(self) -> &'static str { match self { Self::Default => "profile.default", Self::RunnerFps => "profile.runner_fps", Self::Normal => "profile.normal", Self::Quality => "profile.quality", Self::RunnerQuality => "profile.runner_quality", Self::Original => "profile.original", Self::PengS => "profile.peng_s", Self::PengX => "profile.peng_x", Self::PengFive => "profile.peng_five", Self::PengPro => "profile.peng_pro", Self::Custom => "profile.custom" } }
-    fn description_key(self) -> &'static str { match self { Self::Default => "profile.default_desc", Self::RunnerFps => "profile.runner_fps_desc", Self::Normal => "profile.normal_desc", Self::Quality => "profile.quality_desc", Self::RunnerQuality => "profile.runner_quality_desc", Self::Original => "profile.original_desc", Self::PengS | Self::PengX | Self::PengFive | Self::PengPro => "profile.peng_desc", Self::Custom => "profile.custom_desc" } }
+    fn label_key(self) -> &'static str { match self { Self::Default => "profile.default", Self::RunnerFps => "profile.runner_fps", Self::Normal => "profile.normal", Self::Quality => "profile.quality", Self::RunnerQuality => "profile.runner_quality", Self::Original => "profile.original", Self::PengS => "profile.peng_s", Self::PengX => "profile.peng_x", Self::PengFive => "profile.peng_five", Self::PengPro => "profile.peng_pro", Self::NativeScale => "profile.native", Self::Custom => "profile.custom" } }
+    fn description_key(self) -> &'static str { match self { Self::Default => "profile.default_desc", Self::RunnerFps => "profile.runner_fps_desc", Self::Normal => "profile.normal_desc", Self::Quality => "profile.quality_desc", Self::RunnerQuality => "profile.runner_quality_desc", Self::Original => "profile.original_desc", Self::PengS | Self::PengX | Self::PengFive | Self::PengPro => "profile.peng_desc", Self::NativeScale => "profile.native_desc", Self::Custom => "profile.custom_desc" } }
+    fn hint(self,locale:UiLocale, snapshot:&Snapshot)->String {
+        if let Some(i)=self.peng(){
+            let count=snapshot.coverage[i];
+            return format!("{}\n{}",i18n::ui_message(locale,"profile.coverage",&[("count",&count.to_string()),("skip",&(68-count).to_string())]),i18n::ui_text(locale,"profile.peng_desc"));
+        }
+        i18n::ui_text(locale,self.description_key())
+    }
     pub(super) fn label(self, locale: UiLocale) -> String { i18n::ui_text(locale, self.label_key()) }
 }
 
@@ -153,7 +160,7 @@ fn extra_fields(adapter:Adapter)->Vec<Change>{
             let entries=match p {
                 Jaxe=>jaxe_catalog::entries(), MiniXs=>minixs_catalog::entries(),
                 ProjectKovak=>kovak_catalog::entries(), Shadder=>shadder_catalog::entries(),
-                SherexAmd=>sherex_catalog::entries(), Clancy|RadeonCity=>new_ports::entries(p),
+                SherexAmd=>sherex_catalog::entries(), StivenLvdk|Clancy|RadeonCity=>new_ports::entries(p),
                 _=>Vec::new(),
             };
             for e in entries {add(e.persistence_key,e.section,&e.options,e.environment);}
@@ -211,7 +218,7 @@ fn custom_fields(target:&Target)->Vec<CustomField>{
                 ProjectKovak=>for e in kovak_catalog::entries(){push_custom_field(&mut fields,e.persistence_key,e.section,e.options);},
                 Shadder=>for e in shadder_catalog::entries(){push_custom_field(&mut fields,e.persistence_key,e.section,e.options);},
                 SherexAmd=>for e in sherex_catalog::entries(){push_custom_field(&mut fields,e.persistence_key,e.section,e.options);},
-                Clancy|RadeonCity=>for e in new_ports::entries(project){push_custom_field(&mut fields,e.persistence_key,e.section,e.options);},
+                StivenLvdk|Clancy|RadeonCity=>for e in new_ports::entries(project){push_custom_field(&mut fields,e.persistence_key,e.section,e.options);},
                 _=>{}
             }
             // Include launch/quick-profile fields which are intentionally outside some
@@ -264,7 +271,7 @@ fn upgrade_values(map:&mut Values,current:&Values,fields:&[CustomField],mini_tar
 fn runner_plan(ini:&IniFile,target:&Target,profile:Profile)->Vec<Change>{
     let Some((provider,generator))=providers(target) else{return Vec::new()};
     let fast=profile==Profile::RunnerFps;
-    let mut changes=plan(ini,target,Profile::Default);
+    let mut changes=base_plan(ini,target,Profile::Default);
     // Keep launch-only SDK and resolution choices outside Runner profiles.
     changes.retain(|c|c.section!="runnerauto" || matches!(c.key,"rc_draw_scale"|"CLANCY_XESS_FG"));
     for c in &mut changes{
@@ -297,21 +304,127 @@ fn runner_plan(ini:&IniFile,target:&Target,profile:Profile)->Vec<Change>{
     changes
 }
 
+// Map by exact field and catalog value. Do not infer settings from localized labels.
+fn source_key(key:&str)->&str {
+    match key {
+        "texture_detail"=>"texture_quality", "draw_scale"=>"lod_scale",
+        "directional_shadow_quality"=>"sun_shadow_quality", _=>key
+    }
+}
+fn adapted_fields(ini:&IniFile,t:&Target,i:usize,out:&mut Vec<Change>) {
+    let source=&pengvin::bases()[i];
+    let fields=custom_fields(t);
+    for f in &fields {
+        if !matches!(f.section,"picture"|"untested") || f.key=="preset"
+            || out.iter().any(|c|source_key(c.key)==source_key(f.key)) {continue;}
+        let Some(raw)=source.get(source_key(f.key)) else{continue};
+        // Only visual settings in the catalog. Avoid changing queues, budgets,
+        // unknown readers and simulation flags through the experimental presets.
+        if matches!(f.key,"transfer_queues_enabled"|"damage_models_enabled"|"vrs_enabled"|
+            "texture_quality"|"lod_scale"|"max_tex_upgrades_per_frame"|"hair_gpu_memory_budget"|
+            "manual_mip_bias"|"decoration_resolution_shift"|"vehicle_hd_count"){continue;}
+        if ini.get(f.key).is_some() && ini.get_in_section(f.key,f.section).is_none(){continue;}
+        if fields.iter().any(|other|other.key==f.key && other.section!=f.section){continue;}
+        let override_value=match f.key {
+            "motion_blur"=>Some("off"),
+            "local_shadow_quality"|"directional_shadow_quality" if i==3=>Some("high"),
+            "reflection_quality" if i>0=>Some(if i==3 {"high"} else {"medium"}),
+            _=>pengvin::mapped(i,f.key),
+        };
+        let option=f.choices.iter().copied().find(|&v| {
+            if let Some(value)=override_value {return value==v}
+            match raw {
+                serde_json::Value::String(x)=>x==v,
+                serde_json::Value::Bool(x)=>if *x {matches!(v,"true"|"on")}else{matches!(v,"false"|"off")},
+                serde_json::Value::Number(x)=>v.parse::<f64>().ok().is_some_and(|n| Some(n)==x.as_f64()),
+                _=>false
+            }
+        });
+        if let Some(value)=option {
+            if let Adapter::External(project)=t.adapter {
+                if external_quick::fields(project).iter().any(|field|field.key==f.key)
+                    && !supports(t,f.key,value,""){continue;}
+            }
+            out.push(Change{key:f.key,section:f.section,value:Some(value),env:None});
+        }
+    }
+}
+
+fn mapped_count(i:usize, changes:&[Change])->usize {
+    pengvin::bases()[i].as_object().unwrap().keys().filter(|k|
+        k.as_str()!="preset" && changes.iter().any(|c| c.value.is_some() && source_key(c.key)==k.as_str())).count()
+}
+
 fn plan(ini: &IniFile, target: &Target, profile: Profile) -> Vec<Change> {
-    if let Some(i) = profile.peng() {
+    let mut changes = base_plan(ini, target, profile);
+    if changes.is_empty() || profile.runner() || profile == Profile::Custom {
+        return changes;
+    }
+    let Some(generator) = ["xess", "fsr"].into_iter().find(|g|
+        supports(target,"frame_generator",g,g) && supports(target,"frame_generation","2x",g))
+        else { return changes };
+    // Reuse the adapter's own section and launch override keys, including JAXE and Clancy.
+    let switch = xess::switch(target.project).filter(|_| generator=="xess");
+    let is_fg = |key: &str| matches!(key,"frame_generation"|"frame_generator") ||
+        switch.is_some_and(|(k,_,_,_)| k==key);
+    let reset = base_plan(ini,target,Profile::Default);
+    changes.retain(|c| !is_fg(c.key));
+    for mut field in reset.into_iter().filter(|c| is_fg(c.key)) {
+        field.value = match switch {
+            Some((key,_,value,_)) if key==field.key => Some(value),
+            Some(_) if target.project==HomeProjectCard::Jaxe && field.key=="frame_generation" => Some("off"),
+            Some(_) => None,
+            None if field.key=="frame_generator" => Some(generator),
+            None => Some("2x"),
+        };
+        changes.push(field);
+    }
+    if target.project==HomeProjectCard::Jaxe {
+        changes.retain(|c| c.key!="taa");
+        changes.push(Change{key:"taa",section:"picture",env:None,value:None});
+    }
+    changes
+}
+
+fn base_plan(ini: &IniFile, target: &Target, profile: Profile) -> Vec<Change> {
+    if profile==Profile::NativeScale || profile.peng().is_some() {
+        let native=profile==Profile::NativeScale;
+        let i=profile.peng().unwrap_or(0);
+        let provider=match target.caps.vendor {
+            GpuVendor::Amd=>Some("fsr"),
+            GpuVendor::Nvidia if target.caps.dlss_upscaling()=>Some("dlss"),
+            _=>None,
+        };
+        let mode=if native {"native"} else if i==0 {"balanced"} else {"quality"};
+        let upscale=provider.filter(|up| supports(target,"upscaler",up,"") && supports(target,"upscaler_mode",mode,""));
         // Intersect with the adapter's managed keys, never import the native TOML.
-        let mut changes = plan(ini, target, Profile::Default);
+        let mut changes = base_plan(ini, target, Profile::Default);
         changes.retain_mut(|c| {
             if c.key=="draw_scale" && target.project==HomeProjectCard::RadeonCity && ini.get("rc_draw_scale").is_some() {return false;}
-            let Some(value) = pengvin::mapped(i, c.key) else { return false };
+            let value=match c.key {
+                "upscaler"=>upscale,
+                "upscaler_mode"=>upscale.map(|_|mode),
+                _ if native=>None,
+                "frame_rate"=>Some("30"),
+                "motion_blur"=>Some("off"),
+                "reflection_quality" if i>0=>Some(if i==3 {"high"} else {"medium"}),
+                "directional_shadow_quality"|"local_shadow_quality" if i==3=>Some("high"),
+                "rt_directional_shadows"|"rt_local_shadows"=>Some(if i==3 {"high"} else {"low"}),
+                "texture_streaming_quality"|"tree_quality"|"terrain_quality"=>Some(if i==0 {"medium"} else {"high"}),
+                _=>pengvin::mapped(i,c.key)
+            };
+            let Some(value)=value else{return false};
             if !supports(target, c.key, value, "") { return false; }
             c.value = Some(value);
             true
         });
+        if !native {adapted_fields(ini,target,i,&mut changes);}
+        let paired=changes.iter().filter(|c|matches!(c.key,"upscaler"|"upscaler_mode")).count()==2;
+        if !paired { changes.retain(|c|!matches!(c.key,"upscaler"|"upscaler_mode")); }
         return changes;
     }
     if profile.runner(){return runner_plan(ini,target,profile);}
-    if profile==Profile::Original {return plan(ini,target,Profile::Default);}
+    if profile==Profile::Original {return base_plan(ini,target,Profile::Default);}
     let Some(index) = profile.index() else { return Vec::new(); };
     let mut changes = Vec::new();
     let provider = ini.get("upscaler").unwrap_or_default().to_ascii_lowercase();
@@ -438,6 +551,7 @@ pub(super) fn read_source(path: &Path, locale: UiLocale) -> Result<Option<String
     }
 }
 
+#[cfg(test)]
 fn seed_clean(t:&Target,locale:UiLocale)->Result<bool>{
     seed_clean_with_console(t,locale,EngineConsoleMode::default())
 }
@@ -448,6 +562,7 @@ fn seed_clean_with_console(t:&Target,locale:UiLocale,console:EngineConsoleMode)-
     apply_inner(t,Profile::RunnerFps,locale,true,console)?;
     Ok(true)
 }
+#[cfg(test)]
 fn apply(target: &Target, profile: Profile, locale: UiLocale) -> Result<usize> {
     apply_with_console(target,profile,locale,EngineConsoleMode::default())
 }
@@ -470,7 +585,8 @@ fn apply_inner(target:&Target,profile:Profile,locale:UiLocale,clean:bool,console
     let mut menu = IniFile::parse(menu_source.as_deref().unwrap_or_default());
     let before = values(target, &ini, &menu);
     let current = detected(target, &ini, &before, &memory);
-    if current == profile { return Ok(0); }
+    if current == profile && (profile == Profile::Custom || plan(&ini,target,profile).iter()
+        .all(|c| effective(&ini,target.adapter,c).as_deref()==c.value)) { return Ok(0); }
     if current == Profile::Custom && !(memory.active == Profile::RunnerFps.index() && before == memory.applied && memory.custom.is_some()) {
         memory.custom = Some(before.clone());
         if resolution_sidecar(target) {
@@ -479,9 +595,22 @@ fn apply_inner(target:&Target,profile:Profile,locale:UiLocale,clean:bool,console
         memory.custom_console = Some(console);
     }
     let mut count = 0;
+    // Only undo writes still owned by the previous experimental profile.
+    if !memory.peng_previous.is_empty() {
+        for f in custom_fields(target) {
+            let id=f.id();
+            if let Some(previous)=memory.peng_previous.get(&id) {
+                if before.get(&id)==memory.applied.get(&id) && !previous.contains(['\n','\r','\0']) {
+                    ini.remove_in_section(f.key,f.section);
+                    if !previous.is_empty(){ini.set(f.key,previous,f.section);}
+                }
+            }
+        }
+        memory.peng_previous.clear();
+    }
     if current.runner() && matches!(profile,Profile::Normal|Profile::Quality) {
         // Balanced and Quality should not inherit the Runner frame cap, FG or blur settings.
-        let mut reset=plan(&ini,target,Profile::Default);
+        let mut reset=base_plan(&ini,target,Profile::Default);
         reset.retain(|c|(c.section!="runnerauto" || c.key=="CLANCY_XESS_FG") && c.key!="upscaler");
         count+=apply_plan(&mut ini,target,&reset);
     }
@@ -507,9 +636,15 @@ fn apply_inner(target:&Target,profile:Profile,locale:UiLocale,clean:bool,console
     } else {
         let changes = plan(&ini, target, profile);
         if changes.is_empty() { bail!("{}", i18n::ui_text(locale, "profile.unsupported")); }
+        if profile.peng().is_some() {
+            for c in &changes {
+                let id=format!("{}::{}",c.section.to_ascii_lowercase(),c.key.to_ascii_lowercase());
+                memory.peng_previous.insert(id,ini.get_in_section(c.key,c.section).unwrap_or_default());
+            }
+        }
         count += apply_plan(&mut ini, target, &changes);
     }
-    if profile.peng().is_none() && mini(target) && (current.runner() || profile.series_s() || matches!(profile, Profile::Default | Profile::Custom)) {
+    if profile!=Profile::NativeScale && profile.peng().is_none() && mini(target) && (current.runner() || profile.series_s() || matches!(profile, Profile::Default | Profile::Custom)) {
         let mode = if profile.runner(){Some("windowed")}else if profile == Profile::Custom {
             memory.custom.as_ref().and_then(|m|m.get(MENU_DISPLAY_MODE_KEY).or_else(||m.get("display_mode"))).map(String::as_str)
         } else { None };
@@ -553,6 +688,7 @@ type Values = std::collections::BTreeMap<String, String>;
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Memory {
     #[serde(default)] schema_version: u8,
+    #[serde(default)] peng_previous: Values,
     active: Option<usize>,
     applied: Values,
     custom: Option<Values>,
@@ -624,6 +760,7 @@ fn detected(target: &Target, ini: &IniFile, now: &Values, memory: &Memory) -> Pr
 impl Target {
     // A manual change may be outside the fields managed by named profiles.
     // Record the selection explicitly even if the managed set is empty.
+    #[cfg(test)]
     pub(super) fn save_manual(
         &self, source: Option<String>, ini: &IniFile,
         resolution: Option<(Option<String>, String)>, reset: bool, locale: UiLocale,
@@ -768,7 +905,7 @@ fn commit_files(writes: &[(PathBuf, Option<String>, String)], backup_dir: Option
 }
 
 #[derive(Clone)]
-struct Snapshot { has_custom: bool, target: Target, at: Instant, profile: Profile, reason: Option<&'static str> }
+struct Snapshot { last_source:Option<String>, coverage:[usize;4], has_custom: bool, target: Target, at: Instant, profile: Profile, reason: Option<&'static str> }
 pub(super) fn invalidate(ctx: &egui::Context) {
     ctx.data_mut(|d| d.remove::<Snapshot>(egui::Id::new("runnerauto_shared_performance_snapshot")));
     ctx.request_repaint();
@@ -776,19 +913,22 @@ pub(super) fn invalidate(ctx: &egui::Context) {
 
 fn snapshot(ctx: &egui::Context, target: &Target, locale: UiLocale) -> Snapshot {
     let id = egui::Id::new("runnerauto_shared_performance_snapshot");
-    if let Some(cached) = ctx.data(|d| d.get_temp::<Snapshot>(id)) {
-        if cached.target == *target && cached.at.elapsed() < Duration::from_millis(750) { return cached; }
-    }
+    let previous=ctx.data(|d|d.get_temp::<Snapshot>(id)).filter(|s|s.target==*target);
+    if let Some(s)=previous.as_ref().filter(|s|s.at.elapsed()<Duration::from_millis(750)){return s.clone();}
+    let mut last_source=None;
     let mut has_custom = false;
+    let mut coverage=[0;4];
     let (profile, reason) = match read_source(&target.path, locale).and_then(|source| {
         let (memory, menu) = load_memory(target, locale)?;
         has_custom = memory.custom.is_some();
         Ok((source, memory, IniFile::parse(menu.as_deref().unwrap_or_default())))
     }) {
-        Ok((source, memory, menu)) => { let ini = IniFile::parse(source.as_deref().unwrap_or_default()); (detected(target, &ini, &values(target, &ini, &menu), &memory), target.blocked.or_else(|| conflicts(&ini, target).then_some("profile.environment")).or_else(|| section_conflict(&ini, target).then_some("profile.section_conflict"))) }
+        Ok((source, memory, menu)) => { let ini = IniFile::parse(source.as_deref().unwrap_or_default()); coverage=previous.as_ref().filter(|s|s.reason.is_none() && s.last_source==source)
+                .map(|s|s.coverage).unwrap_or_else(||std::array::from_fn(|i|mapped_count(i,&plan(&ini,target,Profile::PENG[i]))));
+            last_source=source; (detected(target, &ini, &values(target, &ini, &menu), &memory), target.blocked.or_else(|| conflicts(&ini, target).then_some("profile.environment")).or_else(|| section_conflict(&ini, target).then_some("profile.section_conflict"))) }
         Err(_) => (Profile::Custom, Some("profile.read_error")),
     };
-    let result = Snapshot { has_custom, target: target.clone(), at: Instant::now(), profile, reason };
+    let result = Snapshot { last_source, coverage, has_custom, target: target.clone(), at: Instant::now(), profile, reason };
     ctx.data_mut(|d| d.insert_temp(id, result.clone()));
     result
 }
@@ -800,16 +940,17 @@ impl RunnerAutoApp {
         let current=if state.profile.series_s()&&!t.is_series_s(&self.config){Profile::Custom}else{state.profile};
         // Preserve a stable preset strip across projects. Unsupported entries stay visible
         // in a neutral disabled state instead of disappearing or looking selectable.
-        let choices:Vec<_>=Profile::MENU.into_iter().chain(Profile::PENG).chain([Profile::Custom]).collect();
+        let choices:Vec<_>=Profile::MENU.into_iter().chain([Profile::NativeScale]).chain(Profile::PENG).chain([Profile::Custom]).collect();
         let enabled=!self.working&&!self.game_workload_active();
         let empty = IniFile::parse("");
         let mut items=choices.iter().map(|&p|{
-            let supported = if p == Profile::Custom {
+            let supported = if let Some(i)=p.peng(){state.coverage[i]>0} else if p == Profile::Custom {
                 state.has_custom || current == Profile::Custom
             } else {
                 (!p.runner() || providers(t).is_some()) && !plan(&empty,t,p).is_empty()
             };
-            let hint=i18n::ui_text(self.locale,state.reason.unwrap_or(if supported { p.description_key() } else { "profile.unsupported" }));
+            let hint=if supported && state.reason.is_none(){p.hint(self.locale,&state)}
+                else{i18n::ui_text(self.locale,state.reason.unwrap_or("profile.unsupported"))};
             (p.label(self.locale),hint,enabled&&state.reason.is_none()&&supported)
         }).collect::<Vec<_>>();
         items.extend(extra.iter().map(|(label,supported)|(
@@ -875,13 +1016,13 @@ impl RunnerAutoApp {
         let reason = snapshot.as_ref().and_then(|s| s.reason).or_else(|| target.is_none().then_some("profile.no_installation"));
         let busy = self.working || self.game_workload_active() || self.screen == Screen::GameSettings;
         let enabled = reason.is_none() && !busy;
-        let mut options: Vec<_> = Profile::MENU.into_iter().chain(Profile::PENG).map(|p| {
+        let mut options: Vec<_> = Profile::MENU.into_iter().chain([Profile::NativeScale]).chain(Profile::PENG).map(|p| {
             let option=style::SelectOption::new(p,p.label(locale));
-            if p.peng().is_some() && target.as_ref().is_some_and(|t| !supports(t,"texture_detail","full","") && plan(&IniFile::parse(""),t,p).is_empty()) {
+            if p.peng().is_some_and(|i|snapshot.as_ref().is_some_and(|s|s.coverage[i]==0)) || p==Profile::NativeScale && target.as_ref().is_some_and(|t| plan(&IniFile::parse(""),t,p).is_empty()) {
                 option.unavailable(i18n::ui_text(locale,"profile.unsupported"))
             }else if p.runner() && target.as_ref().is_some_and(|t|providers(t).is_none()){
                 option.unavailable(i18n::ui_text(locale,"profile.runner_unavailable"))
-            }else{option.description(i18n::ui_text(locale,p.description_key()))}
+            }else{option.description(snapshot.as_ref().map(|s|p.hint(locale,s)).unwrap_or_else(||i18n::ui_text(locale,p.description_key())))}
         }).collect();
         let custom = style::SelectOption::new(Profile::Custom, Profile::Custom.label(locale));
         options.push(if selected == Profile::Custom || snapshot.as_ref().is_some_and(|s| s.has_custom) {
@@ -894,15 +1035,15 @@ impl RunnerAutoApp {
             if let Some(key) = hint { response.on_disabled_hover_text(i18n::ui_text(locale, key)).on_hover_text(i18n::ui_text(locale, key)); }
             picked
         }).inner;
-        if enabled && picked && (selected != before || selected.runner()) {
+        if enabled && picked && (selected != before || selected != Profile::Custom) {
             if let Some(target) = target.as_ref() {
-                match if selected==before {Ok(0)} else {self.activate_profile(target, selected)} {
+                match self.activate_profile(target, selected) {
                     Ok(count) => {
                         if selected.runner() {
                             let generator = if matches!(providers(target),Some((_,"xess"))) {"XeSS"} else {"FSR"};
                             self.notifications.profile_warning(locale, selected, target.project, generator);
                         }
-                        if selected==before {return;}
+                        if selected==before && count==0 {return;}
                         self.quick = None;
                         self.quick_fps_pending = false;
                         self.status = i18n::ui_message(locale, "profile.applied", &[("profile", &selected.label(locale)), ("count", &count.to_string())]);
@@ -922,6 +1063,16 @@ impl RunnerAutoApp {
 mod tests {
     use super::*;
     fn target(path: PathBuf, adapter: Adapter) -> Target { Target { backup_dir: path.parent().unwrap().join("Backup/Preset"), path, adapter, project:match adapter {Adapter::Native=>HomeProjectCard::LarpCity,Adapter::External(p)=>p}, caps: GpuCaps::detect(GpuVendor::Amd, &[]), blocked: None, shared: false } }
+    fn assert_fg(card:HomeProjectCard,ini:&IniFile) {
+        if xess::switch(card).is_some() {
+            assert!(xess::selected(card,ini),"{card:?}");
+            assert!(ini.get("frame_generator").is_none());
+            assert_eq!(ini.get("frame_generation").as_deref(),(card==HomeProjectCard::Jaxe).then_some("off"));
+        } else {
+            assert_eq!(ini.get("frame_generator").as_deref(),Some(if xess::supported(card) {"xess"} else {"fsr"}),"{card:?}");
+            assert_eq!(ini.get("frame_generation").as_deref(),Some("2x"),"{card:?}");
+        }
+    }
     #[test]
     fn manual_changes_override_named_profiles_even_for_unmanaged_fields() -> Result<()> {
         let locale = UiLocale::PtBr;
@@ -949,6 +1100,44 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn experimental_switch_restores_advanced_values() -> Result<()> {
+        let temp=tempfile::tempdir()?;
+        let t=target(temp.path().join("settings.ini"),Adapter::Native);
+        fs::write(&t.path,"[picture]\nresolution = 3840x2160\n[untested]\ntree_quality = low\nunknown = keep\n")?;
+        for profile in [Profile::PengPro,Profile::PengS,Profile::Default] {
+            apply(&t,profile,UiLocale::PtBr)?;
+            let ini=IniFile::parse(&fs::read_to_string(&t.path)?);
+            assert_eq!(ini.get("resolution").as_deref(),Some("3840x2160"));
+            assert_eq!(ini.get("unknown").as_deref(),Some("keep"));
+        }
+        let final_ini=IniFile::parse(&fs::read_to_string(&t.path)?);
+        assert_eq!(final_ini.get("tree_quality").as_deref(),Some("low"));
+        assert!(final_ini.get("water_reflection_res_x").is_none());
+        Ok(())
+    }
+    #[test]
+    fn experimental_catalog_matrix() {
+        for card in HomeProjectCard::ALL {
+            let adapter=match port_manager::port(card).unwrap().adapter {
+                port_manager::Adapter::Native(_)=>Adapter::Native,
+                port_manager::Adapter::External(_)=>Adapter::External(card)
+            };
+            let mut t=target(PathBuf::from("test/settings.ini"),adapter);
+            t.project=card;
+            for i in 0..4 {
+                let mut ini=IniFile::parse("[picture]\nresolution = 3840x2160\nunknown = keep\n");
+                let changes=plan(&ini,&t,Profile::PENG[i]);
+                let count=mapped_count(i,&changes);
+                assert!(count<=68);
+                eprintln!("{card:?} {i} {count}/68");
+                apply_plan(&mut ini,&t,&changes);
+                assert_eq!(ini.get("resolution").as_deref(),Some("3840x2160"));
+                assert_eq!(ini.get("unknown").as_deref(),Some("keep"));
+                assert_eq!(apply_plan(&mut ini,&t,&changes),0);
+            }
+        }
+    }
     #[test]
     fn complete_custom_snapshot_round_trips_all_thirteen_projects() -> Result<()> {
         let locale = UiLocale::PtBr;
@@ -1084,7 +1273,19 @@ mod tests {
                     });
                 })
             };
-            let output = frame(vec![]);
+            let mut output = frame(vec![]);
+            // Custom can be on the second page. Exercise the real previous button.
+            for _ in 0..Profile::SELECTABLE.len() {
+                if output.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Text(t) if t.galley.text()==label)){break;}
+                let pos=output.shapes.iter().find_map(|s|match &s.shape {
+                    egui::Shape::Text(t) if t.galley.text()=="‹"=>Some(t.pos+t.galley.size()*0.5),
+                    _=>None
+                }).expect("previous preset page");
+                for pressed in [true,false] {
+                    frame(vec![egui::Event::PointerMoved(pos),egui::Event::PointerButton{pos,button:egui::PointerButton::Primary,pressed,modifiers:egui::Modifiers::NONE}]);
+                }
+                output=frame(vec![]);
+            }
             let pos = output.shapes.iter().find_map(|s| match &s.shape {
                 egui::Shape::Text(text) if text.galley.text() == label => Some(text.pos + text.galley.size()*0.5),
                 _ => None,
@@ -1111,14 +1312,27 @@ mod tests {
             };
             let mut t=target(PathBuf::from("unused.ini"),adapter);
             t.project=card;
-            for profile in Profile::PENG {
+            for profile in Profile::SELECTABLE {
                 let mut ini=IniFile::parse("[picture]\nresolution = 3840x2160\nframe_rate = 120\nupscaler = fsr\nframe_generation = off\nunknown = keep\n");
                 let changes=plan(&ini,&t,profile);
                 assert!(!changes.is_empty(),"{card:?} {profile:?}");
-                for c in &changes { assert!(supports(&t,c.key,c.value.unwrap(),""),"{card:?} {}",c.key); }
+                apply_plan(&mut ini,&t,&changes);
+                assert_fg(card,&ini);
+                if profile.peng().is_none() {continue;}
+                let catalog=custom_fields(&t);
+                for c in &changes {
+                    if matches!(c.key,"frame_generation"|"frame_generator"|"frame_gen"|"CLANCY_XESS_FG"|"taa") {continue;}
+                    if let Some(value)=c.value {
+                        assert!(supports(&t,c.key,value,"") || catalog.iter().any(|f|
+                            f.key==c.key && f.section==c.section && f.choices.contains(&value)),"{card:?} {}",c.key);
+                    } else {
+                        assert!(xess::switch(card).is_some_and(|(key,_,_,_)| key==c.key));
+                    }
+                }
                 apply_plan(&mut ini,&t,&changes);
                 assert_eq!(apply_plan(&mut ini,&t,&changes),0);
-                for (k,v) in [("resolution","3840x2160"),("frame_rate","120"),("upscaler","fsr"),("frame_generation","off"),("unknown","keep")] {
+                let cap=if supports(&t,"frame_rate","30",""){"30"}else{"120"};
+                for (k,v) in [("resolution","3840x2160"),("frame_rate",cap),("upscaler","fsr"),("unknown","keep")] {
                     assert_eq!(ini.get(k).as_deref(),Some(v),"{card:?} {profile:?} {k}");
                 }
             }
@@ -1139,7 +1353,7 @@ mod tests {
                     assert_eq!(ini.get("frame_rate").as_deref(), Some(if profile.runner(){"60"}else{"120"}));
                     assert_eq!(ini.get("upscaler").as_deref(), Some("fsr"));
                 } else {
-                    for key in ["upscaler", "frame_generator", "frame_generation", "frame_rate"] { assert!(ini.get(key).is_none()); }
+                    assert_fg(target.project,&ini); for key in ["upscaler", "frame_rate"] { assert!(ini.get(key).is_none()); }
                 }
                 for (key, expected) in [("resolution", "3840x2160"), ("unknown", "keep"), ("rt_dynamic_shadows", "on")] { assert_eq!(ini.get(key).as_deref(), Some(expected)); }
             }
@@ -1219,7 +1433,7 @@ mod tests {
             let t = target(path.clone(), Adapter::External(project));
             apply(&t, Profile::Default, UiLocale::En).unwrap();
             let reset = external_quick::read(&path).unwrap();
-            for key in ["frame_rate", "frame_generator", "frame_generation", "upscaler"] {
+            assert_fg(project,&reset); for key in ["frame_rate", "upscaler"] {
                 assert!(reset.get(key).is_none());
             }
             if mini(&t) { assert!(external_quick::read(&menu).unwrap().get("display_mode").is_none()); }
@@ -1370,7 +1584,7 @@ mod tests {
                     if preset==Profile::RunnerQuality{apply(&t,preset,UiLocale::PtBr)?;}
                     let ini=external_quick::read(&t.path)?;
                     let nvidia=vendor==GpuVendor::Nvidia;
-                    let generator=if matches!(card,HomeProjectCard::LarpCity|HomeProjectCard::LarpNeo|HomeProjectCard::MiniXs){"fsr"}else{"xess"};
+                    let generator=if matches!(card,HomeProjectCard::LarpCity|HomeProjectCard::LarpNeo|HomeProjectCard::MiniXs|HomeProjectCard::StivenLvdk){"fsr"}else{"xess"};
                     if xess::switch(card).is_some(){assert!(xess::selected(card,&ini));}
                     for (key,want) in [("frame_rate","60"),("frame_generation","2x"),("frame_generator",generator),("upscaler_mode",scale),("upscaler",if nvidia{"dlss"}else{"fsr"}),("taa","0"),("motion_blur","off"),("motion_blur_limit","8"),("reflex",if nvidia{"on"}else{"off"})] {
                         if card==HomeProjectCard::Jaxe && key=="taa" {assert!(ini.get(key).is_none());continue;}
@@ -1380,6 +1594,7 @@ mod tests {
                         assert_eq!(ini.get(key).as_deref(),Some(want),"{card:?} {vendor:?} {key}");
                     }
                     if mini(&t){assert_eq!(external_quick::read(&t.path.with_file_name("menu_style.ini"))?.get("display_mode").as_deref(),Some("windowed"));}
+                    else if card==HomeProjectCard::StivenLvdk {assert!(ini.get("display_mode").is_none());}
                     else if matches!(adapter,Adapter::Native|Adapter::External(HomeProjectCard::Clancy)){assert_eq!(ini.get("borderless").as_deref(),Some("off"));}
                     else{assert_eq!(ini.get("display_mode").as_deref(),Some("windowed"),"{card:?}");}
                     for k in ["crowd_density","traffic_density"]{
@@ -1392,7 +1607,7 @@ mod tests {
                 apply(&t,Profile::Original,UiLocale::En)?;
                 assert_eq!(snapshot(&egui::Context::default(),&t,UiLocale::En).profile,Profile::Original,"{card:?}");
                 let ini=external_quick::read(&t.path)?;
-                for key in ["upscaler","frame_generation","frame_rate","reflex","crowd_density","taa"]{assert!(ini.get(key).is_none());}
+                assert_fg(card,&ini); for key in ["upscaler","frame_rate","reflex","crowd_density","taa"]{assert!(ini.get(key).is_none());}
                 apply(&t,Profile::Default,UiLocale::En)?;
                 assert_eq!(snapshot(&egui::Context::default(),&t,UiLocale::En).profile,Profile::Default);
             }
@@ -1462,12 +1677,20 @@ pub(super) fn monitoring_profile(target:&Target,locale:UiLocale,series_s:bool)->
         let p=detected(target,&ini,&values(target,&ini,&menu),&memory);
         if p.series_s()&&!series_s{Profile::Custom}else{p}
     });
+    let output = resolution_sidecar(target).then(||fs::read_to_string(resolution_path(target)).ok()).flatten()
+        .map(|s| s.trim().to_owned()).filter(|s| crate::vodka_catalog::RESOLUTIONS.contains(&s.as_str()))
+        .or_else(||ini.get("rc_resolution")).or_else(||ini.get("resolution"))
+        .or_else(||Some(format!("{}x{}",ini.get("width")?,ini.get("height")?)));
     Some(serde_json::json!({
         "graphics_preset":profile.map(|p|p.label_key()),
         "upscaling":ini.get("upscaler"), "upscaling_mode":ini.get("upscaler_mode"),
-        "frame_generator":ini.get("frame_generator"), "frame_generation":ini.get("frame_generation"),
+        "frame_generator":if xess::selected(target.project,&ini) {Some(String::from("xess"))}else{ini.get("frame_generator")},
+        "frame_generation":if xess::selected(target.project,&ini){Some(String::from("2x"))}else{ini.get("frame_generation")},
         "fps_limit":ini.get("frame_rate").or_else(||ini.get("fps_limit")),
-        "resolution":ini.get("resolution").or_else(||Some(format!("{}x{}",ini.get("width")?,ini.get("height")?))),
+        "resolution":output,
+        "base_resolution":ini.get("render_resolution").or_else(||ini.get("base_resolution")),
+        "fsr":ini.get("fsr_version").or_else(||ini.get("rc_fsr_version")),
+        "dlss":ini.get("dlss_version"), "xess":ini.get("xess_version"),
         "display_mode":ini.get("display_mode")
     }))
 }
