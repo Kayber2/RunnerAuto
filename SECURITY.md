@@ -1,4 +1,4 @@
-# Segurança do RunnerAuto 1.3.5
+# Segurança do RunnerAuto 1.3.6
 
 [Repositório oficial](https://github.com/Kayber2/RunnerAuto) · [Privacidade](PRIVACY.md) · [Build e auditoria](docs/BUILD-1.3.4.md)
 

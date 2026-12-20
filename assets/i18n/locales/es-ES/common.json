@@ -172,7 +172,7 @@
   "Preset backups": "Copias de presets",
   "Preset for {project} ({version}) exported to {path}.": "Preajuste de {project} ({version}) exportado a {path}.",
   "Preset {preset} applied ({count} options).": "Preset {preset} aplicado ({count} opciones).",
-  "Preset {preset} applied to the quality categories. Experimental toggles are not turned on automatically. Save to write settings.ini.": "Preset {preset} aplicado a las categorias de calidad. Los toggles experimentales no se activan automáticamente. Guarda para escribir settings.ini.",
+  "Preset {preset} applied and saved.": "Preajuste {preset} aplicado y guardado.",
   "Prioritizes performance and FPS": "Prioriza rendimiento y FPS",
   "Prioritizes visual quality": "Prioriza la calidad visual",
   "Profile {profile} applied: {checked} options checked, {changed} changed; FSR/Frame Generation and shadows synchronized.": "Perfil {profile} aplicado: {checked} opciones revisadas, {changed} modificadas; FSR/Frame Generation y sombras sincronizadas.",

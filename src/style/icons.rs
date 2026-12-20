@@ -24,6 +24,9 @@ pub enum Icon {
     Back,
     /// Avançar: chevron espelhado de Back, para o controle à direita.
     Forward,
+    /// Navegação vertical flutuante da página.
+    ScrollUp,
+    ScrollDown,
     Refresh,
     History,
     Pin,
@@ -194,6 +197,17 @@ pub(crate) fn paint_icon(p: &egui::Painter, icon: Icon, c: Rect, color: Color32)
                 Pos2::new(c.left() + 4.0, c.bottom() - 1.0),
             ];
             p.add(Shape::line(pts, s));
+        }
+        Icon::ScrollUp | Icon::ScrollDown => {
+            let up = icon == Icon::ScrollUp;
+            let y = if up { c.center().y - 1.0 } else { c.center().y + 1.0 };
+            let direction = if up { 1.0 } else { -1.0 };
+            let pts = vec![
+                Pos2::new(c.center().x - 5.0, y + 3.5 * direction),
+                Pos2::new(c.center().x, y - 2.5 * direction),
+                Pos2::new(c.center().x + 5.0, y + 3.5 * direction),
+            ];
+            p.add(Shape::line(pts, Stroke::new(1.8, color)));
         }
         Icon::External => {
             let a = c.left_bottom() + Vec2::new(1.0, -1.0);

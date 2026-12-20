@@ -188,7 +188,7 @@ pub const EXTERNAL_PROJECTS: &[ProjectIntegration] = &[
         settings_adapter: SettingsAdapter::KovakCli,
         supports_save_management: true,
         supports_cache_management: true,
-        supports_preset_exchange: false,
+        supports_preset_exchange: true,
     },
     ProjectIntegration {
         id: "shadder",
@@ -206,7 +206,7 @@ pub const EXTERNAL_PROJECTS: &[ProjectIntegration] = &[
         settings_adapter: SettingsAdapter::ShadderRuntime,
         supports_save_management: true,
         supports_cache_management: true,
-        supports_preset_exchange: false,
+        supports_preset_exchange: true,
     },
 ];
 
@@ -358,7 +358,7 @@ mod tests {
         assert!(package_name_matches(shadder.project,"SHADDER-v11.5-Windows.zip"));
         assert_eq!(shadder.game_path_mode, GamePathMode::Directory);
         assert_eq!(shadder.settings_adapter, SettingsAdapter::ShadderRuntime);
-        assert!(!kovak.supports_preset_exchange && !shadder.supports_preset_exchange);
+        assert!(kovak.supports_preset_exchange && shadder.supports_preset_exchange);
     }
 
     #[test]

@@ -129,6 +129,7 @@ impl PortBundle {
         if bytes.is_empty() || bytes.len() > MAX_BUNDLE_BYTES {
             bail!("O arquivo está vazio ou excede o limite de {} MB.", MAX_BUNDLE_BYTES / 1024 / 1024);
         }
+        crate::preset_exchange::unique_keys(bytes)?;
         let bundle: Self = serde_json::from_slice(bytes)
             .context("O arquivo não contém um pacote JSON válido de projetos do RunnerAuto")?;
         bundle.validate()?;

@@ -144,5 +144,5 @@ fi
 tmp="$(mktemp "$out/.runnerauto.XXXXXX")"
 trap 'rm -f -- "$tmp"' EXIT
 install -m 755 -- "$binary" "$tmp"
-mv -f -- "$tmp" "$out/runnerauto"
-printf '\nBuild complete: dist/linux/runnerauto\nLog: dist/linux/build.log\n'
+mv -f -- "$tmp" "$out/RunnerAuto-linux-x86_64-Experimental"
+printf '\nBuild complete: dist/linux/RunnerAuto-linux-x86_64-Experimental\nLog: dist/linux/build.log\n'

@@ -1,6 +1,6 @@
 # RunnerAuto · Política de privacidade
 
-Versão 1.3.5 · 19 de dezembro de 2026 · [English](#english) · [Español](#español)
+Versão 1.3.6 · 19 de dezembro de 2026 · [English](#english) · [Español](#español)
 
 Esta política descreve o aplicativo desktop RunnerAuto mantido por Kayber no [repositório oficial](https://github.com/Kayber2/RunnerAuto). O aplicativo não exige conta. O código revisado não contém envio automático de saves, configurações, histórico de FPS ou logs ao mantenedor.
 
@@ -28,7 +28,7 @@ Use as [discussões de suporte no repositório](https://github.com/Kayber2/Runne
 
 ## English
 
-RunnerAuto 1.3.5 · December 19, 2026. Kayber maintains the [desktop app](https://github.com/Kayber2/RunnerAuto). No account is required. The reviewed client does not automatically upload saves, settings, logs or FPS history to its maintainer.
+RunnerAuto 1.3.6 · December 19, 2026. Kayber maintains the [desktop app](https://github.com/Kayber2/RunnerAuto). No account is required. The reviewed client does not automatically upload saves, settings, logs or FPS history to its maintainer.
 
 Locally it reads operating system, CPU capabilities, GPU, memory, disk space, folders, versions and process IDs to manage projects. It stores preferences, installation records, caches, diagnostics, recovery snapshots and optional save and preset backups. Logs and exports may identify your account through paths. Performance monitoring and live FPS are enabled in new settings. You can turn them off in Hardware; saved choices are preserved. PresentMon reads system-wide presentation events through ETW, which may include other processes. RunnerAuto filters the stream and saves local game summaries with time, duration, project, version, detected GPU, PID, profile, FPS, frame times and optional memory readings. It records no video, screenshots or raw CSV. Capture works offline.
 
@@ -40,7 +40,7 @@ Use [public issues](https://github.com/Kayber2/RunnerAuto/issues) for general qu
 
 ## Español
 
-RunnerAuto 1.3.5 · 19 de diciembre de 2026. Kayber mantiene la [aplicación de escritorio](https://github.com/Kayber2/RunnerAuto). No requiere cuenta. El cliente revisado no envía automáticamente partidas, ajustes, registros ni historial de FPS al responsable del proyecto.
+RunnerAuto 1.3.6 · 19 de diciembre de 2026. Kayber mantiene la [aplicación de escritorio](https://github.com/Kayber2/RunnerAuto). No requiere cuenta. El cliente revisado no envía automáticamente partidas, ajustes, registros ni historial de FPS al responsable del proyecto.
 
 Para gestionar proyectos, lee localmente el sistema, las capacidades de CPU, GPU, memoria, espacio, rutas, versiones e identificadores de procesos. Guarda preferencias, instalaciones, cachés, diagnósticos, copias de recuperación y copias opcionales de partidas y perfiles. Las rutas pueden revelar el usuario. La monitorización y los FPS en vivo están activados en las nuevas configuraciones. Puedes desactivarlos en Hardware; se conservan las preferencias guardadas. PresentMon lee eventos de presentación del sistema mediante ETW que pueden incluir otros procesos. RunnerAuto filtra los eventos y guarda resúmenes locales del juego con fecha, duración, proyecto, versión, GPU detectada, PID, perfil, FPS, tiempos de cuadro y memoria opcional. No graba vídeo, capturas de pantalla ni el CSV completo. La captura funciona sin conexión.
 

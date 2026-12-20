@@ -102,6 +102,8 @@ pub(super) struct Monitor {
         std::result::Result<Option<ranking::Ranking>, String>,
     )>,
     history_open: bool,
+    launch: Option<(u32, Option<XboxMode>)>,
+    restart_pending: bool,
     stop: Option<Sender<bool>>,
     jobs: Vec<thread::JoinHandle<()>>,
     active: Option<String>,
@@ -123,6 +125,8 @@ impl Monitor {
             live_samples: VecDeque::with_capacity(120),
             ranking_cache: None,
             history_open: false,
+            launch: None,
+            restart_pending: false,
             stop: None,
             jobs: vec![],
             active: None,
@@ -184,6 +188,11 @@ impl Monitor {
         }
     }
     pub(super) fn finish(&mut self, interrupted: bool) {
+        self.launch = None;
+        self.pause_capture(interrupted);
+    }
+    fn pause_capture(&mut self, interrupted: bool) {
+        self.restart_pending = false;
         if let Some(tx) = self.stop.take() {
             let _ = tx.send(interrupted);
         }
@@ -251,7 +260,7 @@ impl Monitor {
             }
         }
     }
-    pub(super) fn ranking_for_index(
+    fn ranking_for_index(
         &mut self,
         root: &Path,
         session_index: usize,
@@ -297,6 +306,24 @@ impl Drop for Monitor {
 #[cfg(windows)]
 impl RunnerAutoApp {
     pub(super) fn start_fps(&mut self, pid: u32, mode: Option<XboxMode>) {
+        self.fps.launch = Some((pid, mode));
+        self.fps.restart_pending = self.config.monitor.enabled;
+        self.resume_fps_if_ready();
+    }
+
+    pub(super) fn resume_fps_if_ready(&mut self) {
+        if !self.fps.restart_pending { return; }
+        // Wait without blocking the UI until the previous ETW session has
+        // released its lock and queued its final history events.
+        if self.fps.jobs.iter().any(|job| !job.is_finished()) {
+            self.fps.ctx.request_repaint_after(Duration::from_millis(200));
+            return;
+        }
+        self.fps.drain();
+        self.fps.restart_pending = false;
+        let Some((root_pid, mode)) = self.fps.launch else { return };
+        if self.stopping_game || self.game_stop_requested { return; }
+        let pid = self.external_game_pid.unwrap_or(root_pid);
         let prefs = self.config.monitor;
         if !prefs.enabled || self.fps.stop.is_some() {
             return;
@@ -383,4 +410,28 @@ impl RunnerAutoApp {
             Ok(Event::Refresh)
         });
     }
+}
+
+impl Monitor {
+    pub(super) fn inspector_peak(&self, project: HomeProjectCard, version: &str) -> Option<(f64, Option<f64>)> {
+        self.history.iter().filter(|s| s.project_id == project.memory_filter_id() && s.project_version == version && s.metrics.vram_peak_mb.is_some())
+            .max_by_key(|s| s.timestamp).map(|s| (s.metrics.vram_peak_mb.unwrap_or_default(), s.metrics.vram_total_mb))
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn pause_preserves_launch_until_game_ends() {
+    let mut monitor = Monitor::new(&egui::Context::default());
+    monitor.launch = Some((123, Some(XboxMode::SeriesS)));
+    let (tx, rx) = mpsc::channel();
+    monitor.stop = Some(tx);
+    monitor.pause_capture(false);
+    assert_eq!(rx.try_recv().unwrap(), false);
+    assert_eq!(monitor.launch, Some((123, Some(XboxMode::SeriesS))));
+    assert!(monitor.stop.is_none());
+    monitor.restart_pending = true;
+    monitor.finish(false);
+    assert!(monitor.launch.is_none());
+    assert!(!monitor.restart_pending);
 }

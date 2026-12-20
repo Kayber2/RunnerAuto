@@ -38,3 +38,7 @@ Consulte também `../docs/DISTRIBUICAO-OPENSOURCE.md` para a lista de `Cargo.tom
 
 - **Nanum Gothic** — fallback para coreano (Hangul), Copyright © 2010 NAVER Corporation; SIL Open Font License 1.1. Consulte `assets/fonts/OFL-NanumGothic.txt`.
 - **Noto Sans Regular** — fallback de latim/cirílico; Copyright © 2010–2020 Google, sob SIL Open Font License 1.1. Consulte `assets/fonts/OFL-Noto.txt`.
+
+## PengVIn 0.3.0
+
+Créditos à equipe [PengVIn](https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b). O pacote de presets enviado identifica a licença [GPL-3.0-or-later](PengVIn.txt) e a revisão `bd66bedcb0c35edd55cee7e90a3a0a9e207dce47`. O [espelho indicado no pacote](https://git.gtahub.st/joshdude/PengVIn) documenta a procedência informada. A distribuição inclui tabelas reorganizadas em JSON, sem o executável, código do motor ou arquivos de jogo. A licença MIT do RunnerAuto não substitui a dos materiais de terceiros.

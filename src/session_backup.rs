@@ -18,7 +18,7 @@ pub(super) fn digest(path: &Path) -> Result<String> {
     Ok(hex::encode(hasher.finalize()))
 }
 
-fn inventory(profile: &Path) -> Result<Files> {
+pub(crate) fn inventory(profile: &Path) -> Result<Files> {
     let mut files = Files::new();
     if !profile.try_exists()? {
         return Ok(files);

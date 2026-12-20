@@ -14,7 +14,14 @@
 >
 > RunnerAuto fue creado originalmente por **Kayber**. Consulta la sección de licencia y créditos para obtener información sobre forks.
 
-## RunnerAuto 1.3.5
+## RunnerAuto 1.3.6
+
+> [!WARNING]
+> **La versión para Linux es experimental y aún no se ha probado en uso real ni en el juego.**
+
+**[PengVIn](https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b) 0.3.0** · Equipo de PengVIn · [GPL-3.0-or-later](LICENSES/PengVIn.txt) · [Presets](docs/PENGVIN.md)
+
+En Linux, vincula tu ejecutable local desde Inicio o Instalados. Edita el preset en RunnerAuto e importa el TOML en PengVIn.
 
 El actualizador respeta la política de Windows. La verificación SHA-256 es obligatoria cuando hay un hash disponible. La guía de compilación explica cómo verificar el instalador.
 
@@ -48,7 +55,7 @@ RunnerAuto automatiza tareas repetitivas de gestión de proyectos. Consulta las 
 | Archivo / plataforma | Tipo | ¿Cuál elegir? |
 | --- | --- | --- |
 | `RunnerAuto-setup-x64.exe` | Instalador | **Recomendado** para la mayoría de jugadores. |
-| `RunnerAuto-linux-x86_64` | Ejecutable Linux nativo | Linux x86_64 (experimental); glibc 2.39 o posterior. |
+| `RunnerAuto-linux-x86_64-Experimental` | Ejecutable Linux nativo | Linux x86_64 (experimental); glibc 2.39 o posterior. |
 
 Descarga solo **una** opción. Los nombres pueden cambiar según la release. La distribución del ejecutable portátil se ha suspendido temporalmente mientras se investiga una alerta antivirus. No descargues **Source code** si solo quieres jugar.
 
@@ -58,8 +65,8 @@ Descarga el archivo Linux de Releases cuando esté disponible. Abre una terminal
 
 ```bash
 getconf GNU_LIBC_VERSION
-chmod +x RunnerAuto-linux-x86_64
-./RunnerAuto-linux-x86_64
+chmod +x RunnerAuto-linux-x86_64-Experimental
+./RunnerAuto-linux-x86_64-Experimental
 ```
 
 Compatibilidad prevista (sin pruebas de ejecución): Ubuntu 24.04/26.04, Mint 22.x, Debian 13, Fedora reciente, Bazzite, Arch y CachyOS actualizados. Requiere sesión gráfica X11/Wayland y bibliotecas/controladores compatibles. Ubuntu 22.04 y Debian 12 no cumplen la glibc mínima. SteamOS depende de la versión. Consulta la guía Linux. [Guía Linux](docs/BUILD-LINUX.md).
@@ -214,7 +221,7 @@ cargo build --release --locked --bin runnerauto
 | `build_installers_windows.bat` | Generar instaladores según `packager.json`. |
 | `cargo check-SHA-256.bat` | Comprobar compilación, integridad y migración de la preferencia SHA-256. |
 
-Para Linux x86_64, ejecuta `bash build_linux.sh --install-deps` (Ubuntu/Debian) y `bash build_linux.sh`. En Windows 10/11 con WSL2, usa `build_linux.bat --install-deps` y `build_linux.bat` con WSL2 y Rust instalado dentro de Linux. El binario se guarda en `dist/linux/runnerauto`. Consulta la [guía de compilación Linux](docs/BUILD-LINUX.md). El soporte sigue siendo experimental, sin garantizar paridad con Windows.
+Para Linux x86_64, ejecuta `bash build_linux.sh --install-deps` (Ubuntu/Debian) y `bash build_linux.sh`. En Windows 10/11 con WSL2, usa `build_linux.bat --install-deps` y `build_linux.bat` con WSL2 y Rust instalado dentro de Linux. El binario se guarda en `dist/linux/RunnerAuto-linux-x86_64-Experimental`. Consulta la [guía de compilación Linux](docs/BUILD-LINUX.md). El soporte sigue siendo experimental, sin garantizar paridad con Windows.
 
 ### Organización e integridad
 

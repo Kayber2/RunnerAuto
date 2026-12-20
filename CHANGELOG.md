@@ -1,5 +1,32 @@
 # Histórico de alterações
 
+## [1.3.6] - 2026-12-19
+
+- Revisão do editor de configurações: alinhamento da navegação por abas e presets, busca redesenhada, cantos e alturas consistentes, títulos das opções no verde da interface e seletor com marcador de seleção mais visível.
+- Ajuste fino do editor: busca mais baixa e compacta alinhada à direita, espaço reservado às abas recalculado; controles de rolagem reduzidos para um único botão flutuante central que alterna a direção conforme a navegação.
+- A faixa de presets mantém os perfis visíveis, mas desativa e dessatura os que não são compatíveis com o projeto/GPU. Os atalhos de qualidade nativos só ficam ativos quando o catálogo daquele projeto oferece opções aplicáveis.
+- Cabeçalho do projeto compactado: nome menor, versão e GPU na mesma linha e menos espaço vertical antes dos presets.
+- Multi Card Glow Hover ampliado para cartões em regiões aninhadas do editor; slider numérico substituído por trilha horizontal segmentada no padrão Nothing.
+- “Ver alterações” abre um modal comparativo com valores padrão e atuais. “Redefinir seção” exige confirmação, grava a restauração nos três editores e gera notificação; o modal também permite restaurar todos os parâmetros.
+- Páginas longas mantêm a barra vertical e recebem um comando flutuante discreto de rolagem suave, com seta adaptada à direção do movimento. Sidebar direita reorganizada com controles de console, métricas e ações alinhadas.
+
+- Configurações do jogo grava edições manuais automaticamente nos 13 projetos e seleciona Personalizada no carrossel. O botão Salvar foi removido do editor. O arquivo settings.ini.bak guarda a cópia anterior a cada alteração do INI.
+
+- Nos 13 projetos, os presets disponíveis são aplicados e gravados ao clicar. Na família LARP, os quatro atalhos de qualidade usam backup e gravação atômica, preservam edições pendentes de outras categorias e respeitam a escala do detalhe das texturas.
+
+- Configurações do jogo nos 13 projetos com carrossel de até seis presets visíveis, filtro na aba atual, brilho individual, revisão de alterações e pico de VRAM da última sessão medida.
+- Exportação de saves verificada antes da publicação da cópia. Presets de MiniXS, VODKA, JAXE e Sherex AMD incluem as opções avançadas do INI. [Auditoria e limites da transferência](docs/IMPORTACAO-1.3.6.md).
+- Corrigidos 14 avisos de compilação.
+- KOVAK e SHADDER passam a exportar e importar presets JSON individuais e em pacotes. Cada projeto usa seu próprio catálogo de 112 opções do INI, com validação da versão, da GPU e da seleção Series S ou Series X.
+
+- Importar save verifica os slots SARC do título 7952987A e a integridade dos arquivos antes da confirmação. Preserva o storage local e confere o backup antes da troca. Novas exportações manuais identificam o projeto.
+- Importar preset JSON rejeita chaves repetidas, configurações incompletas e opções de outros projetos. As opções personalizadas fora do catálogo LARP permanecem no INI local.
+
+- Monitoramento compacto em Hardware com curva de 30 segundos, métricas em faixa e espaço fixo para a última sessão ou o estado vazio. A captura e o histórico foram preservados.
+- Linux experimental, ainda sem teste de uso real. O executável de distribuição passa a se chamar `RunnerAuto-linux-x86_64-Experimental`.
+- [PengVIn 0.3.0](docs/PENGVIN.md) no Linux com vínculo local, editor, importação e exportação JSON e saída TOML. Créditos à equipe PengVIn.
+- Quatro perfis gráficos experimentais adaptados às opções disponíveis em cada um dos 13 projetos do catálogo.
+
 ## [1.3.5] - 2026-12-19
 
 - Distribuição do executável portátil temporariamente suspensa para análise de um alerta de antivírus. O workflow de verificação publica apenas relatórios.

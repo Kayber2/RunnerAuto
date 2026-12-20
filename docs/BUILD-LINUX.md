@@ -19,7 +19,7 @@ From the source root in Windows CMD or PowerShell:
 .\build_linux.bat
 ```
 
-The first command installs system development packages in the default Linux distribution (Ubuntu/Debian family) and may request its sudo password. It does not install Rust, projects or drivers. The second builds the launcher using WSL. The output appears in `dist/linux/runnerauto` in the project directory; its Cargo intermediate files normally live in the Linux filesystem for faster compilation. `RUNNERAUTO_LINUX_TARGET_DIR` can override the intermediate directory when set in Linux.
+The first command installs system development packages in the default Linux distribution (Ubuntu/Debian family) and may request its sudo password. It does not install Rust, projects or drivers. The second builds the launcher using WSL. The output appears in `dist/linux/RunnerAuto-linux-x86_64-Experimental` in the project directory; its Cargo intermediate files normally live in the Linux filesystem for faster compilation. `RUNNERAUTO_LINUX_TARGET_DIR` can override the intermediate directory when set in Linux.
 
 ## Native Linux
 
@@ -30,7 +30,7 @@ bash build_linux.sh --install-deps
 bash build_linux.sh --check
 bash build_linux.sh --test
 bash build_linux.sh
-./dist/linux/runnerauto
+./dist/linux/RunnerAuto-linux-x86_64-Experimental
 ```
 
 On other distributions, install the equivalent C compiler, pkg-config, XCB, XKB, Wayland, OpenGL/EGL, OpenSSL, GTK and fontconfig development packages manually. The dependency installer is deliberately limited to Ubuntu/Debian-based systems. A graphical X11/Wayland session (or WSLg for interface testing) and suitable graphics drivers are required to open the UI. WSLg is not a guarantee of game/Proton compatibility. A build linked on a newer distribution may require a newer glibc on the destination machine; use a compatible build environment.
@@ -48,16 +48,16 @@ References: [Microsoft WSL install](https://learn.microsoft.com/en-us/windows/ws
 
 ## Public Linux releases / Releases Linux
 
-`RunnerAuto-linux-x86_64` is the native executable published in GitHub Releases when the full release build succeeds. Download the asset, not the source archive. No WSL, Wine or Rust is required on the destination Linux system to start the launcher.
+`RunnerAuto-linux-x86_64-Experimental` is the native executable published in GitHub Releases when the full release build succeeds. Download the asset, not the source archive. No WSL, Wine or Rust is required on the destination Linux system to start the launcher.
 
 ```bash
 getconf GNU_LIBC_VERSION
-chmod +x RunnerAuto-linux-x86_64
-./RunnerAuto-linux-x86_64
+chmod +x RunnerAuto-linux-x86_64-Experimental
+./RunnerAuto-linux-x86_64-Experimental
 ```
 
 The public build uses Ubuntu 24.04 and targets x86_64 GNU/Linux. It checks the ELF architecture and that the maximum required glibc symbol version does not exceed 2.39. The initial user build completed successfully (release mode); graphical operation and projects have not been certified. Other dynamically loaded graphics libraries and compatible drivers are still required.
 
 Expected candidates: Ubuntu 24.04/26.04, Linux Mint 22.x, Debian 13, recent Fedora, updated Bazzite, Arch and CachyOS. SteamOS compatibility depends on its version and installed libraries. Ubuntu 22.04, Mint 21.x and Debian 12 have older glibc versions and are not supported by the initial 2.39 build. ARM64 is not supported. Do not replace the system glibc manually. Bazzite should be tested in desktop mode without modifying its immutable base. AppImage and Flatpak are not provided by this release process.
 
-Maintainers: `bash build_linux.sh --publish` on Ubuntu 24.04 tests and rebuilds with Rust path remapping, checks ELF and glibc, and scans for common private paths/tokens before replacing `dist/linux/runnerauto`. The separate Windows publisher calls this mode through the explicit Ubuntu-24.04 WSL distribution, builds the same commit as the Windows assets and includes Linux in SHA256SUMS.txt. Logs and build outputs stay outside the published source. The privacy scan is not a guarantee against every possible sensitive string or media metadata.
+Maintainers: `bash build_linux.sh --publish` on Ubuntu 24.04 tests and rebuilds with Rust path remapping, checks ELF and glibc, and scans for common private paths/tokens before replacing `dist/linux/RunnerAuto-linux-x86_64-Experimental`. The separate Windows publisher calls this mode through the explicit Ubuntu-24.04 WSL distribution, builds the same commit as the Windows assets and includes Linux in SHA256SUMS.txt. Logs and build outputs stay outside the published source. The privacy scan is not a guarantee against every possible sensitive string or media metadata.

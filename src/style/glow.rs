@@ -44,6 +44,7 @@ pub const GLITTER_TILE: f32 = 300.0;
 /// Borda neon discreta para o botão principal JOGAR. Desenha somente contornos; não adiciona
 /// preenchimento, shader interno ou brilho sobre o texto/ícone do botão.
 pub fn button_border(ui: &mut Ui, response: &Response, radius: f32, color: Color32) {
+    if !is_enabled(ui.ctx()) {return;}
     let intensity = ui.ctx().animate_bool_with_time(
         response.id.with("runnerauto-play-border-glow"),
         response.hovered(),
@@ -126,9 +127,11 @@ pub fn css_ease(progress: f32) -> f32 {
 /// para que somente o cartão sob o cursor (ou a até 4 px da borda) receba luz.
 pub fn update_group(ctx: &Context, group: Rect, layer: LayerId) {
     let pointer = ctx.input(|i| i.pointer.hover_pos());
-    let inside = pointer
-        .map(|pos| group.contains(pos) && ctx.layer_id_at(pos) == Some(layer))
-        .unwrap_or(false);
+    // Nested sidebars, popup layers and clipped setting rows still belong to the same editor
+    // interaction region. Requiring a single top-most LayerId made cards lose hover glow whenever
+    // an embedded control or child layer occupied the pointer.
+    let inside = pointer.map(|pos| group.contains(pos)).unwrap_or(false);
+    let _ = layer;
     let mut state = ctx.data(|d| d.get_temp::<GroupState>(state_id())).unwrap_or_default();
     if inside {
         if let Some(pos) = pointer { state.pointer = pos; }

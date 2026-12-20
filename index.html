@@ -90,15 +90,15 @@
 <td><strong>Recomendado</strong> para a maioria dos jogadores.</td>
 </tr>
 
-<tr><td><code>RunnerAuto-linux-x86_64</code></td><td>Executável Linux nativo</td><td>Linux x86_64 (experimental); glibc 2.39 ou superior.</td></tr>
+<tr><td><code>RunnerAuto-linux-x86_64-Experimental</code></td><td>Executável Linux nativo</td><td><strong>A versão Linux é experimental e ainda não foi testada em uso real ou em jogo.</strong> Linux x86_64 (experimental); glibc 2.39 ou superior.</td></tr>
 </tbody>
 </table>
 <p>Baixe apenas <strong>uma</strong> opção. O nome e a versão dos arquivos podem mudar entre releases; confira os assets publicados. A distribuição do executável portátil está temporariamente suspensa para análise de um alerta de antivírus. Não baixe o arquivo automático <strong>Source code</strong> se você só deseja jogar.</p>
 <h4>Linux x86_64 — como executar</h4>
 <p>Baixe o asset Linux em Releases quando disponível. Abra o terminal na pasta do download e execute:</p>
 <pre><code>getconf GNU_LIBC_VERSION
-chmod +x RunnerAuto-linux-x86_64
-./RunnerAuto-linux-x86_64</code></pre>
+chmod +x RunnerAuto-linux-x86_64-Experimental
+./RunnerAuto-linux-x86_64-Experimental</code></pre>
 <p>Compatibilidade prevista (não testada): Ubuntu 24.04/26.04, Mint 22.x, Debian 13, Fedora recente, Bazzite, Arch e CachyOS atualizados. Requer sessão gráfica X11/Wayland e bibliotecas/drivers compatíveis. Ubuntu 22.04 e Debian 12 não atendem à glibc mínima deste build. SteamOS depende da versão. Consulte o <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/BUILD-LINUX.md">guia Linux</a>.</p>
 <h3>2. Instalar e concluir o assistente (Wizard)</h3>
 <ol>
@@ -279,7 +279,7 @@ cargo build --release --locked --bin runnerauto
 </tr>
 </tbody>
 </table>
-<p>Para Linux x86_64, execute <code>bash build_linux.sh --install-deps</code> (Ubuntu/Debian) e <code>bash build_linux.sh</code>. No Windows 10/11 com WSL2, use <code>build_linux.bat --install-deps</code> e <code>build_linux.bat</code> com WSL2 e Rust instalado dentro do Linux. O binário fica em <code>dist/linux/runnerauto</code>. Veja o <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/BUILD-LINUX.md">guia de compilação Linux</a>. O suporte continua experimental, sem garantia de paridade com Windows.</p>
+<p>Para Linux x86_64, execute <code>bash build_linux.sh --install-deps</code> (Ubuntu/Debian) e <code>bash build_linux.sh</code>. No Windows 10/11 com WSL2, use <code>build_linux.bat --install-deps</code> e <code>build_linux.bat</code> com WSL2 e Rust instalado dentro do Linux. O binário fica em <code>dist/linux/RunnerAuto-linux-x86_64-Experimental</code>. Veja o <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/BUILD-LINUX.md">guia de compilação Linux</a>. O suporte continua experimental, sem garantia de paridade com Windows.</p>
 <h3>Organização e integridade</h3>
 <ul>
 <li>Instalações Windows: <code>C:\Games\RunnerAuto\Ports\AMD</code> e <code>C:\Games\RunnerAuto\Ports\NVIDIA</code> quando aplicável; presets, saves, cache e logs são mantidos conforme a integração.</li>
@@ -321,15 +321,15 @@ cargo build --release --locked --bin runnerauto
 <td><strong>Recommended</strong> for most players.</td>
 </tr>
 
-<tr><td><code>RunnerAuto-linux-x86_64</code></td><td>Native Linux executable</td><td>Linux x86_64 (experimental); glibc 2.39 or newer.</td></tr>
+<tr><td><code>RunnerAuto-linux-x86_64-Experimental</code></td><td>Native Linux executable</td><td><strong>The Linux version is experimental and has not yet been tested in real-world use or in-game.</strong> Linux x86_64 (experimental); glibc 2.39 or newer.</td></tr>
 </tbody>
 </table>
 <p>Download just <strong>one</strong> option. Asset names may change between releases. Distribution of the portable executable is temporarily paused while an antivirus alert is under review. Do not download the automatic <strong>Source code</strong> archive if you only want to play.</p>
 <h4>Linux x86_64 — how to run</h4>
 <p>Download the Linux asset from Releases when available. Open a terminal in the download directory and run:</p>
 <pre><code>getconf GNU_LIBC_VERSION
-chmod +x RunnerAuto-linux-x86_64
-./RunnerAuto-linux-x86_64</code></pre>
+chmod +x RunnerAuto-linux-x86_64-Experimental
+./RunnerAuto-linux-x86_64-Experimental</code></pre>
 <p>Expected compatibility (not runtime-tested): Ubuntu 24.04/26.04, Mint 22.x, Debian 13, recent Fedora, updated Bazzite, Arch and CachyOS. Requires a graphical X11/Wayland session and compatible libraries/drivers. Ubuntu 22.04 and Debian 12 do not meet this build’s glibc minimum. SteamOS depends on its version. See the <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/BUILD-LINUX.md">Linux guide</a>.</p>
 <h3>2. Install and complete the Wizard</h3>
 <ol>
@@ -510,7 +510,7 @@ cargo build --release --locked --bin runnerauto
 </tr>
 </tbody>
 </table>
-<p>For Linux x86_64, run <code>bash build_linux.sh --install-deps</code> (Ubuntu/Debian) and <code>bash build_linux.sh</code>. On Windows 10/11 with WSL2, use <code>build_linux.bat --install-deps</code> and <code>build_linux.bat</code> with WSL2 and Rust installed inside Linux. The binary is written to <code>dist/linux/runnerauto</code>. See the <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/BUILD-LINUX.md">Linux build guide</a>. Linux support remains experimental, without guaranteed Windows parity.</p>
+<p>For Linux x86_64, run <code>bash build_linux.sh --install-deps</code> (Ubuntu/Debian) and <code>bash build_linux.sh</code>. On Windows 10/11 with WSL2, use <code>build_linux.bat --install-deps</code> and <code>build_linux.bat</code> with WSL2 and Rust installed inside Linux. The binary is written to <code>dist/linux/RunnerAuto-linux-x86_64-Experimental</code>. See the <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/BUILD-LINUX.md">Linux build guide</a>. Linux support remains experimental, without guaranteed Windows parity.</p>
 <h3>Organization and integrity</h3>
 <ul>
 <li>Windows installations: <code>C:\Games\RunnerAuto\Ports\AMD</code> and <code>C:\Games\RunnerAuto\Ports\NVIDIA</code> where applicable; presets, saves, cache and logs follow engine-specific integrations.</li>
@@ -552,15 +552,15 @@ cargo build --release --locked --bin runnerauto
 <td><strong>Recomendado</strong> para la mayoría de jugadores.</td>
 </tr>
 
-<tr><td><code>RunnerAuto-linux-x86_64</code></td><td>Ejecutable Linux nativo</td><td>Linux x86_64 (experimental); glibc 2.39 o posterior.</td></tr>
+<tr><td><code>RunnerAuto-linux-x86_64-Experimental</code></td><td>Ejecutable Linux nativo</td><td><strong>La versión para Linux es experimental y aún no se ha probado en uso real ni en el juego.</strong> Linux x86_64 (experimental); glibc 2.39 o posterior.</td></tr>
 </tbody>
 </table>
 <p>Descarga solo <strong>una</strong> opción. Los nombres pueden cambiar según la release. La distribución del ejecutable portátil se ha suspendido temporalmente mientras se investiga una alerta antivirus. No descargues <strong>Source code</strong> si solo quieres jugar.</p>
 <h4>Linux x86_64 — cómo ejecutar</h4>
 <p>Descarga el archivo Linux de Releases cuando esté disponible. Abre una terminal en la carpeta de descarga y ejecuta:</p>
 <pre><code>getconf GNU_LIBC_VERSION
-chmod +x RunnerAuto-linux-x86_64
-./RunnerAuto-linux-x86_64</code></pre>
+chmod +x RunnerAuto-linux-x86_64-Experimental
+./RunnerAuto-linux-x86_64-Experimental</code></pre>
 <p>Compatibilidad prevista (sin pruebas de ejecución): Ubuntu 24.04/26.04, Mint 22.x, Debian 13, Fedora reciente, Bazzite, Arch y CachyOS actualizados. Requiere sesión gráfica X11/Wayland y bibliotecas/controladores compatibles. Ubuntu 22.04 y Debian 12 no cumplen la glibc mínima. SteamOS depende de la versión. Consulta la <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/BUILD-LINUX.md">guía Linux</a>.</p>
 <h3>2. Instalar y completar el asistente (Wizard)</h3>
 <ol>
@@ -741,7 +741,7 @@ cargo build --release --locked --bin runnerauto
 </tr>
 </tbody>
 </table>
-<p>Para Linux x86_64, ejecuta <code>bash build_linux.sh --install-deps</code> (Ubuntu/Debian) y <code>bash build_linux.sh</code>. En Windows 10/11 con WSL2, usa <code>build_linux.bat --install-deps</code> y <code>build_linux.bat</code> con WSL2 y Rust instalado dentro de Linux. El binario se guarda en <code>dist/linux/runnerauto</code>. Consulta la <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/BUILD-LINUX.md">guía de compilación Linux</a>. El soporte sigue siendo experimental, sin garantizar paridad con Windows.</p>
+<p>Para Linux x86_64, ejecuta <code>bash build_linux.sh --install-deps</code> (Ubuntu/Debian) y <code>bash build_linux.sh</code>. En Windows 10/11 con WSL2, usa <code>build_linux.bat --install-deps</code> y <code>build_linux.bat</code> con WSL2 y Rust instalado dentro de Linux. El binario se guarda en <code>dist/linux/RunnerAuto-linux-x86_64-Experimental</code>. Consulta la <a href="https://github.com/Kayber2/RunnerAuto/blob/main/docs/BUILD-LINUX.md">guía de compilación Linux</a>. El soporte sigue siendo experimental, sin garantizar paridad con Windows.</p>
 <h3>Organización e integridad</h3>
 <ul>
 <li>Instalaciones Windows en <code>C:\Games\RunnerAuto\Ports\AMD</code> y <code>C:\Games\RunnerAuto\Ports\NVIDIA</code> cuando corresponda; los perfiles, partidas, caché y registros dependen del motor.</li>
@@ -762,6 +762,6 @@ cargo build --release --locked --bin runnerauto
 <p>RunnerAuto es un proyecto independiente de código abierto. Las contribuciones voluntarias ayudan a mantener el código y la infraestructura.</p>
 <div class="support"><a href="https://ko-fi.com/runnerauto" rel="noopener noreferrer" target="_blank"><img alt="Apoyar vía Ko-fi" src="https://img.shields.io/badge/Ko--fi-Apoyar%20v%C3%ADa%20Ko--fi-FF5E5B?style=for-the-badge&amp;logo=ko-fi&amp;logoColor=white"/></a><p class="legal">El apoyo no supone la compra de juegos, proyectos, acceso exclusivo ni garantías de soporte, actualizaciones o servicios.</p></div>
 <p class="legal"><strong>Aviso legal y límites de responsabilidad:</strong> RunnerAuto es un proyecto independiente, sin afiliación, patrocinio ni respaldo de Rockstar Games o Take-Two Interactive. Los nombres y marcas de terceros pertenecen a sus titulares. El software se proporciona tal cual, conforme a la licencia aplicable, sin garantías adicionales y respetando los derechos legales imperativos. La compatibilidad, disponibilidad y rendimiento varían según los proyectos y el entorno. Consulta las licencias y condiciones aplicables antes de descargar o ejecutar contenido de terceros. La comparación SHA-256 no acredita la ausencia de malware, la autenticidad independiente ni la autorización legal de un paquete. Las comunicaciones fundamentadas sobre derechos de terceros pueden remitirse por el canal de contacto del repositorio, sin publicar datos personales ni material protegido.</p>
-</section><footer class="footer"><div class="repository-note" id="repository-setup">GitHub: <span id="repo-status"><a href="https://github.com/Kayber2/RunnerAuto">https://github.com/Kayber2/RunnerAuto</a></span></div><p>RunnerAuto 1.3.5 · Kayber · MIT · <a href="https://ko-fi.com/runnerauto">Ko-fi</a></p></footer></main><script>
+</section><footer class="footer"><div class="repository-note" id="repository-setup">GitHub: <span id="repo-status"><a href="https://github.com/Kayber2/RunnerAuto">https://github.com/Kayber2/RunnerAuto</a></span></div><p>RunnerAuto 1.3.6 · Kayber · MIT · <a href="https://ko-fi.com/runnerauto">Ko-fi</a></p></footer></main><script>
 (()=>{let repo=document.querySelector('meta[name="runnerauto-repository"]').content.trim().replace(/\/$/,''); if(!repo && location.hostname.endsWith('.github.io')){const owner=location.hostname.slice(0,-10);const name=location.pathname.split('/').filter(Boolean)[0];if(owner&&name)repo='https://github.com/'+owner+'/'+name;}if(!/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo))return;document.querySelectorAll('[data-repo-path]').forEach(a=>a.href=repo+'/'+a.dataset.repoPath);document.querySelectorAll('[data-blob-path]').forEach(a=>a.href=repo+'/blob/main/'+a.dataset.blobPath);const status=document.getElementById('repo-status');const link=document.createElement('a');link.href=repo;link.textContent=repo;status.replaceChildren(link);})();
 </script></body></html>

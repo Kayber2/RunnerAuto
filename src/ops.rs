@@ -303,61 +303,8 @@ pub fn discover_external_engine_installations(root: &Path) -> Vec<ExternalEngine
 
 // ───────────────────────────── saves ─────────────────────────────
 
-/// Importa um save para `data\7952987A\saves` (e `storage`, quando a origem tem).
-/// Aceita como origem a pasta `saves`, a pasta do perfil, `data` ou qualquer pasta que contenha esses nomes.
-pub fn import_save(record: &Installation, source: &Path) -> Result<String> {
-    if !record.path.is_dir() {
-        bail!("A instalação selecionada não existe mais.");
-    }
-    if !source.is_dir() {
-        bail!("Selecione uma pasta válida com os arquivos do save.");
-    }
-    let profile = profile_dir(record);
-    let source_path = fs::canonicalize(source)?;
-    if fs::canonicalize(profile.join("saves")).ok().as_ref() == Some(&source_path) {
-        return Ok("A pasta selecionada já é o destino do save; nenhuma cópia foi necessária.".to_string());
-    }
-    let target = fs::canonicalize(&profile).unwrap_or_else(|_| {
-        profile.ancestors().find_map(|p| fs::canonicalize(p).ok().and_then(|c| profile.strip_prefix(p).ok().map(|rest| c.join(rest))))
-            .unwrap_or_else(|| profile.clone())
-    });
-    if target.starts_with(&source_path) || source_path.starts_with(&target) {
-        bail!("Selecione uma cópia externa ao perfil ativo para evitar copiar o save sobre ele mesmo.");
-    }
-    if has_saves(record) {
-        let backup = storage_layout::release_dir(&record.install_root, storage_layout::SAVE_BACKUPS, record.gpu,
-            save_project(record), &record.version);
-        fs::create_dir_all(&backup)?;
-        let backup_path = fs::canonicalize(&backup)?;
-        if backup_path.starts_with(&source_path) { bail!("O destino do backup está dentro da origem selecionada."); }
-        export_save(record, &backup).context("Não foi possível preservar o save anterior; importação cancelada")?;
-    }
-
-    let bases = [source.to_path_buf(), source.join(SAVE_PROFILE), source.join("data").join(SAVE_PROFILE)];
-    let mut copied: Vec<&str> = Vec::new();
-    for base in &bases {
-        for name in SAVE_DIRS {
-            let from = base.join(name);
-            if from.is_dir() {
-                copy_tree_merge(&from, &profile.join(name))?;
-                copied.push(name);
-            }
-        }
-        if !copied.is_empty() {
-            break;
-        }
-    }
-    if copied.is_empty() {
-        // A pasta escolhida é o próprio conteúdo do save.
-        if fs::read_dir(source)?.next().is_none() {
-            bail!("A pasta selecionada está vazia.");
-        }
-        copy_tree_merge(source, &profile.join("saves"))?;
-        copied.push("saves");
-    }
-    // Devolve só o destino; o texto mostrado é montado na interface, no idioma ativo.
-    Ok(profile.display().to_string())
-}
+mod save_import;
+pub(crate) use save_import::{import_save,validate_save_import};
 
 /// Exporta `saves` (e `storage`, se existir) para uma pasta escolhida, já na estrutura
 /// `<destino>\<id>-saves-<data>\7952987A\...`, que o importar save reconhece de volta.
@@ -373,16 +320,19 @@ pub fn export_save(record: &Installation, destination: &Path) -> Result<String> 
     if fs::canonicalize(&profile).is_ok_and(|active| destination_path.starts_with(active)) {
         bail!("Escolha um destino fora do perfil ativo para evitar cópia recursiva.");
     }
-    let target = destination
-        .join(format!("{}-saves-{}", record.id, Local::now().format("%Y%m%d-%H%M%S-%3f")))
-        .join(SAVE_PROFILE);
+    let inventory=crate::session_backup::inventory(&profile)?;
+    let stage=tempfile::tempdir_in(destination)?;
+    let target=stage.path().join(SAVE_PROFILE);
     for name in SAVE_DIRS {
-        let from = profile_dir(record).join(name);
-        if from.is_dir() {
-            copy_tree_merge(&from, &target.join(name))?;
-        }
+        let from=profile.join(name);
+        if from.is_dir(){copy_tree_merge(&from,&target.join(name))?;}
     }
-    Ok(target.display().to_string())
+    save_import::label(record,&target)?;
+    anyhow::ensure!(crate::session_backup::inventory(&target)?==inventory && crate::session_backup::inventory(&profile)?==inventory,"RA-SAVE-007");
+    let path=destination.join(format!("{}-saves-{}",safe_filename(&record.id),Local::now().format("%Y%m%d-%H%M%S-%6f")));
+    anyhow::ensure!(!path.try_exists()?,"RA-SAVE-008");
+    fs::rename(stage.path(),&path)?;
+    Ok(path.join(SAVE_PROFILE).display().to_string())
 }
 
 // ───────────────────────────── cache ─────────────────────────────
@@ -1670,45 +1620,236 @@ mod tests {
         assert!(a.starts_with("larpamd-"));
     }
 
+    fn sample_slot(src:&Path)->&'static str {
+        let slot = "saves/0009000000000001/00000000-0000-0000-0000-00007952987a/SARC0004~f3a9b8e1a0577362/v40";
+        let path=src.join(slot);
+        fs::create_dir_all(&path).unwrap();
+        let mut bytes=vec![0u8;512];
+        bytes[..4].copy_from_slice(b"ASAV");
+        bytes[0x128..0x130].copy_from_slice(b"SARC0004");
+        bytes[0x15c]=4;
+        bytes[0x169]=2;
+        let mut header=[0u8;296];
+        header[8..16].copy_from_slice(&[72, 149, 236, 83, 4, 64, 249, 199]);
+        header[0]=6;
+        header[4..8].copy_from_slice(&512u32.to_le_bytes());
+        let mut manifest=Vec::new();
+        for word in ["SARC0004","SARC0004","Save Game Data","Save Game Header"] {
+            manifest.extend_from_slice(&(word.len() as u32).to_le_bytes());
+            manifest.extend_from_slice(word.as_bytes());
+        }
+        fs::write(path.join("manifest"),manifest).unwrap();
+        fs::write(path.join("1"),header).unwrap();
+        fs::write(path.join("0"),&bytes).unwrap();
+        slot
+    }
+    #[test]
+    #[cfg(target_os="linux")]
+    fn audit_all_installations()->Result<()>{
+        // Sherex resolves XDG_DATA_HOME and KOVAK reads process-wide variables.
+        // Spawn a separate test process instead of mutating the parent environment.
+        if std::env::var_os("RUNNERAUTO_ISOLATED_AUDIT").is_none(){
+            let temp=tempfile::tempdir()?;
+            let output=std::process::Command::new(std::env::current_exe()?)
+                .args(["--exact","ops::tests::audit_all_installations","--nocapture"])
+                .env("RUNNERAUTO_ISOLATED_AUDIT","1").env("XDG_DATA_HOME",temp.path()).env("XDG_CONFIG_HOME",temp.path())
+                .env("KOVAK_DATA_DIR",temp.path().join("kovak")).output()?;
+            println!("{}",String::from_utf8_lossy(&output.stdout));
+            assert!(output.status.success(),"{}",String::from_utf8_lossy(&output.stderr));
+            return Ok(());
+        }
+        let tmp=tempfile::tempdir()?;
+        let root=tmp.path();
+        let ctx=egui::Context::default();
+        let mut config=UserConfig::default();
+        config.install_root=root.to_owned();
+        let mut app=RunnerAutoApp::new_with_config(&ctx,config,false);
+        app.gpu.vendor=GpuVendor::Amd;
+        let source=root.join("sample").join(SAVE_PROFILE);
+        let slot=sample_slot(&source);
+        let out=root.join("exports");
+        fs::create_dir_all(&out)?;
+        let mut previous:Option<(PresetDocument,String)>=None;
+        let mut seen=std::collections::HashSet::new();
+        for card in HomeProjectCard::ALL {
+            let dir=root.join(card.memory_filter_id());
+            fs::create_dir_all(&dir)?;
+            let (install,target)=match port_manager::port(card).unwrap().adapter {
+                port_manager::Adapter::Native(project)=>{
+                    let mut r=record(&dir);
+                    r.project=project;
+                    r.id=make_installation_id(project,&r.path);
+                    app.config.installations.push(r.clone());
+                    app.open_game_settings(&r.id);
+                    (r.clone(),LibraryTarget::LarpInstallation(r.id))
+                }
+                port_manager::Adapter::External(port)=>{
+                    let executable=dir.join(port.executable);
+                    fs::write(&executable,[])?;
+                    let r=ExternalEngineInstallation{project:card,gpu:Some(GpuVendor::Amd),version:"audit".into(),path:dir.clone(),executable,installed_at:String::new(),game_dir:None,game_executable:None,linked:false};
+                    app.config.external_engine_installations.push(r.clone());
+                    app.open_external_game_settings(&r,Screen::Installed);
+                    (external_engine_as_installation(&r,root),LibraryTarget::ExternalEngine(r.path))
+                }
+            };
+            let profile=profile_dir_readonly(&install);
+            assert!(seen.insert(profile.clone()),"{card:?}");
+            assert!(app.save_record(&install.id).is_some());
+            assert!(validate_save_import(&install,&out).is_err());
+            import_save(&install,&source)?;
+            let saved=export_save(&install,&out)?;
+            fs::remove_file(profile.join(slot).join("0"))?;
+            import_save(&install,Path::new(&saved))?;
+            assert_eq!(fs::read(profile.join(slot).join("0"))?,fs::read(source.join(slot).join("0"))?);
+            let advanced=matches!(card,HomeProjectCard::MiniXs|HomeProjectCard::Vodka|HomeProjectCard::Jaxe|HomeProjectCard::SherexAmd);
+            if advanced{
+                fs::write(profile.join("settings.ini"),"[picture]\nupscaler = fsr\ntexture_detail = full\n")?;
+            }
+            let doc=app.build_preset_document(&target)?;
+            if advanced{
+                assert_eq!(doc.payload["advanced"]["settings"]["upscaler"],"fsr");
+                let mut legacy=doc.clone();
+                legacy.payload.as_object_mut().unwrap().remove("advanced");
+                app.validate_preset_payload(&target,&legacy)?;
+                fs::write(profile.join("settings.ini"),"[picture]\nupscaler = off\n")?;
+            }
+            let doc=PresetDocument::decode(&doc.encode()?)?;
+            app.validate_preset_payload(&target,&doc)?;
+            if let Some((ref prev,ref old))=previous{
+                assert!(app.validate_preset_payload(&target,prev).is_err());
+                assert!(validate_save_import(&install,Path::new(old)).is_err());
+            }
+            let mut bad=doc.clone();
+            bad.payload["unknown_field"]=serde_json::json!(true);
+            assert!(app.validate_preset_payload(&target,&bad).is_err(),"{card:?}");
+            app.apply_preset_document_with_persistence(&target,&doc,false)?;
+            if advanced{assert_eq!(external_quick::read(&profile.join("settings.ini"))?.get("upscaler").as_deref(),Some("fsr"));}
+            previous=Some((doc,saved));
+            if let LibraryTarget::LarpInstallation(id) = &target { app.open_game_settings(id); }
+            for width in [1440.,1024.,720.]{
+                let mut used=0.;
+                let input=egui::RawInput{screen_rect:Some(egui::Rect::from_min_size(egui::Pos2::ZERO,egui::vec2(width,860.))),..Default::default()};
+                let _=ctx.run(input,|ctx|{egui::CentralPanel::default().show(ctx,|ui|{
+                    egui::ScrollArea::vertical().show(ui,|ui|{app.draw_game_settings(ui);used=ui.min_rect().width();});
+                });});
+                println!("{card:?} {width} {used}");
+                assert!(used.is_finite()&&used<=width+2.,"{card:?}: {width} {used}");
+            }
+            // Drive the real editor, including the filter and discrete value controls.
+            let ctx = egui::Context::default();
+            style::install_fonts(&ctx);
+            let custom = i18n::ui_text(app.locale, "profile.custom");
+            let save = app.tr("Salvar", "Save", "Guardar");
+            let mut time = 0.0;
+            let mut frame = |events| {
+                time += 0.25;
+                let input = egui::RawInput {
+                    time: Some(time),
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1440., 1100.))),
+                    events, ..Default::default()
+                };
+                ctx.run(input, |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        egui::ScrollArea::vertical().show(ui, |ui| app.draw_game_settings(ui));
+                    });
+                })
+            };
+            frame(vec![]);
+            frame(vec![egui::Event::Key { key:egui::Key::F, physical_key:None, pressed:true,
+                repeat:false, modifiers:egui::Modifiers::COMMAND }]);
+            frame(vec![egui::Event::Text("upscaler".into())]);
+            let out = frame(vec![]);
+            let path = profile.join("settings.ini");
+            let before = fs::read_to_string(&path).unwrap_or_default();
+            let mut controls = Vec::new();
+            for s in &out.shapes {
+                if let egui::Shape::Text(t) = &s.shape {
+                    let pos=t.pos+t.galley.size()*0.5;
+                    if matches!(t.galley.text(), "‹" | "›") && pos.y > 185. && pos.y < 1050. && s.clip_rect.contains(pos) {
+                        controls.push(pos);
+                    }
+                }
+            }
+            for pos in controls {
+                for pressed in [true, false] {
+                    frame(vec![egui::Event::PointerMoved(pos),egui::Event::PointerButton {
+                        pos,button:egui::PointerButton::Primary,pressed,modifiers:egui::Modifiers::NONE,
+                    }]);
+                }
+                if fs::read_to_string(&path).unwrap_or_default()!=before { break; }
+            }
+            frame(vec![]);
+            let updated = frame(vec![]);
+            let visible = |label: &str| updated.shapes.iter().any(|shape| match &shape.shape {
+                egui::Shape::Text(t) => t.galley.text() == label && shape.clip_rect.contains(t.pos + t.galley.size()*0.5),
+                _ => false,
+            });
+            assert!(app.error_dialog.is_none(),"{card:?}: {:?}",app.error_dialog);
+            assert!(visible(&custom), "Custom preset not visible on {card:?}");
+            assert!(!visible(save), "Unexpected save button on {card:?}");
+            assert_ne!(fs::read_to_string(&path).unwrap_or_default(),before,"manual click {card:?}");
+            let meta:serde_json::Value = serde_json::from_slice(&fs::read(profile.join("runnerauto-graphics-profile.json"))?)?;
+            assert!(meta["active"].is_null() && meta["custom"].is_object(), "{card:?}");
+        }
+        assert_eq!(seen.len(),13);
+        Ok(())
+    }
     #[test]
     fn import_puts_saves_under_profile_saves_and_export_roundtrips() {
         let root = temp_dir("import");
         let rec = record(&root);
         assert!(!has_saves(&rec));
 
-        // Origem com saves/ e storage/ (como em data\7952987A de outro port).
-        let src = root.join("old").join("7952987A");
-        fs::create_dir_all(src.join("saves")).unwrap();
+        let src = root.join("old").join(SAVE_PROFILE);
+        let slot=sample_slot(&src);
+        let path=src.join(slot);
+        let mut bytes=fs::read(path.join("0")).unwrap();
+        let mut header=fs::read(path.join("1")).unwrap();
+        fs::write(src.join("settings.ini"),"ignore").unwrap();
+        for dir in src.join(slot).ancestors().skip(2).take(5) {
+            validate_save_import(&rec,dir).unwrap();
+        }
+        #[cfg(unix)] {
+            let link=src.join("saves/0009000000000002");
+            std::os::unix::fs::symlink(src.join("saves/0009000000000001"),&link).unwrap();
+            assert!(validate_save_import(&rec,&src).is_err());
+            fs::remove_file(link).unwrap();
+        }
+        fs::write(path.join("unrelated.txt"),"x").unwrap();
+        assert!(import_save(&rec,&src).is_err());
+        assert!(!profile_dir_readonly(&rec).exists());
+        fs::remove_file(path.join("unrelated.txt")).unwrap();
         fs::create_dir_all(src.join("storage")).unwrap();
-        fs::write(src.join("saves").join("slot1.sav"), "a").unwrap();
-        fs::write(src.join("storage").join("s.bin"), "b").unwrap();
-        fs::write(src.join("settings.ini"), "nao copiar").unwrap();
-        import_save(&rec, &root.join("old")).unwrap();
-        assert!(saves_dir(&rec).join("slot1.sav").is_file());
-        assert!(profile_dir(&rec).join("storage").join("s.bin").is_file());
-        assert!(!profile_dir(&rec).join("settings.ini").exists(), "settings.ini de outro projeto não deve ser copiado");
-        assert!(has_saves(&rec));
-
-        // Importing again preserves the previous slot under the original GPU and release.
-        fs::write(src.join("saves/slot1.sav"), "new").unwrap();
-        import_save(&rec, &root.join("old")).unwrap();
-        let folder = storage_layout::release_dir(&rec.install_root, storage_layout::SAVE_BACKUPS,
-            rec.gpu, rec.project.slug(), &rec.version);
-        let saved = fs::read_dir(folder).unwrap().next().unwrap().unwrap().path();
-        assert_eq!(fs::read_to_string(saved.join(SAVE_PROFILE).join("saves/slot1.sav")).unwrap(), "a");
-        assert_eq!(fs::read_to_string(saves_dir(&rec).join("slot1.sav")).unwrap(), "new");
-
-        // Exportar e reimportar em outra instalação.
-        let out = root.join("export");
-        fs::create_dir_all(&out).unwrap();
-        let message = export_save(&rec, &out).unwrap();
-        assert!(message.contains(&rec.id));
-        let exported = fs::read_dir(&out).unwrap().next().unwrap().unwrap().path();
-        let other_root = root.join("other");
-        fs::create_dir_all(&other_root).unwrap();
-        let other = record(&other_root);
-        import_save(&other, &exported).unwrap();
-        assert!(saves_dir(&other).join("slot1.sav").is_file());
+        fs::write(src.join("storage/unrelated.txt"),"do not import").unwrap();
+        import_save(&rec,&root.join("old")).unwrap();
+        assert!(!profile_dir(&rec).join("storage/unrelated.txt").exists());
+        let active=profile_dir(&rec);
+        assert!(!active.join("settings.ini").exists());
+        assert!(import_save(&rec,&active).is_err());
+        let live=active.join(slot).join("0");
+        validate_save_import(&rec,&src).unwrap();
+        fs::write(path.join("0"),vec![0;512]).unwrap();
+        assert!(import_save(&rec,&src).is_err());
+        assert_eq!(fs::read(&live).unwrap(),bytes);
+        let folder=storage_layout::release_dir(&rec.install_root,storage_layout::SAVE_BACKUPS,rec.gpu,rec.project.slug(),&rec.version);
+        assert!(!folder.exists());
+        fs::create_dir_all(active.join("storage")).unwrap();
+        fs::write(active.join("storage/local.bin"),"original").unwrap();
+        bytes[511]=1;
+        fs::write(path.join("0"),&bytes).unwrap();
+        assert!(validate_save_import(&rec,&src).is_err());
+        header[8..16].copy_from_slice(&[58, 200, 101, 109, 61, 124, 57, 84]);
+        fs::write(path.join("1"),header).unwrap();
+        fs::write(path.join("0"),&bytes).unwrap();
+        import_save(&rec,&src).unwrap();
+        let exported=fs::read_dir(folder).unwrap().next().unwrap().unwrap().path();
+        assert_eq!(fs::read(exported.join(SAVE_PROFILE).join(slot).join("0")).unwrap()[511],0);
+        assert_eq!(fs::read(live).unwrap(),bytes);
+        assert_eq!(fs::read_to_string(active.join("storage/local.bin")).unwrap(),"original");
+        let mut other=record(&root.join("other"));
+        import_save(&other,&exported).unwrap();
+        other.project=ProjectKind::LarpNeo;
+        assert!(validate_save_import(&other,&exported).is_err());
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -1735,14 +1876,19 @@ mod tests {
     }
 
     #[test]
-    fn import_of_loose_save_folder_goes_to_saves() {
+    fn rejects_loose_files_empty_slots_and_unrelated_folders() {
         let root = temp_dir("loose");
         let rec = record(&root);
         let src = root.join("meu-save");
         fs::create_dir_all(&src).unwrap();
         fs::write(src.join("PROFILE0.sav"), "x").unwrap();
-        import_save(&rec, &src).unwrap();
-        assert!(saves_dir(&rec).join("PROFILE0.sav").is_file());
+        assert!(import_save(&rec,&src).is_err());
+        let empty=src.join(SAVE_PROFILE).join("saves/0009000000000001/00000000-0000-0000-0000-00007952987a");
+        fs::create_dir_all(&empty).unwrap();
+        assert!(import_save(&rec,&src).is_err());
+        fs::write(empty.join("test.txt"),"x").unwrap();
+        assert!(import_save(&rec,&src).is_err());
+        assert!(!profile_dir_readonly(&rec).exists());
         let _ = fs::remove_dir_all(&root);
     }
 

@@ -336,6 +336,7 @@ pub fn segmented<T: PartialEq + Copy>(
             pal.text_secondary
         };
         paint_galley_centered(&painter, seg, galley, color);
+        super::glow::button_border(ui,&resp,h/2.,pal.success);
         if resp.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
@@ -554,10 +555,13 @@ pub(crate) fn select_menu_pick<T: Clone + PartialEq>(
                                         );
                                     }
                                     if selected {
+                                        ui.painter().rect_filled(
+                                            Rect::from_min_size(Pos2::new(row_rect.left() + 1.5, row_rect.top() + 8.0), Vec2::new(3.0, row_rect.height() - 16.0)),
+                                            Rounding::same(1.5), pal.success,
+                                        );
                                         paint_icon(
-                                            ui.painter(),
-                                            Icon::Check,
-                                            Rect::from_center_size(Pos2::new(text_right + 7.0, row_rect.center().y), Vec2::splat(14.0)),
+                                            ui.painter(), Icon::Check,
+                                            Rect::from_center_size(Pos2::new(text_right + 8.0, row_rect.center().y), Vec2::splat(18.0)),
                                             pal.success,
                                         );
                                     }

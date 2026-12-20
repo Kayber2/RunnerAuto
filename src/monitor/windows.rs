@@ -477,7 +477,7 @@ pub(super) fn collect(mut task: Task, stop: Receiver<bool>) -> Result<()> {
     let vram = task.prefs.memory.then(Vram::open).flatten();
     let mut fault = None;
     let interrupted = loop {
-        let stop_now = match stop.recv_timeout(Duration::from_millis(500)) {
+        let stop_now = match stop.recv_timeout(Duration::from_secs(1)) {
             Ok(v) => Some(v),
             Err(mpsc::RecvTimeoutError::Disconnected) => Some(true),
             _ => None,
@@ -509,7 +509,9 @@ pub(super) fn collect(mut task: Task, stop: Receiver<bool>) -> Result<()> {
                 thread::sleep(Duration::from_millis(5));
             }
         }
-        let allowed = if !done && candidate_scan.elapsed() >= Duration::from_secs(2) {
+        let allowed = if !done && candidate_scan.elapsed() >= Duration::from_secs(
+            if task.session.process_id == 0 { 2 } else { 10 }
+        ) {
             candidate_scan = Instant::now();
             Some(candidates(task.pid, &task.dirs))
         } else {
@@ -539,7 +541,7 @@ pub(super) fn collect(mut task: Task, stop: Receiver<bool>) -> Result<()> {
             task.session.metrics = metrics;
             task.session.process_id = pid;
             task.session.duration_seconds = elapsed;
-            if task.prefs.live && !done {
+            if task.prefs.live && !done && task.panel_visible.load(Ordering::Relaxed) {
                 task.send(Event::Live(task.session.clone(), live));
             }
             if task.prefs.recover && !done && saved.elapsed().as_secs() >= 60 {

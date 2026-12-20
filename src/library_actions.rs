@@ -394,7 +394,15 @@ impl RunnerAutoApp {
                     let _ = tx.send(WorkerEvent::ExportFinished(result));
                 });
             } else {
-                self.import_dialog = Some((record.id.clone(), folder));
+                self.working = true;
+                self.status=self.tr("Validando save…","Validating save…","Validando partida…").to_string();
+                let tx=self.tx.clone();
+                let install=record.clone();
+                thread::spawn(move || {
+                    let result=ops::validate_save_import(&install,&folder)
+                        .map(|()|(install.id,folder)).map_err(|e|format!("{e:#}"));
+                    let _=tx.send(WorkerEvent::SaveValidated(result));
+                });
             }
         }
     }

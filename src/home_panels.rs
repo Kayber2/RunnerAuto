@@ -326,6 +326,7 @@ pub(super) fn metric_tile(ui: &mut egui::Ui, pal: &Palette, size: Vec2, glyph: G
         p.galley(unit_pos, unit_galley, pal.text_secondary);
     }
 
+    style::glow::button_border(ui, &resp, 14., pal.success);
     let accessible_value = value.unwrap_or("sem dados");
     resp.widget_info(|| egui::WidgetInfo::labeled(
         egui::WidgetType::Label,

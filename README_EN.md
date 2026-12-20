@@ -14,7 +14,14 @@
 >
 > RunnerAuto was originally created by **Kayber**. See the license and credits section for information about forks.
 
-## RunnerAuto 1.3.5
+## RunnerAuto 1.3.6
+
+> [!WARNING]
+> **The Linux version is experimental and has not yet been tested in real-world use or in-game.**
+
+**[PengVIn](https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b) 0.3.0** · PengVIn team · [GPL-3.0-or-later](LICENSES/PengVIn.txt) · [Presets](docs/PENGVIN.md)
+
+On Linux, link a local executable from Home or Installed. Edit the preset in RunnerAuto and import the TOML in PengVIn.
 
 The updater respects Windows policy. SHA-256 verification is mandatory when a hash is available. The build guide describes installer checks.
 
@@ -48,7 +55,7 @@ RunnerAuto automates repetitive project management tasks. It queries each projec
 | File / platform | Type | Which one? |
 | --- | --- | --- |
 | `RunnerAuto-setup-x64.exe` | Installer | **Recommended** for most players. |
-| `RunnerAuto-linux-x86_64` | Native Linux executable | Linux x86_64 (experimental); glibc 2.39 or newer. |
+| `RunnerAuto-linux-x86_64-Experimental` | Native Linux executable | Linux x86_64 (experimental); glibc 2.39 or newer. |
 
 Download just **one** option. Asset names may change between releases. Distribution of the portable executable is temporarily paused while an antivirus alert is under review. Do not download the automatic **Source code** archive if you only want to play.
 
@@ -58,8 +65,8 @@ Download the Linux asset from Releases when available. Open a terminal in the do
 
 ```bash
 getconf GNU_LIBC_VERSION
-chmod +x RunnerAuto-linux-x86_64
-./RunnerAuto-linux-x86_64
+chmod +x RunnerAuto-linux-x86_64-Experimental
+./RunnerAuto-linux-x86_64-Experimental
 ```
 
 Expected compatibility (not runtime-tested): Ubuntu 24.04/26.04, Mint 22.x, Debian 13, recent Fedora, updated Bazzite, Arch and CachyOS. Requires a graphical X11/Wayland session and compatible libraries/drivers. Ubuntu 22.04 and Debian 12 do not meet this build’s glibc minimum. SteamOS depends on its version. See the Linux guide. [Linux guide](docs/BUILD-LINUX.md).
@@ -214,7 +221,7 @@ cargo build --release --locked --bin runnerauto
 | `build_installers_windows.bat` | Build installers using `packager.json`. |
 | `cargo check-SHA-256.bat` | Run compilation, integrity and SHA-256 preference migration checks. |
 
-For Linux x86_64, run `bash build_linux.sh --install-deps` (Ubuntu/Debian) and `bash build_linux.sh`. On Windows 10/11 with WSL2, use `build_linux.bat --install-deps` and `build_linux.bat` with WSL2 and Rust installed inside Linux. The binary is written to `dist/linux/runnerauto`. See the [Linux build guide](docs/BUILD-LINUX.md). Linux support remains experimental, without guaranteed Windows parity.
+For Linux x86_64, run `bash build_linux.sh --install-deps` (Ubuntu/Debian) and `bash build_linux.sh`. On Windows 10/11 with WSL2, use `build_linux.bat --install-deps` and `build_linux.bat` with WSL2 and Rust installed inside Linux. The binary is written to `dist/linux/RunnerAuto-linux-x86_64-Experimental`. See the [Linux build guide](docs/BUILD-LINUX.md). Linux support remains experimental, without guaranteed Windows parity.
 
 ### Organization and integrity
 

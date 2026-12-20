@@ -185,3 +185,7 @@ O RunnerAuto baixa o ZIP das [releases oficiais](https://github.com/Gatewayzero/
 
 - [Radeon City](https://github.com/Motatech2009/RadeonCity), de Motatech2009. A versão 0.6.0 distribui o código do motor em `RUNTIME/SherexRuntime_Fontes.zip` e o patch 0.6.1. Valores do catálogo extraídos de `crates/larp-game/src/settings.rs`, `src/GraphicsOptions.cs` e `src/Runtime.cs`. Os shaders vêm de [Sherex AMD 2.4.28](https://github.com/lyrio4148-code/Sherex-AMD/releases/tag/2.4.28).
 - [Clancy](https://github.com/ka1qux/clancy-larp), de ka1qux e colaboradores. A versão 1.10.0 documenta a origem e a licença nos arquivos NOTICE e LICENSE. Consulte `crates/clancy-game/src/settings.rs` para as opções do motor e `apps/clancy-launcher/src/deps.rs` para os componentes.
+
+## PengVIn 0.3.0
+
+Créditos à equipe [PengVIn](https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b). O pacote de presets enviado identifica a licença [GPL-3.0-or-later](PengVIn.txt) e a revisão `bd66bedcb0c35edd55cee7e90a3a0a9e207dce47`. O [espelho indicado no pacote](https://git.gtahub.st/joshdude/PengVIn) documenta a procedência informada. A distribuição inclui tabelas reorganizadas em JSON, sem o executável, código do motor ou arquivos de jogo. A licença MIT do RunnerAuto não substitui a dos materiais de terceiros.
