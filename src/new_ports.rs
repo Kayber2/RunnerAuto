@@ -420,13 +420,8 @@ mod tests {
                 amd,
                 true
             ));
-            assert!(!external_engine_is_compatible(
-                p,
-                TargetOs::Linux,
-                amd,
-                true
-            ));
-            assert!(card_art(p).is_some());
+            assert_eq!(external_engine_is_compatible(p,TargetOs::Linux,amd,true),p==Clancy);
+            assert_eq!(card_art(p).size, [864, 648]);
             for gpu in [GpuVendor::Nvidia, arc] {
                 assert_eq!(
                     external_engine_is_compatible(p, TargetOs::Windows, gpu, true),
@@ -732,6 +727,7 @@ echo TEST_LAUNCH_OK
                     },
                     gpu,
                     false,
+                    #[cfg(target_os="linux")] None,
                 )?;
                 assert!(child.wait()?.success());
                 assert!(fs::read_to_string(log)?.contains("TEST_LAUNCH_OK"));
@@ -749,69 +745,52 @@ echo TEST_LAUNCH_OK
     }
 }
 
-// Generate each gallery texture once, at the same size as the decoded card art.
-pub(super) fn card_art(card: HomeProjectCard) -> Option<egui::ColorImage> {
-    let city = match card {
-        RadeonCity => true,
-        Clancy | HomeProjectCard::StivenLvdk => false,
-        _ => return None,
+/// 4:3 cover with the port name and GPU support baked in.
+pub(super) fn card_art(card: HomeProjectCard) -> egui::ColorImage {
+    let bytes: &[u8] = match card {
+        HomeProjectCard::LarpCity => include_bytes!("../assets/cards/art/larpcity.webp"),
+        HomeProjectCard::LarpNeo => include_bytes!("../assets/cards/art/larpcity_neo.webp"),
+        HomeProjectCard::LarpAmd => include_bytes!("../assets/cards/art/larp_amd.webp"),
+        HomeProjectCard::LarpZero => include_bytes!("../assets/cards/art/larp_zero.webp"),
+        HomeProjectCard::MiniXs => include_bytes!("../assets/cards/art/minixs.webp"),
+        HomeProjectCard::Vodka => include_bytes!("../assets/cards/art/vodka.webp"),
+        HomeProjectCard::VodkaRdna => include_bytes!("../assets/cards/art/vodka_rdna.webp"),
+        HomeProjectCard::SherexAmd => include_bytes!("../assets/cards/art/sherex_amd.webp"),
+        HomeProjectCard::Jaxe => include_bytes!("../assets/cards/art/jaxe.webp"),
+        HomeProjectCard::RadeonCity => include_bytes!("../assets/cards/art/radeon_city.webp"),
+        HomeProjectCard::StivenLvdk => include_bytes!("../assets/cards/art/stivenlvdk.webp"),
+        HomeProjectCard::Clancy => include_bytes!("../assets/cards/art/clancy.webp"),
+        HomeProjectCard::ProjectKovak => include_bytes!("../assets/cards/art/project_kovak.webp"),
+        HomeProjectCard::Shadder => include_bytes!("../assets/cards/art/shadder.webp"),
+        HomeProjectCard::PengVIn => include_bytes!("../assets/cards/art/pengvin.webp"),
+        HomeProjectCard::LegacyUnsupported => return egui::ColorImage::new([4, 3], egui::Color32::BLACK),
     };
-    let mut img = egui::ColorImage::new([372, 278], Color32::BLACK);
-    for y in 0..278 {
-        for x in 0..372 {
-            let u = x as f32 / 372.;
-            let v = y as f32 / 278.;
-            let noise = ((x * 137 + y * 269 + x * y * 13) % 43) as f32 / 43.;
-            let rgb = if card == HomeProjectCard::StivenLvdk {
-                let band = ((u + v * 0.58) * 3.0).fract();
-                let glow = (1. - (band-0.5).abs()*2.).powi(6) * (u-0.5).abs()*1.8;
-                [24.+glow*214., 10.+glow*36., 22.+glow*115.]
-            } else if city {
-                let r = ((u - 0.74).powi(2) + ((v - 0.56) * 0.75).powi(2)).sqrt();
-                let light = (1. - r * 1.55).max(0.);
-                let mut col = [45. + light * 163., 13. + light * 47., 39. + light * 38.];
-                if r < 0.205 && (y < 148 || y % 8 < 5) {
-                    col = [255., 182. - v * 92., 92.];
-                }
-                for i in 0..3 {
-                    let w = 12 + i * 8;
-                    let block = (x + 11 * i) / w;
-                    let top = 185 + 21 * i - ((block * block * 73 + block * 29 + 41 * i) % 72);
-                    if y > top {
-                        col = [71. - i as f32 * 24., 18., 43.];
-                        if x % w > 2 && x % 4 == 0 && y % 6 < 2 && noise > 0.57 {
-                            col = [242., 122., 63.];
-                        }
-                    }
-                }
-                col
-            } else {
-                let r = ((u - 0.25).powi(2) + ((v - 0.57) * 0.75).powi(2)).sqrt();
-                let light = (1. - r).max(0.);
-                let contour =
-                    (v * 15. + (u * 6. + v * 3.).sin() * 2. + (u * 16. - v * 5.).cos() * 0.8)
-                        .rem_euclid(1.);
-                let grid = if contour < 0.06 || x % 46 == 0 || y % 46 == 0 {
-                    22.
-                } else {
-                    0.
-                };
-                if (r - 0.215).abs() < 0.003
-                    || (r - 0.18).abs() < 0.002
-                    || ((x == 93 || y == 158) && r < 0.26)
-                {
-                    [219., 144., 65.]
-                } else {
-                    [
-                        8. + grid,
-                        26. + light * 66. + grid,
-                        44. + light * 74. + grid,
-                    ]
-                }
-            };
-            let [r, g, b] = rgb.map(|c| (c + noise * 6.) as u8);
-            img[(x, y)] = Color32::from_rgb(r, g, b);
-        }
-    }
-    Some(img)
+    decode_art(bytes)
+}
+/// Textless motif for the installed panel, which writes the name itself.
+pub(super) fn hero_art_image(card: HomeProjectCard) -> egui::ColorImage {
+    let bytes: &[u8] = match card {
+        HomeProjectCard::LarpCity => include_bytes!("../assets/cards/art/larpcity_hero.webp"),
+        HomeProjectCard::LarpNeo => include_bytes!("../assets/cards/art/larpcity_neo_hero.webp"),
+        HomeProjectCard::LarpAmd => include_bytes!("../assets/cards/art/larp_amd_hero.webp"),
+        HomeProjectCard::LarpZero => include_bytes!("../assets/cards/art/larp_zero_hero.webp"),
+        HomeProjectCard::MiniXs => include_bytes!("../assets/cards/art/minixs_hero.webp"),
+        HomeProjectCard::Vodka => include_bytes!("../assets/cards/art/vodka_hero.webp"),
+        HomeProjectCard::VodkaRdna => include_bytes!("../assets/cards/art/vodka_rdna_hero.webp"),
+        HomeProjectCard::SherexAmd => include_bytes!("../assets/cards/art/sherex_amd_hero.webp"),
+        HomeProjectCard::Jaxe => include_bytes!("../assets/cards/art/jaxe_hero.webp"),
+        HomeProjectCard::RadeonCity => include_bytes!("../assets/cards/art/radeon_city_hero.webp"),
+        HomeProjectCard::StivenLvdk => include_bytes!("../assets/cards/art/stivenlvdk_hero.webp"),
+        HomeProjectCard::Clancy => include_bytes!("../assets/cards/art/clancy_hero.webp"),
+        HomeProjectCard::ProjectKovak => include_bytes!("../assets/cards/art/project_kovak_hero.webp"),
+        HomeProjectCard::Shadder => include_bytes!("../assets/cards/art/shadder_hero.webp"),
+        HomeProjectCard::PengVIn => include_bytes!("../assets/cards/art/pengvin_hero.webp"),
+        HomeProjectCard::LegacyUnsupported => return egui::ColorImage::new([4, 3], egui::Color32::BLACK),
+    };
+    decode_art(bytes)
+}
+fn decode_art(bytes: &[u8]) -> egui::ColorImage {
+    let art = image::load_from_memory(bytes).expect("embedded card art").to_rgba8();
+    let size = [art.width() as usize, art.height() as usize];
+    egui::ColorImage::from_rgba_unmultiplied(size, art.as_raw())
 }

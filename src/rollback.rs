@@ -51,6 +51,10 @@ fn root(record: &Installation) -> Result<PathBuf> {
             GpuVendor::Unknown => "GPU",
         }
     );
+    let (parent,folder)=if record.platform==TargetOs::Linux && record.path.starts_with(ports.join("Linux")){
+        anyhow::ensure!(is_plain_layout_directory(&ports.join("Linux")),"RA-ROLLBACK-PATH");
+        (ports.join("Linux").join(storage_layout::group(record.gpu)),record.project.slug().to_owned())
+    }else{(parent,folder)};
     anyhow::ensure!(record.path == parent.join(&folder), "RA-ROLLBACK-PATH");
     for path in [&record.install_root, &ports, &parent, &record.path] {
         anyhow::ensure!(
@@ -168,6 +172,12 @@ fn entries(record: &Installation) -> Vec<Entry> {
             continue;
         };
         manifest.record.path = storage_layout::remap(&record.install_root, &manifest.record.path);
+        if record.platform==TargetOs::Linux {
+            let group=storage_layout::group(record.gpu);
+            if manifest.record.path==record.install_root.join("Ports").join(group).join(format!("{}-Linux-{group}",record.project.slug())){
+                manifest.record.path=record.path.clone();
+            }
+        }
         if manifest.schema == 1
             && same_identity(&manifest.record, record)
             && !manifest.files.is_empty()

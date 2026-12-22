@@ -63,6 +63,15 @@ impl PortAdapter for SherexAdapter {
     fn project(&self) -> HomeProjectCard { HomeProjectCard::SherexAmd }
     fn build_launch_plan(&self, c: &LaunchContext<'_>) -> Result<LaunchPlan> {
         let mut plan = build_wrapper_plan(c)?;
+        #[cfg(target_os="linux")]
+        {
+            plan.program=plan.working_dir.join("vodka.exe");
+            plan.args=vec!["run".into(),c.game_executable.as_os_str().into(),"--execute".into(),"--console".into(),console_name(c.console).into()];
+            let settings=crate::sherex_profile::settings_path()?;
+            let data=settings.parent().and_then(Path::parent).context("RA-SHEREX-DATA")?;
+            plan.environment=vec![env_pair("LARP_DATA_DIR",data),env_pair("LARP_CACHE_DIR",c.cache_dir)];
+            plan.display_name="Sherex AMD · Proton";
+        }
         let path = crate::sherex_profile::settings_path()?;
         let native = crate::external_quick::read(&path)?;
         apply_fg_environment(&mut plan, &native);

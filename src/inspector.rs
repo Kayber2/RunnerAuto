@@ -23,7 +23,13 @@ pub(super) fn button(
     } else {
         p.surface_raised
     };
-    let fg = if !enabled { p.text_disabled } else if active { p.bg } else { p.text_secondary };
+    let fg = if !enabled {
+        p.text_disabled
+    } else if active {
+        p.bg
+    } else {
+        p.text_secondary
+    };
     let (rect, r) = ui.allocate_exact_size(
         Vec2::new(width, if pill { 34. } else { 34. }),
         egui::Sense::click(),
@@ -128,7 +134,9 @@ pub(super) fn strip(
         {
             start = start.saturating_sub(1);
         }
-        if more { ui.add_space(12.); }
+        if more {
+            ui.add_space(12.);
+        }
         let cell = cell.min(160.);
         let (track, _) =
             ui.allocate_exact_size(Vec2::new(n as f32 * cell - 6., 36.), egui::Sense::hover());
@@ -154,7 +162,9 @@ pub(super) fn strip(
                 click = Some(i);
             }
         }
-        if more { ui.add_space(12.); }
+        if more {
+            ui.add_space(12.);
+        }
         if more
             && ui
                 .add_enabled_ui(start + n < items.len(), |ui| {
@@ -184,6 +194,271 @@ pub(super) fn matches(input: &str, values: &[&str]) -> bool {
         .all(|word| hay.contains(word))
 }
 
+const INSPECTOR_WIDTH: f32 = 240.;
+
+pub(super) fn title(
+    ui: &mut Ui,
+    p: &Palette,
+    l: UiLocale,
+    project: &str,
+    version: &str,
+    gpu: &str,
+    back: &mut bool,
+) -> egui::Rect {
+    let width = ui.available_width();
+    let inline = width >= 590.;
+    let pos = ui.cursor().min;
+    let slot_width = if inline { INSPECTOR_WIDTH } else { width };
+    ui.horizontal(|ui| {
+        if style::icon_button(
+            ui,
+            p,
+            Icon::Back,
+            i18n::tr(l, "Voltar", "Back", "Volver"),
+            true,
+        )
+        .clicked()
+        {
+            *back = true;
+        }
+        ui.vertical(|ui| {
+            ui.set_width((width - 64. - if inline { slot_width + 12. } else { 0. }).max(96.));
+            ui.spacing_mut().item_spacing.y = 2.;
+            ui.label(
+                RichText::new(project)
+                    .font(style::sans_medium(23.))
+                    .color(p.success),
+            );
+            let subtitle = i18n::tr(
+                l,
+                "Configurações do jogo",
+                "Game settings",
+                "Configuración del juego",
+            );
+            ui.label(
+                RichText::new(format!("{subtitle} · {version} · {gpu}"))
+                    .font(style::mono(11.))
+                    .color(p.text_secondary),
+            );
+        });
+    });
+    let slot = if inline {
+        egui::Rect::from_min_size(
+            pos + egui::vec2(width - slot_width, 1.),
+            Vec2::new(slot_width, 42.),
+        )
+    } else {
+        ui.allocate_exact_size(Vec2::new(width, 42.), egui::Sense::hover())
+            .0
+    };
+    ui.add_space(12.);
+    slot
+}
+
+pub(super) fn picker(
+    ui: &mut Ui,
+    p: &Palette,
+    l: UiLocale,
+    key: &str,
+    items: &[(String, String, bool)],
+    selected: Option<usize>,
+    slot: egui::Rect,
+) -> Option<usize> {
+    let id = ui.make_persistent_id(("editor-presets", key));
+    let mut open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
+    let r = ui.interact(slot, id, egui::Sense::click());
+    if r.clicked() {
+        open = !open;
+    }
+    if open && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        open = false;
+    }
+    let label = i18n::tr(l, "Preset", "Preset", "Preajuste");
+    let value = selected
+        .and_then(|i| items.get(i))
+        .map_or("—", |item| item.0.as_str());
+    let paint = ui.painter();
+    paint.rect(
+        slot,
+        12.,
+        p.surface,
+        Stroke::new(
+            1.0_f32,
+            if open || r.hovered() {
+                p.success
+            } else {
+                style::mix(p.border, p.success, 0.55)
+            },
+        ),
+    );
+    let x = paint
+        .text(
+            slot.left_center() + egui::vec2(12., 0.),
+            egui::Align2::LEFT_CENTER,
+            label,
+            style::sans(12.),
+            p.text_secondary,
+        )
+        .right()
+        + 7.;
+    let space = slot.right() - x - 28.;
+    let measured = paint
+        .layout_no_wrap(value.into(), style::sans_medium(13.), p.success)
+        .size()
+        .x;
+    paint.text(
+        egui::pos2(x, slot.center().y),
+        egui::Align2::LEFT_CENTER,
+        value,
+        style::sans_medium(13. * (space / measured.max(1.)).min(1.)),
+        p.success,
+    );
+    style::icons::paint_icon(
+        paint,
+        if open {
+            Icon::ScrollUp
+        } else {
+            Icon::ScrollDown
+        },
+        egui::Rect::from_center_size(slot.right_center() - egui::vec2(15., 0.), Vec2::splat(14.)),
+        p.text_secondary,
+    );
+    r.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, format!("{label} {value}"))
+    });
+    let picked = if open {
+        strip(ui, p, key, items, selected)
+    } else {
+        None
+    };
+    ui.data_mut(|d| d.insert_temp(id, open && picked.is_none()));
+    picked
+}
+pub(super) fn search(ui: &mut Ui, p: &Palette, id: &str, filter: &mut String, locale: UiLocale) {
+    let hint = i18n::tr(
+        locale,
+        "Buscar configurações",
+        "Search settings",
+        "Buscar ajustes",
+    );
+    egui::Frame::none()
+        .fill(p.surface_raised)
+        .stroke(Stroke::new(1.0_f32, p.border_visible))
+        .rounding(11.)
+        .inner_margin(egui::Margin::symmetric(12., 9.))
+        .show(ui, |ui| {
+            ui.spacing_mut().interact_size.y = 26.;
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.;
+                let (r, _) = ui.allocate_exact_size(Vec2::splat(16.), egui::Sense::hover());
+                style::icons::paint_icon(ui.painter(), Icon::Search, r, p.success);
+                let w = (ui.available_width() - if filter.is_empty() { 0. } else { 32. }).max(30.);
+                let edit = ui.add_sized(
+                    [w, 24.],
+                    egui::TextEdit::singleline(filter)
+                        .id_salt((id, "filter"))
+                        .frame(false)
+                        .font(style::sans(13.))
+                        .hint_text(hint),
+                );
+                if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
+                    edit.request_focus();
+                }
+                if !filter.is_empty() && ui.small_button("×").clicked() {
+                    filter.clear();
+                    edit.request_focus();
+                }
+            });
+        });
+}
+
+pub(super) fn category(
+    ui: &mut Ui,
+    p: &Palette,
+    label: &str,
+    count: Option<usize>,
+    active: bool,
+) -> Response {
+    let (r, response) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), 44.), egui::Sense::click());
+    let ink = if active {
+        p.on_success()
+    } else {
+        p.text_secondary
+    };
+    if active || response.hovered() || response.has_focus() {
+        ui.painter()
+            .rect_filled(r, 11., if active { p.success } else { p.surface_raised });
+    }
+    let max = r.width() - 26. - if count.is_some() { 36. } else { 0. };
+    let font = style::mono(12.);
+    let measured = ui
+        .painter()
+        .layout_no_wrap(label.into(), font, ink)
+        .size()
+        .x;
+    let size = 12. * (max / measured.max(1.)).min(1.);
+    ui.painter().text(
+        r.left_center() + egui::vec2(13., 0.),
+        egui::Align2::LEFT_CENTER,
+        label,
+        style::mono(size),
+        ink,
+    );
+    if let Some(n) = count {
+        ui.painter().text(
+            r.right_center() - egui::vec2(13., 0.),
+            egui::Align2::RIGHT_CENTER,
+            format!("{n:02}"),
+            style::mono(12.),
+            ink,
+        );
+    }
+    response
+        .widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, active, label));
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+// The parent scroll area must include both columns, even with an empty search result.
+pub(super) fn columns(ui: &mut Ui, p: &Palette, id: &str, draw: impl FnOnce(&mut Ui)) -> Ui {
+    let area = ui.available_rect_before_wrap();
+    // Side panels use child UIs. Keep the outer scrollbar beyond the last column.
+    ui.set_min_width(area.width());
+    let mut start = area.min;
+    if area.width() >= 750. {
+        let w = (area.width() * 0.19).clamp(202., 240.);
+        let mut rail = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt(("rail", id))
+                .max_rect(egui::Rect::from_min_size(
+                    start,
+                    Vec2::new(w, area.height()),
+                ))
+                .layout(Layout::top_down(Align::Min)),
+        );
+        rail.set_width(w);
+        rail.spacing_mut().item_spacing.y = 4.;
+        draw(&mut rail);
+        ui.painter().vline(
+            start.x + w + 18.,
+            rail.min_rect().y_range(),
+            Stroke::new(1.0_f32, p.border),
+        );
+        ui.set_min_height(rail.min_rect().height());
+        start.x += w + 38.;
+    } else {
+        draw(ui);
+        ui.add_space(8.);
+        start = ui.cursor().min;
+    }
+    ui.new_child(
+        egui::UiBuilder::new()
+            .id_salt(("fields", id))
+            .max_rect(egui::Rect::from_min_max(start, area.max.max(start)))
+            .layout(Layout::top_down(Align::Min)),
+    )
+}
+
 pub(super) fn tabs(
     ui: &mut Ui,
     p: &Palette,
@@ -193,107 +468,78 @@ pub(super) fn tabs(
     tab: &mut usize,
     filter: &mut String,
     locale: UiLocale,
-) {
+) -> Ui {
+    let narrow = ui.available_width() < 750.;
     let all = groups.len();
-    let width = ui.available_width();
-    let inline = width >= 780.;
-    // A busca ocupa uma faixa compacta e fixa à direita; o restante fica para as categorias.
-    // Antes, a reserva de 314 px fazia os últimos nomes ficarem escondidos sob o campo.
-    let search_width = if inline { 242.0 } else { width };
-    let tabs_width = if inline { (width - search_width - 10.0).max(220.0) } else { width };
-    let search = |ui: &mut Ui, filter: &mut String| {
-        let hint = i18n::ui_text(locale, "FILTER OPTIONS IN THIS TAB");
-        egui::Frame::none()
-            .fill(p.surface_raised)
-            .stroke(Stroke::new(1.0_f32, p.border_visible))
-            .rounding(9.)
-            .inner_margin(egui::Margin::symmetric(9., 3.))
-            .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    let (rect, _) = ui.allocate_exact_size(Vec2::splat(15.), egui::Sense::hover());
-                    style::icons::paint_icon(ui.painter(), Icon::Search, rect, p.success);
-                    let r = ui.add_sized(
-                        Vec2::new(160., 22.),
-                        egui::TextEdit::singleline(filter)
-                            .id_salt((id, "filter"))
-                            .desired_width(160.)
-                            .font(style::mono(10.5))
-                            .frame(false)
-                            .hint_text(hint),
-                    );
-                    style::glow::button_border(ui, &r, 6., p.success);
-                    if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
-                        r.request_focus();
-                    }
-                    if !filter.is_empty() && ui.small_button("×").clicked() {
-                        filter.clear();
-                        r.request_focus();
-                    }
-                });
-            });
+    let name = |i: usize| {
+        groups
+            .get(i)
+            .map(String::as_str)
+            .unwrap_or_else(|| i18n::tr(locale, "Todos", "All", "Todos"))
     };
-    ui.horizontal(|ui| {
-        ui.allocate_ui_with_layout(
-            Vec2::new(tabs_width, 32.),
-            Layout::top_down(Align::LEFT),
-            |ui| {
-                egui::ScrollArea::horizontal()
-                    .id_salt((id, "categories"))
-                    .scroll_bar_visibility(egui::containers::scroll_area::ScrollBarVisibility::AlwaysHidden)
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            for i in std::iter::once(all).chain(0..all) {
-                                let count = if i == all {
-                                    counts.iter().sum()
-                                } else {
-                                    counts[i]
-                                };
-                                if count == 0 && i != all {
-                                    continue;
-                                }
-                                let name = if i == all {
-                                    i18n::tr(locale, "TODOS", "ALL", "TODOS")
-                                } else {
-                                    groups[i].as_str()
-                                };
-                                let label = format!("{} · {count:02}", name.to_uppercase());
-                                let w = ui
-                                    .painter()
-                                    .layout_no_wrap(
-                                        label.clone(),
-                                        style::mono(10.5),
-                                        p.text_primary,
-                                    )
-                                    .size()
-                                    .x
-                                    + 24.;
-                                if button(ui, p, &label, *tab == i, w, true).clicked() {
-                                    *tab = i;
-                                    filter.clear();
-                                }
-                            }
-                        });
-                    });
-            },
-        );
-        if inline {
-            ui.allocate_ui_with_layout(
-                Vec2::new(search_width, 32.),
-                Layout::right_to_left(Align::Center),
-                |ui| search(ui, filter),
-            );
+    let count = |i: usize| {
+        counts
+            .get(i)
+            .copied()
+            .unwrap_or_else(|| counts.iter().sum())
+    };
+    columns(ui, p, id, |ui| {
+        search(ui, p, id, filter, locale);
+        ui.add_space(8.);
+        let current = *tab;
+        let mut select = |ui: &mut Ui| {
+            for i in std::iter::once(all).chain(0..all) {
+                if i != all && count(i) == 0 {
+                    continue;
+                }
+                if category(ui, p, name(i), Some(count(i)), *tab == i).clicked() {
+                    *tab = i;
+                    filter.clear();
+                    if narrow {
+                        ui.close_menu();
+                    }
+                }
+            }
+        };
+        if narrow {
+            let title = format!("{}  ·  {:02}", name(current), count(current));
+            egui::ComboBox::from_id_salt((id, "sections"))
+                .width(ui.available_width())
+                .selected_text(title)
+                .show_ui(ui, |ui| select(ui));
+        } else {
+            select(ui);
         }
-    });
-    if !inline {
-        ui.allocate_ui_with_layout(
-            Vec2::new(width, 32.),
-            Layout::right_to_left(Align::Center),
-            |ui| search(ui, filter),
-        );
+    })
+}
+
+pub(super) fn row(ui: &mut Ui, description: impl FnOnce(&mut Ui), control: impl FnOnce(&mut Ui)) {
+    let w = ui.available_width();
+    ui.spacing_mut().item_spacing.y = 4.;
+    if w < 540. {
+        description(ui);
+        ui.add_space(6.);
+        ui.horizontal(|ui| {
+            ui.with_layout(Layout::right_to_left(Align::Center), control);
+        });
+    } else {
+        ui.horizontal_top(|ui| {
+            ui.allocate_ui_with_layout(
+                Vec2::new(w - 310., 60.),
+                Layout::top_down(Align::Min),
+                |ui| {
+                    ui.set_width(w - 310.);
+                    description(ui);
+                },
+            );
+            let width = ui.available_width();
+            ui.allocate_ui_with_layout(
+                Vec2::new(width, 60.),
+                Layout::right_to_left(Align::Center),
+                control,
+            );
+        });
     }
-    ui.separator();
-    ui.add_space(6.);
 }
 
 pub(super) fn card(p: &Palette, overridden: bool) -> style::CardFrame {
@@ -318,7 +564,7 @@ pub(super) fn control(
     selected: &str,
     options: &[style::SelectOption<String>],
 ) -> Response {
-    let available = ui.available_width().clamp(130., 236.);
+    let available = ui.available_width().min(292.).max(100.);
     let numeric = options.len() > 4
         && options
             .iter()
@@ -350,48 +596,53 @@ pub(super) fn control(
                         }
                     }
                 } else if numeric {
-                    // Slider segmentado de terminais: quadrados compactos em vez do thumb circular padrão.
-                    let track_width = (available - 76.).max(48.);
+                    let value_width = (ui
+                        .painter()
+                        .layout_no_wrap(selected.into(), style::mono(10.), p.text_primary)
+                        .size()
+                        .x
+                        + 12.)
+                        .clamp(52., available * 0.6);
+                    let track_width = (available - value_width - 14.).max(28.);
                     let (track, slider) = ui.allocate_exact_size(
                         Vec2::new(track_width, 26.),
                         egui::Sense::click_and_drag(),
                     );
-                    if slider.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+                    if slider.hovered() {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                    }
                     if (slider.clicked() || slider.dragged()) && options.len() > 1 {
                         if let Some(pointer) = slider.interact_pointer_pos() {
-                            let t = ((pointer.x - track.left()) / track.width().max(1.)).clamp(0., 1.);
+                            let t =
+                                ((pointer.x - track.left()) / track.width().max(1.)).clamp(0., 1.);
                             index = (t * (options.len() - 1) as f32).round() as usize;
                         }
                     }
-                    let gap = 3.0;
-                    let segments = (((track_width + gap) / 8.0).floor() as usize).clamp(5, 20);
-                    let block_width = 5.0;
-                    let gap = (track.width()-5.0*segments as f32)/(segments-1) as f32;
-                    let active_segment = index * (segments - 1) / (options.len() - 1).max(1);
-                    for segment in 0..segments {
-                        let x = track.left() + segment as f32 * (block_width + gap);
-                        let rect = egui::Rect::from_min_size(
-                            egui::pos2(x, track.center().y - 2.5),
-                            Vec2::new(block_width, 5.0),
-                        );
-                        ui.painter().rect_filled(
-                            rect,
-                            1.0,
-                            if segment <= active_segment { style::mix(p.success, p.bg, 0.10) } else { p.border_visible },
-                        );
-                    }
-                    let marker_x = track.left() + active_segment as f32 * (block_width + gap);
-                    let marker = egui::Rect::from_min_size(
-                        egui::pos2(marker_x - 1.0, track.center().y - 9.0),
-                        Vec2::new(block_width + 2.0, 18.0),
+                    let x =
+                        track.left() + track.width() * index as f32 / (options.len() - 1) as f32;
+                    let y = track.center().y;
+                    ui.painter()
+                        .hline(track.x_range(), y, Stroke::new(5.0_f32, p.text_secondary));
+                    ui.painter()
+                        .hline(track.left()..=x, y, Stroke::new(5.0_f32, p.success));
+                    ui.painter().circle(
+                        egui::pos2(x, y),
+                        8.,
+                        p.surface_raised,
+                        Stroke::new(2.0_f32, p.text_primary),
                     );
-                    ui.painter().rect_filled(marker, 2.0, p.success);
-                    style::glow::button_border(ui, &slider, 6., p.success);
-                    let (r, resp) = ui.allocate_exact_size(Vec2::new(70., 22.), egui::Sense::hover());
-                    ui.painter().with_clip_rect(r.intersect(ui.clip_rect())).text(
-                        r.right_center(), egui::Align2::RIGHT_CENTER, selected,
-                        style::mono(10.), p.text_primary,
-                    );
+                    ui.add_space(7.);
+                    let (r, resp) =
+                        ui.allocate_exact_size(Vec2::new(value_width, 22.), egui::Sense::hover());
+                    ui.painter()
+                        .with_clip_rect(r.intersect(ui.clip_rect()))
+                        .text(
+                            r.right_center(),
+                            egui::Align2::RIGHT_CENTER,
+                            selected,
+                            style::mono(10.),
+                            p.text_primary,
+                        );
                     resp.on_hover_text(selected);
                 } else {
                     let prev = (0..index).rev().find(|&i| options[i].enabled);
@@ -421,10 +672,15 @@ pub(super) fn control(
                         index = next.unwrap_or(index);
                     }
                     // Keep the full marker row below the select, including its focus halo.
-                    let n = options.len().min(16).min(((r.rect.width()+4.)/12.).floor().max(1.) as usize);
-                    let marker_y = r.rect.bottom()+14.;
+                    let n = options
+                        .len()
+                        .min(16)
+                        .min(((r.rect.width() + 4.) / 12.).floor().max(1.) as usize);
+                    let marker_y = r.rect.bottom() + 14.;
                     ui.expand_to_include_rect(egui::Rect::from_center_size(
-                        egui::pos2(r.rect.center().x,marker_y),Vec2::new(r.rect.width(),12.)));
+                        egui::pos2(r.rect.center().x, marker_y),
+                        Vec2::new(r.rect.width(), 12.),
+                    ));
                     for i in 0..n {
                         let x = r.rect.center().x + (i as f32 - (n as f32 - 1.) / 2.) * 12.;
                         ui.painter().rect_filled(
@@ -480,8 +736,29 @@ impl RunnerAutoApp {
         let key = ui.make_persistent_id(("overrides", project, version));
         let mut actions = Actions::default();
         let width = ui.available_width();
-        let wide = width >= 940.;
-        let size = if wide { 256. } else { width.min(460.) };
+        let wide = width >= 834.;
+        if !wide {
+            let show = key.with("expanded");
+            let mut expanded = ui.data(|d| d.get_temp::<bool>(show)).unwrap_or(false);
+            let title = format!(
+                "{}  ·  {count}  {}",
+                self.tr(
+                    "Console e alterações",
+                    "Console and changes",
+                    "Consola y cambios"
+                ),
+                if expanded { "−" } else { "+" }
+            );
+            if button(ui, &p, &title, expanded, width, false).clicked() {
+                expanded = !expanded;
+                ui.data_mut(|d| d.insert_temp(show, expanded));
+            }
+            ui.add_space(8.);
+            if !expanded {
+                return actions;
+            }
+        }
+        let size = if wide { INSPECTOR_WIDTH } else { width.min(460.) };
         let origin = ui.cursor().min + egui::vec2(if wide { width - size } else { 0. }, 0.);
         let mut side = ui.new_child(
             egui::UiBuilder::new()
@@ -494,55 +771,125 @@ impl RunnerAutoApp {
         let value = peak.map(|(used, _)| format!("{:.1}", used / 1024.));
         let title = self.tr("VRAM máxima", "Peak VRAM", "VRAM máxima");
         metric_tile(
-            &mut side, &p, Vec2::new(size, 72.), Glyph::Bars, title,
-            value.as_deref(), "GiB", p.success,
-            self.tr("Última sessão medida desta versão", "Last measured session for this release", "Última sesión medida de esta versión"),
+            &mut side,
+            &p,
+            Vec2::new(size, 72.),
+            Glyph::Bars,
+            title,
+            value.as_deref(),
+            "GiB",
+            p.success,
+            self.tr(
+                "Última sessão medida desta versão",
+                "Last measured session for this release",
+                "Última sesión medida de esta versión",
+            ),
         );
         if let Some((used, Some(total))) = peak.filter(|v| v.1.is_some_and(|t| t > 0.)) {
-            side.add(egui::ProgressBar::new((used / total).clamp(0., 1.) as f32).fill(p.success).desired_height(5.));
+            side.add(
+                egui::ProgressBar::new((used / total).clamp(0., 1.) as f32)
+                    .fill(p.success)
+                    .desired_height(5.),
+            );
         }
         side.add_space(8.);
         card(&p, false).show(&mut side, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new(self.tr_source("Console profile")).font(style::sans_medium(14.)).color(p.success));
+            ui.label(
+                RichText::new(self.tr_source("Console profile"))
+                    .font(style::sans_medium(14.))
+                    .color(p.success),
+            );
             ui.add_space(8.);
             let native = project_registry::get(project).is_none();
             let current = if native {
-                if self.config.launcher_mode == XboxMode::SeriesS { EngineConsoleMode::SeriesS } else { EngineConsoleMode::SeriesX }
-            } else { self.config.engine_console(project) };
+                if self.config.launcher_mode == XboxMode::SeriesS {
+                    EngineConsoleMode::SeriesS
+                } else {
+                    EngineConsoleMode::SeriesX
+                }
+            } else {
+                self.config.engine_console(project)
+            };
             let mut next = current;
             ui.add_enabled_ui(enabled, |ui| {
-                ui.horizontal(|ui| {
-                    let w = (ui.available_width() - 8.) / 2.;
-                    for (mode, name) in [(EngineConsoleMode::SeriesS, "Series S"), (EngineConsoleMode::SeriesX, "Series X")] {
-                        if button(ui, &p, name, current == mode, w, false).clicked() { next = mode; }
+                ui.vertical(|ui| {
+                    let w = ui.available_width();
+                    for (mode, name) in [
+                        (EngineConsoleMode::SeriesS, "Series S"),
+                        (EngineConsoleMode::SeriesX, "Series X"),
+                    ] {
+                        if button(ui, &p, name, current == mode, w, false).clicked() {
+                            next = mode;
+                        }
                     }
                 });
-                if button(ui, &p, self.tr("Restaurar Series S", "Restore Series S", "Restaurar Series S"), false, ui.available_width(), false).clicked() {
+                if button(
+                    ui,
+                    &p,
+                    self.tr(
+                        "Restaurar Series S",
+                        "Restore Series S",
+                        "Restaurar Series S",
+                    ),
+                    false,
+                    ui.available_width(),
+                    false,
+                )
+                .clicked()
+                {
                     next = EngineConsoleMode::SeriesS;
                 }
             });
             if current != next {
                 let mut config = self.config.clone();
                 if native {
-                    config.launcher_mode = if next == EngineConsoleMode::SeriesS { XboxMode::SeriesS } else { XboxMode::SeriesX };
-                } else { config.set_engine_console(project, next); }
+                    config.launcher_mode = if next == EngineConsoleMode::SeriesS {
+                        XboxMode::SeriesS
+                    } else {
+                        XboxMode::SeriesX
+                    };
+                } else {
+                    config.set_engine_console(project, next);
+                }
                 match target.save_console(&self.config, &config, self.locale) {
-                    Ok(()) => { self.config = config; self.manual_saved(ui.ctx()); }
+                    Ok(()) => {
+                        self.config = config;
+                        self.manual_saved(ui.ctx());
+                    }
                     Err(e) => self.error_dialog = Some(format!("{e:#}")),
                 }
             }
         });
         side.add_space(8.);
         metric_tile(
-            &mut side, &p, Vec2::new(size, 70.), Glyph::Diamond,
-            self.tr("Opções alteradas", "Overridden options", "Opciones modificadas"),
-            Some(&count.to_string()), "", p.success, "",
+            &mut side,
+            &p,
+            Vec2::new(size, 70.),
+            Glyph::Diamond,
+            self.tr(
+                "Opções alteradas",
+                "Overridden options",
+                "Opciones modificadas",
+            ),
+            Some(&count.to_string()),
+            "",
+            p.success,
+            "",
         );
         side.add_space(3.);
-        let view = side.add_enabled_ui(!changes.is_empty(), |ui| {
-            button(ui, &p, self.tr("Ver alterações", "View changes", "Ver cambios"), false, size, false)
-        }).inner;
+        let view = side
+            .add_enabled_ui(!changes.is_empty(), |ui| {
+                button(
+                    ui,
+                    &p,
+                    self.tr("Ver alterações", "View changes", "Ver cambios"),
+                    false,
+                    size,
+                    false,
+                )
+            })
+            .inner;
         if view.clicked() {
             ui.data_mut(|d| d.insert_temp(key.with("show_changes"), true));
         }
@@ -550,12 +897,27 @@ impl RunnerAutoApp {
         let reset_id = key.with(("reset", tab));
         let pending = ui.data(|d| d.get_temp::<bool>(reset_id)).unwrap_or(false);
         side.horizontal(|ui| {
-            let pressed = ui.add_enabled_ui(enabled, |ui| button(
-                ui, &p,
-                if pending { self.tr("Confirmar redefinição", "Confirm reset", "Confirmar restablecimiento") }
-                else { self.tr("Redefinir seção", "Reset section", "Restablecer sección") },
-                pending, size - if pending { 72. } else { 0. }, false,
-            )).inner.clicked();
+            let pressed = ui
+                .add_enabled_ui(enabled, |ui| {
+                    button(
+                        ui,
+                        &p,
+                        if pending {
+                            self.tr(
+                                "Confirmar redefinição",
+                                "Confirm reset",
+                                "Confirmar restablecimiento",
+                            )
+                        } else {
+                            self.tr("Redefinir seção", "Reset section", "Restablecer sección")
+                        },
+                        pending,
+                        size - if pending { 72. } else { 0. },
+                        false,
+                    )
+                })
+                .inner
+                .clicked();
             if pressed {
                 if pending {
                     actions.reset = true;
@@ -564,59 +926,142 @@ impl RunnerAutoApp {
                     ui.data_mut(|d| d.insert_temp(reset_id, true));
                 }
             }
-            if pending && button(ui, &p, self.tr("Cancelar", "Cancel", "Cancelar"), false, 66., false).clicked() {
+            if pending
+                && button(
+                    ui,
+                    &p,
+                    self.tr("Cancelar", "Cancel", "Cancelar"),
+                    false,
+                    66.,
+                    false,
+                )
+                .clicked()
+            {
                 ui.data_mut(|d| d.insert_temp(reset_id, false));
             }
         });
         if wide {
             ui.set_width(width - size - 22.);
             ui.set_min_height(side.min_rect().height() + 4.);
-        } else { ui.advance_cursor_after_rect(side.min_rect()); }
+        } else {
+            ui.advance_cursor_after_rect(side.min_rect());
+        }
 
-        let modal_id = format!("inspector_changes_{:?}_{}", project, version.replace(' ', "_"));
-        let show_changes = ui.data(|d| d.get_temp::<bool>(key.with("show_changes"))).unwrap_or(false);
+        let modal_id = format!(
+            "inspector_changes_{:?}_{}",
+            project,
+            version.replace(' ', "_")
+        );
+        let show_changes = ui
+            .data(|d| d.get_temp::<bool>(key.with("show_changes")))
+            .unwrap_or(false);
         if show_changes {
             let modal_title = self.tr(
-                "ALTERAÇÕES VS. PADRÃO", "CHANGES VS. DEFAULT", "CAMBIOS VS. PREDETERMINADO",
+                "ALTERAÇÕES VS. PADRÃO",
+                "CHANGES VS. DEFAULT",
+                "CAMBIOS VS. PREDETERMINADO",
             );
             let title = format!("{modal_title}  {:02}", changes.len());
             let closed = style::modal(ui.ctx(), &p, &modal_id, &title, 520., |modal_ui| {
-                egui::ScrollArea::vertical().max_height(330.).auto_shrink([false, false]).show(modal_ui, |list| {
-                    if changes.is_empty() {
-                        list.label(RichText::new(self.tr("Nenhuma opção foi alterada.", "No options have been changed.", "No se han cambiado opciones.")).color(p.text_secondary));
-                    }
-                    for change in changes {
-                        egui::Frame::none().fill(p.surface).stroke(Stroke::new(1_f32, p.border)).rounding(9.).inner_margin(egui::Margin::symmetric(12., 9.)).show(list, |row| {
-                            row.horizontal(|row| {
-                                row.vertical(|column| {
-                                    column.label(RichText::new(&change.label).font(style::sans_medium(12.)).color(p.text_display));
-                                    column.label(RichText::new(&change.key).font(style::mono(9.)).color(p.text_disabled));
+                egui::ScrollArea::vertical()
+                    .max_height(330.)
+                    .auto_shrink([false, false])
+                    .show(modal_ui, |list| {
+                        if changes.is_empty() {
+                            list.label(
+                                RichText::new(self.tr(
+                                    "Nenhuma opção foi alterada.",
+                                    "No options have been changed.",
+                                    "No se han cambiado opciones.",
+                                ))
+                                .color(p.text_secondary),
+                            );
+                        }
+                        for change in changes {
+                            egui::Frame::none()
+                                .fill(p.surface)
+                                .stroke(Stroke::new(1_f32, p.border))
+                                .rounding(9.)
+                                .inner_margin(egui::Margin::symmetric(12., 9.))
+                                .show(list, |row| {
+                                    row.horizontal(|row| {
+                                        row.vertical(|column| {
+                                            column.label(
+                                                RichText::new(&change.label)
+                                                    .font(style::sans_medium(12.))
+                                                    .color(p.text_display),
+                                            );
+                                            column.label(
+                                                RichText::new(&change.key)
+                                                    .font(style::mono(9.))
+                                                    .color(p.text_disabled),
+                                            );
+                                        });
+                                        row.with_layout(
+                                            Layout::right_to_left(Align::Center),
+                                            |values| {
+                                                values.label(
+                                                    RichText::new(&change.to)
+                                                        .font(style::mono(10.))
+                                                        .color(p.success),
+                                                );
+                                                values.label(
+                                                    RichText::new("→").color(p.text_disabled),
+                                                );
+                                                values.label(
+                                                    RichText::new(&change.from)
+                                                        .font(style::mono(10.))
+                                                        .strikethrough()
+                                                        .color(p.text_disabled),
+                                                );
+                                            },
+                                        );
+                                    });
                                 });
-                                row.with_layout(Layout::right_to_left(Align::Center), |values| {
-                                    values.label(RichText::new(&change.to).font(style::mono(10.)).color(p.success));
-                                    values.label(RichText::new("→").color(p.text_disabled));
-                                    values.label(RichText::new(&change.from).font(style::mono(10.)).strikethrough().color(p.text_disabled));
-                                });
-                            });
-                        });
-                        list.add_space(5.);
-                    }
-                });
+                            list.add_space(5.);
+                        }
+                    });
                 modal_ui.separator();
                 modal_ui.horizontal(|footer| {
-                    let restore_all = footer.add_enabled_ui(enabled, |footer| button(footer, &p, self.tr("Restaurar tudo ao padrão", "Restore all defaults", "Restaurar todo a los valores predeterminados"), false, 210., false)).inner;
+                    let restore_all = footer
+                        .add_enabled_ui(enabled, |footer| {
+                            button(
+                                footer,
+                                &p,
+                                self.tr(
+                                    "Restaurar tudo ao padrão",
+                                    "Restore all defaults",
+                                    "Restaurar todo a los valores predeterminados",
+                                ),
+                                false,
+                                210.,
+                                false,
+                            )
+                        })
+                        .inner;
                     if restore_all.clicked() {
                         actions.reset_all = true;
                         footer.data_mut(|d| d.insert_temp(key.with("show_changes"), false));
                     }
                     footer.with_layout(Layout::right_to_left(Align::Center), |footer| {
-                        if button(footer, &p, self.tr("Fechar", "Close", "Cerrar"), true, 76., false).clicked() {
+                        if button(
+                            footer,
+                            &p,
+                            self.tr("Fechar", "Close", "Cerrar"),
+                            true,
+                            76.,
+                            false,
+                        )
+                        .clicked()
+                        {
                             footer.data_mut(|d| d.insert_temp(key.with("show_changes"), false));
                         }
                     });
                 });
             });
-            if closed { ui.data_mut(|d| d.insert_temp(key.with("show_changes"), false)); }
+            if closed {
+                ui.data_mut(|d| d.insert_temp(key.with("show_changes"), false));
+            }
         }
         actions
     }
@@ -717,41 +1162,53 @@ mod tests {
 #[test]
 fn preset_end_caps_and_select_markers_have_clearance() {
     for width in [960., 1242., 1920.] {
-        for active in [0,11] {
-            let ctx=egui::Context::default();
+        for active in [0, 11] {
+            let ctx = egui::Context::default();
             style::install_fonts(&ctx);
-            let p=Palette::for_mode(ThemeMode::Light);
-            let items:Vec<_>=(0..12).map(|i|(format!("Preset {i}"),String::new(),true)).collect();
-            let out=ctx.run(egui::RawInput{
-                screen_rect:Some(egui::Rect::from_min_size(egui::Pos2::ZERO,Vec2::new(width,500.))),
-                ..Default::default()
-            },|ctx|{
-                egui::CentralPanel::default().show(ctx,|ui|{
-                    ui.add_space(15.);
-                    strip(ui,&p,"edge",&items,Some(active));
-                    let options:Vec<_>=(0..12).map(|i|style::SelectOption::new(format!("x{i}"),format!("Item {i}"))).collect();
-                    control(ui,&p,"test",&mut "x0".to_string(),"Item 0",&options);
-                });
-            });
-            let mut markers=0;
-            let mut end=false;
-            let mut bottom=None;
+            let p = Palette::for_mode(ThemeMode::Light);
+            let items: Vec<_> = (0..12)
+                .map(|i| (format!("Preset {i}"), String::new(), true))
+                .collect();
+            let out = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        Vec2::new(width, 500.),
+                    )),
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        ui.add_space(15.);
+                        strip(ui, &p, "edge", &items, Some(active));
+                        let options: Vec<_> = (0..12)
+                            .map(|i| style::SelectOption::new(format!("x{i}"), format!("Item {i}")))
+                            .collect();
+                        control(ui, &p, "test", &mut "x0".to_string(), "Item 0", &options);
+                    });
+                },
+            );
+            let mut markers = 0;
+            let mut end = false;
+            let mut bottom = None;
             for s in &out.shapes {
-                if let egui::Shape::Rect(r)=&s.shape {
-                    if r.fill==p.success && r.rect.width()>80. {
+                if let egui::Shape::Rect(r) = &s.shape {
+                    if r.fill == p.success && r.rect.width() > 80. {
                         assert!(s.clip_rect.contains_rect(r.rect));
-                        end=true;
+                        end = true;
                     }
-                    if r.rect.width()>100. && r.rect.height()<=30. {bottom=Some(r.rect.bottom());}
-                    if r.rect.size()==Vec2::splat(8.) {
-                        assert!(r.rect.top()-bottom.unwrap()>=9.);
+                    if r.rect.width() > 100. && r.rect.height() <= 30. {
+                        bottom = Some(r.rect.bottom());
+                    }
+                    if r.rect.size() == Vec2::splat(8.) {
+                        assert!(r.rect.top() - bottom.unwrap() >= 9.);
                         assert!(s.clip_rect.contains_rect(r.rect));
-                        markers+=1;
+                        markers += 1;
                     }
                 }
             }
             assert!(end);
-            assert_eq!(markers,12);
+            assert_eq!(markers, 12);
         }
     }
 }

@@ -1,0 +1,6155 @@
+[
+ {
+  "adv": false,
+  "key": "graphics.preset",
+  "section": "Preset",
+  "shape": [
+   "select",
+   [
+    [
+     "series_s",
+     "Xbox Series S"
+    ],
+    [
+     "series_x",
+     "Xbox Series X"
+    ],
+    [
+     "ps5",
+     "PS5"
+    ],
+    [
+     "ps5_pro",
+     "PS5 Pro"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Graphics preset",
+  "value": "series_x",
+  "pt": "Preset gráfico",
+  "es": "Preajuste gráfico"
+ },
+ {
+  "adv": false,
+  "key": "game",
+  "section": "Title",
+  "shape": [
+   "path"
+  ],
+  "tab": "General",
+  "title": "Title folder",
+  "value": null,
+  "pt": "Pasta do jogo",
+  "es": "Carpeta del juego"
+ },
+ {
+  "adv": false,
+  "key": "audio.mute",
+  "section": "Title",
+  "shape": [
+   "bool"
+  ],
+  "tab": "General",
+  "title": "Mute",
+  "value": false,
+  "pt": "Silenciar áudio",
+  "es": "Silenciar audio"
+ },
+ {
+  "adv": false,
+  "key": "audio.speakers",
+  "section": "Title",
+  "shape": [
+   "select",
+   [
+    [
+     "auto",
+     "Auto"
+    ],
+    [
+     "stereo",
+     "stereo"
+    ],
+    [
+     "5.1",
+     "5.1"
+    ],
+    [
+     "7.1",
+     "7.1"
+    ]
+   ],
+   false
+  ],
+  "tab": "General",
+  "title": "Speakers",
+  "value": "auto",
+  "pt": "Alto-falantes",
+  "es": "Altavoces"
+ },
+ {
+  "adv": false,
+  "key": "title.skip_bink",
+  "section": "Title",
+  "shape": [
+   "select",
+   [
+    [
+     "off",
+     "Play all videos"
+    ],
+    [
+     "intro",
+     "Skip intro"
+    ],
+    [
+     "not_looping",
+     "Skip non-looping videos"
+    ],
+    [
+     "all",
+     "Skip all videos"
+    ]
+   ],
+   false
+  ],
+  "tab": "General",
+  "title": "Skip videos",
+  "value": "intro",
+  "pt": "Pular vídeos",
+  "es": "Omitir vídeos"
+ },
+ {
+  "adv": false,
+  "key": "title.add_ons",
+  "section": "Title",
+  "shape": [
+   "bool"
+  ],
+  "tab": "General",
+  "title": "All add-ons",
+  "value": true,
+  "pt": "Todos os complementos",
+  "es": "Todos los complementos"
+ },
+ {
+  "adv": false,
+  "key": "title.first_person",
+  "section": "Title",
+  "shape": [
+   "bool"
+  ],
+  "tab": "General",
+  "title": "First person",
+  "value": true,
+  "pt": "Primeira pessoa",
+  "es": "Primera persona"
+ },
+ {
+  "adv": false,
+  "key": "title.splash",
+  "section": "Title",
+  "shape": [
+   "bool"
+  ],
+  "tab": "General",
+  "title": "Splash screen",
+  "value": true,
+  "pt": "Tela de abertura",
+  "es": "Pantalla de inicio"
+ },
+ {
+  "adv": false,
+  "key": "title.menu",
+  "section": "Title",
+  "shape": [
+   "bool"
+  ],
+  "tab": "General",
+  "title": "PengVIn page in pause menu",
+  "value": true,
+  "pt": "PengVIn no menu de pausa",
+  "es": "PengVIn en el menú de pausa"
+ },
+ {
+  "adv": false,
+  "key": "run.precompile",
+  "section": "Shaders",
+  "shape": [
+   "select",
+   [
+    [
+     "smart",
+     "Start with essential shaders"
+    ],
+    [
+     "first",
+     "Previously used shaders"
+    ],
+    [
+     "all",
+     "All shaders"
+    ],
+    [
+     "off",
+     "Off"
+    ]
+   ],
+   false
+  ],
+  "tab": "General",
+  "title": "Precompile shaders",
+  "value": "all",
+  "pt": "Pré-compilar shaders",
+  "es": "Precompilar sombreadores"
+ },
+ {
+  "adv": false,
+  "key": "run.shader_cache",
+  "section": "Shaders",
+  "shape": [
+   "text"
+  ],
+  "tab": "General",
+  "title": "Shader cache size",
+  "value": "16G",
+  "pt": "Tamanho do cache de shaders",
+  "es": "Tamaño de caché de sombreadores"
+ },
+ {
+  "adv": false,
+  "key": "run.warm_objects",
+  "section": "Shaders",
+  "shape": [
+   "bool"
+  ],
+  "tab": "General",
+  "title": "Load cached shader objects at startup",
+  "value": true,
+  "pt": "Carregar shaders em cache ao iniciar",
+  "es": "Cargar sombreadores en caché al iniciar"
+ },
+ {
+  "adv": false,
+  "key": "display.fast_shaders",
+  "section": "Shaders",
+  "shape": [
+   "bool"
+  ],
+  "tab": "General",
+  "title": "Fast shaders",
+  "value": false,
+  "pt": "Shaders rápidos",
+  "es": "Sombreadores rápidos"
+ },
+ {
+  "adv": false,
+  "key": "display.fullscreen",
+  "section": "Window",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Display",
+  "title": "Fullscreen",
+  "value": false,
+  "pt": "Tela cheia",
+  "es": "Pantalla completa"
+ },
+ {
+  "adv": false,
+  "key": "display.aspect_ratio",
+  "section": "Window",
+  "shape": [
+   "select",
+   [
+    [
+     "auto",
+     "Match monitor"
+    ],
+    [
+     "16:9",
+     "16:9"
+    ],
+    [
+     "16:10",
+     "16:10"
+    ],
+    [
+     "21:9",
+     "21:9"
+    ],
+    [
+     "32:9",
+     "32:9"
+    ],
+    [
+     "4:3",
+     "4:3"
+    ],
+    [
+     "3:2",
+     "3:2"
+    ]
+   ],
+   false
+  ],
+  "tab": "Display",
+  "title": "Aspect ratio",
+  "value": "auto",
+  "pt": "Proporção",
+  "es": "Relación de aspecto"
+ },
+ {
+  "adv": false,
+  "key": "display.output",
+  "section": "Window",
+  "shape": [
+   "select",
+   [
+    [
+     "1280x720",
+     "1280 × 720"
+    ],
+    [
+     "1664x936",
+     "1664 × 936"
+    ],
+    [
+     "1920x1080",
+     "1920 × 1080"
+    ],
+    [
+     "2560x1440",
+     "2560 × 1440"
+    ],
+    [
+     "3840x2160",
+     "3840 × 2160"
+    ],
+    [
+     "1280x800",
+     "1280 × 800"
+    ],
+    [
+     "1440x900",
+     "1440 × 900"
+    ],
+    [
+     "1680x1050",
+     "1680 × 1050"
+    ],
+    [
+     "1920x1200",
+     "1920 × 1200"
+    ],
+    [
+     "2240x1400",
+     "2240 × 1400"
+    ],
+    [
+     "2560x1600",
+     "2560 × 1600"
+    ],
+    [
+     "2880x1800",
+     "2880 × 1800"
+    ],
+    [
+     "3072x1920",
+     "3072 × 1920"
+    ],
+    [
+     "3200x2000",
+     "3200 × 2000"
+    ],
+    [
+     "3840x2400",
+     "3840 × 2400"
+    ],
+    [
+     "3840x2560",
+     "3840 × 2560"
+    ],
+    [
+     "2560x1080",
+     "2560 × 1080"
+    ],
+    [
+     "3440x1440",
+     "3440 × 1440"
+    ],
+    [
+     "5120x1440",
+     "5120 × 1440"
+    ]
+   ],
+   true
+  ],
+  "tab": "Display",
+  "title": "Output resolution",
+  "value": null,
+  "pt": "Resolução de saída",
+  "es": "Resolución de salida"
+ },
+ {
+  "adv": false,
+  "key": "display.monitor",
+  "section": "Window",
+  "shape": [
+   "text"
+  ],
+  "tab": "Display",
+  "title": "Monitor",
+  "value": null,
+  "pt": "Monitor",
+  "es": "Monitor"
+ },
+ {
+  "adv": false,
+  "key": "display.window_system",
+  "section": "Window",
+  "shape": [
+   "select",
+   [
+    [
+     "auto",
+     "Auto"
+    ],
+    [
+     "wayland",
+     "Wayland"
+    ],
+    [
+     "x11",
+     "X11"
+    ]
+   ],
+   false
+  ],
+  "tab": "Display",
+  "title": "Window system",
+  "value": "auto",
+  "pt": "Sistema de janelas",
+  "es": "Sistema de ventanas"
+ },
+ {
+  "adv": false,
+  "key": "display.frame_interval",
+  "section": "Window",
+  "shape": [
+   "select",
+   [
+    [
+     "title",
+     "Title default"
+    ],
+    [
+     0.0,
+     "Uncapped"
+    ],
+    [
+     4.166667,
+     "240 FPS"
+    ],
+    [
+     6.944444,
+     "144 FPS"
+    ],
+    [
+     8.333333,
+     "120 FPS"
+    ],
+    [
+     10.0,
+     "100 FPS"
+    ],
+    [
+     11.111111,
+     "90 FPS"
+    ],
+    [
+     13.333333,
+     "75 FPS"
+    ],
+    [
+     16.666667,
+     "60 FPS"
+    ],
+    [
+     22.222222,
+     "45 FPS"
+    ],
+    [
+     33.333333,
+     "30 FPS"
+    ]
+   ],
+   true
+  ],
+  "tab": "Display",
+  "title": "Frame rate limit",
+  "value": 10.0,
+  "pt": "Limite de FPS",
+  "es": "Límite de FPS"
+ },
+ {
+  "adv": false,
+  "key": "display.vsync",
+  "section": "Window",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Display",
+  "title": "VSync",
+  "value": false,
+  "pt": "VSync",
+  "es": "VSync"
+ },
+ {
+  "adv": false,
+  "key": "display.frame_start",
+  "section": "Window",
+  "shape": [
+   "select",
+   [
+    [
+     "off",
+     "Off"
+    ],
+    [
+     "present_timed",
+     "Present-Timed"
+    ],
+    [
+     "gpu_timed",
+     "GPU-Timed"
+    ],
+    [
+     "gpu_wait",
+     "GPU Wait"
+    ],
+    [
+     "anti_lag",
+     "AMD Anti-Lag 2"
+    ]
+   ],
+   false
+  ],
+  "tab": "Display",
+  "title": "Low latency",
+  "value": "present_timed",
+  "pt": "Baixa latência",
+  "es": "Baja latencia"
+ },
+ {
+  "adv": false,
+  "key": "display.frame_latency",
+  "section": "Window",
+  "shape": [
+   "select",
+   [
+    [
+     1,
+     "1"
+    ],
+    [
+     2,
+     "2"
+    ]
+   ],
+   false
+  ],
+  "tab": "Display",
+  "title": "Frame latency",
+  "value": 1,
+  "pt": "Latência de quadros",
+  "es": "Latencia de fotogramas"
+ },
+ {
+  "adv": false,
+  "key": "display.gamma",
+  "section": "Picture",
+  "shape": [
+   "range",
+   0.0,
+   30.0,
+   1.0
+  ],
+  "tab": "Display",
+  "title": "Gamma",
+  "value": null,
+  "pt": "Gama",
+  "es": "Gamma"
+ },
+ {
+  "adv": false,
+  "key": "display.fov_third_person_foot",
+  "section": "Camera and HUD",
+  "shape": [
+   "range",
+   60.0,
+   130.0,
+   2.0
+  ],
+  "tab": "Display",
+  "title": "Field of view, third person on foot",
+  "value": null,
+  "pt": "Campo de visão em terceira pessoa a pé",
+  "es": "Campo visual en tercera persona a pie"
+ },
+ {
+  "adv": false,
+  "key": "display.fov_third_person_vehicle",
+  "section": "Camera and HUD",
+  "shape": [
+   "range",
+   60.0,
+   130.0,
+   2.0
+  ],
+  "tab": "Display",
+  "title": "Field of view, third person in vehicles",
+  "value": null,
+  "pt": "Campo de visão em terceira pessoa em veículos",
+  "es": "Campo visual en tercera persona en vehículos"
+ },
+ {
+  "adv": false,
+  "key": "display.fov_first_person_foot",
+  "section": "Camera and HUD",
+  "shape": [
+   "range",
+   60.0,
+   130.0,
+   2.0
+  ],
+  "tab": "Display",
+  "title": "Field of view, first person on foot",
+  "value": null,
+  "pt": "Campo de visão em primeira pessoa a pé",
+  "es": "Campo visual en primera persona a pie"
+ },
+ {
+  "adv": false,
+  "key": "display.fov_first_person_vehicle",
+  "section": "Camera and HUD",
+  "shape": [
+   "range",
+   60.0,
+   130.0,
+   2.0
+  ],
+  "tab": "Display",
+  "title": "Field of view, first person in vehicles",
+  "value": null,
+  "pt": "Campo de visão em primeira pessoa em veículos",
+  "es": "Campo visual en primera persona en vehículos"
+ },
+ {
+  "adv": false,
+  "key": "display.hud_scale",
+  "section": "Camera and HUD",
+  "shape": [
+   "range",
+   0.8,
+   1.5,
+   0.05
+  ],
+  "tab": "Display",
+  "title": "HUD and minimap size",
+  "value": 1.0,
+  "pt": "Tamanho do HUD e do minimapa",
+  "es": "Tamaño del HUD y del minimapa"
+ },
+ {
+  "adv": false,
+  "key": "display.minimap_zoom",
+  "section": "Camera and HUD",
+  "shape": [
+   "range",
+   1.0,
+   10.0,
+   1.0
+  ],
+  "tab": "Display",
+  "title": "Minimap zoom",
+  "value": 5,
+  "pt": "Zoom do minimapa",
+  "es": "Zoom del minimapa"
+ },
+ {
+  "adv": false,
+  "key": "display.hdr",
+  "section": "HDR",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Display",
+  "title": "HDR",
+  "value": false,
+  "pt": "HDR",
+  "es": "HDR"
+ },
+ {
+  "adv": false,
+  "key": "display.hdr_peak",
+  "section": "HDR",
+  "shape": [
+   "text"
+  ],
+  "tab": "Display",
+  "title": "Peak brightness",
+  "value": null,
+  "pt": "Brilho máximo",
+  "es": "Brillo máximo"
+ },
+ {
+  "adv": false,
+  "key": "display.hdr_ui_white",
+  "section": "HDR",
+  "shape": [
+   "text"
+  ],
+  "tab": "Display",
+  "title": "Menu and HUD brightness",
+  "value": null,
+  "pt": "Brilho dos menus e do HUD",
+  "es": "Brillo del menú y del HUD"
+ },
+ {
+  "adv": false,
+  "key": "display.upscaler",
+  "section": "Upscaling",
+  "shape": [
+   "select",
+   [
+    [
+     "title",
+     "Built-in TAAU"
+    ],
+    [
+     "fsr4",
+     "AMD FSR 4"
+    ],
+    [
+     "fsr3",
+     "AMD FSR 3.1"
+    ],
+    [
+     "dlss",
+     "DLSS"
+    ],
+    [
+     "xess",
+     "Intel XeSS"
+    ],
+    [
+     "off",
+     "Off (Native)"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Upscaler",
+  "value": "title",
+  "pt": "Reconstrução de imagem",
+  "es": "Reescalado"
+ },
+ {
+  "adv": false,
+  "key": "display.upscaler_quality",
+  "section": "Upscaling",
+  "shape": [
+   "select",
+   [
+    [
+     "native",
+     "Native AA (100%)"
+    ],
+    [
+     "ultra_quality",
+     "Ultra Quality (77%)"
+    ],
+    [
+     "quality",
+     "Quality (67%)"
+    ],
+    [
+     "balanced",
+     "Balanced (59%)"
+    ],
+    [
+     "performance",
+     "Performance (50%)"
+    ],
+    [
+     "ultra_performance",
+     "Ultra Performance (33%)"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Upscaler quality",
+  "value": "quality",
+  "pt": "Qualidade da reconstrução",
+  "es": "Calidad del reescalado"
+ },
+ {
+  "adv": false,
+  "key": "display.render_scale",
+  "section": "Upscaling",
+  "shape": [
+   "range",
+   0.5,
+   1,
+   0.01
+  ],
+  "tab": "Graphics",
+  "title": "Render scale",
+  "value": null,
+  "pt": "Escala de renderização",
+  "es": "Escala de renderizado"
+ },
+ {
+  "adv": false,
+  "key": "display.fsr4_model",
+  "section": "Upscaling",
+  "shape": [
+   "select",
+   [
+    [
+     "auto",
+     "Auto"
+    ],
+    [
+     "fp8",
+     "FP8"
+    ],
+    [
+     "int8",
+     "INT8"
+    ],
+    [
+     "int8_rdna2",
+     "INT8 (RDNA 2)"
+    ],
+    [
+     "lite",
+     "Lite"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "FSR 4 model",
+  "value": "auto",
+  "pt": "Modelo FSR 4",
+  "es": "Modelo FSR 4"
+ },
+ {
+  "adv": false,
+  "key": "display.fsr_sharpness",
+  "section": "Upscaling",
+  "shape": [
+   "range",
+   0.0,
+   1.0,
+   0.05
+  ],
+  "tab": "Graphics",
+  "title": "FSR sharpness",
+  "value": 0.0,
+  "pt": "Nitidez do FSR",
+  "es": "Nitidez de FSR"
+ },
+ {
+  "adv": false,
+  "key": "display.dlss_preset",
+  "section": "Upscaling",
+  "shape": [
+   "select",
+   [
+    [
+     "m",
+     "M"
+    ],
+    [
+     "l",
+     "L"
+    ],
+    [
+     "k",
+     "K"
+    ],
+    [
+     "j",
+     "J"
+    ],
+    [
+     "f",
+     "F"
+    ],
+    [
+     "e",
+     "E"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "DLSS preset",
+  "value": "m",
+  "pt": "Preset DLSS",
+  "es": "Preajuste DLSS"
+ },
+ {
+  "adv": false,
+  "key": "display.ray_reconstruction",
+  "section": "Upscaling",
+  "shape": [
+   "select",
+   [
+    [
+     "off",
+     "Off"
+    ],
+    [
+     "f",
+     "Preset F"
+    ],
+    [
+     "e",
+     "Preset E"
+    ],
+    [
+     "d",
+     "Preset D"
+    ],
+    [
+     "c",
+     "Preset C"
+    ],
+    [
+     "b",
+     "Preset B"
+    ],
+    [
+     "a",
+     "Preset A"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Ray Reconstruction",
+  "value": "off",
+  "pt": "Ray Reconstruction",
+  "es": "Ray Reconstruction"
+ },
+ {
+  "adv": false,
+  "key": "display.ray_regeneration",
+  "section": "Upscaling",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "AMD Ray Regeneration",
+  "value": false,
+  "pt": "AMD Ray Regeneration",
+  "es": "AMD Ray Regeneration"
+ },
+ {
+  "adv": false,
+  "key": "display.anti_aliasing",
+  "section": "Upscaling",
+  "shape": [
+   "select",
+   [
+    [
+     "off",
+     "Off"
+    ],
+    [
+     "taa",
+     "TAA"
+    ],
+    [
+     "taa2",
+     "TAA 2"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Anti-aliasing",
+  "value": null,
+  "pt": "Suavização de serrilhado",
+  "es": "Suavizado de bordes"
+ },
+ {
+  "adv": false,
+  "key": "display.frame_generation",
+  "section": "Frame generation",
+  "shape": [
+   "select",
+   [
+    [
+     "off",
+     "Off"
+    ],
+    [
+     "fsr",
+     "FSR"
+    ],
+    [
+     "lite",
+     "DLSS Lite"
+    ],
+    [
+     "full",
+     "DLSS Full"
+    ],
+    [
+     "xefg",
+     "Intel XeFG"
+    ],
+    [
+     "apex_nr",
+     "Apex NR"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Frame generation",
+  "value": "off",
+  "pt": "Geração de quadros",
+  "es": "Generación de fotogramas"
+ },
+ {
+  "adv": false,
+  "key": "display.frame_generation_frames",
+  "section": "Frame generation",
+  "shape": [
+   "select",
+   [
+    [
+     2,
+     "2×"
+    ],
+    [
+     3,
+     "3×"
+    ],
+    [
+     4,
+     "4×"
+    ],
+    [
+     5,
+     "5×"
+    ],
+    [
+     6,
+     "6×"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Frames per rendered frame",
+  "value": 2,
+  "pt": "Multiplicador",
+  "es": "Multiplicador"
+ },
+ {
+  "adv": false,
+  "key": "display.frame_generation_guard",
+  "section": "Frame generation",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Pause below 30 base FPS",
+  "value": false,
+  "pt": "Pausar abaixo de 30 FPS base",
+  "es": "Pausar por debajo de 30 FPS base"
+ },
+ {
+  "adv": false,
+  "key": "display.fsr_paced",
+  "section": "Frame generation",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Paced FSR 2×",
+  "value": false,
+  "pt": "Cadência do FSR 2×",
+  "es": "Cadencia de FSR 2×"
+ },
+ {
+  "adv": false,
+  "key": "display.mfg_lean",
+  "section": "Frame generation",
+  "shape": [
+   "select",
+   [
+    [
+     1,
+     "1 (by time)"
+    ],
+    [
+     2,
+     "2"
+    ],
+    [
+     3,
+     "3"
+    ],
+    [
+     4,
+     "4"
+    ],
+    [
+     6,
+     "6"
+    ],
+    [
+     12,
+     "12 (nearest)"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Generated frame lean",
+  "value": 2,
+  "pt": "Inclinação dos quadros gerados",
+  "es": "Inclinación de fotogramas generados"
+ },
+ {
+  "adv": false,
+  "key": "display.mfg_decisive",
+  "section": "Frame generation",
+  "shape": [
+   "select",
+   [
+    [
+     1,
+     "1 (as AMD's)"
+    ],
+    [
+     2,
+     "2"
+    ],
+    [
+     3,
+     "3"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Generated frame decisiveness",
+  "value": 1,
+  "pt": "Decisão dos quadros gerados",
+  "es": "Decisión de fotogramas generados"
+ },
+ {
+  "adv": false,
+  "key": "display.refresh_slots",
+  "section": "Frame generation",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Refresh-slot pacing",
+  "value": false,
+  "pt": "Sincronizar com a atualização",
+  "es": "Sincronizar con el refresco"
+ },
+ {
+  "adv": false,
+  "key": "display.load_ray_tracing",
+  "section": "Ray tracing",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Load ray tracing",
+  "value": true,
+  "pt": "Carregar traçado de raios",
+  "es": "Cargar trazado de rayos"
+ },
+ {
+  "adv": false,
+  "key": "display.ray_tracing",
+  "section": "Ray tracing",
+  "shape": [
+   "select",
+   [
+    [
+     "on",
+     "On"
+    ],
+    [
+     "off",
+     "Off"
+    ],
+    [
+     "custom",
+     "Custom"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Ray tracing",
+  "value": "on",
+  "pt": "Traçado de raios",
+  "es": "Trazado de rayos"
+ },
+ {
+  "adv": false,
+  "key": "display.ray_traced_reflections",
+  "section": "Ray tracing",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Ray-traced reflections",
+  "value": true,
+  "pt": "Reflexos por raios",
+  "es": "Reflejos por rayos"
+ },
+ {
+  "adv": false,
+  "key": "display.ray_traced_lighting",
+  "section": "Ray tracing",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Ray-traced lighting",
+  "value": true,
+  "pt": "Iluminação por raios",
+  "es": "Iluminación por rayos"
+ },
+ {
+  "adv": false,
+  "key": "display.ray_traced_shadows",
+  "section": "Ray tracing",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Ray-traced shadows",
+  "value": true,
+  "pt": "Sombras por raios",
+  "es": "Sombras por rayos"
+ },
+ {
+  "adv": false,
+  "key": "display.radiance_cache",
+  "section": "Ray tracing",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Radiance cache",
+  "value": false,
+  "pt": "Cache de radiância",
+  "es": "Caché de radiancia"
+ },
+ {
+  "adv": false,
+  "key": "display.texture_detail",
+  "section": "Detail",
+  "shape": [
+   "select",
+   [
+    [
+     "full",
+     "100%"
+    ],
+    [
+     "half",
+     "50%"
+    ],
+    [
+     "quarter",
+     "25%"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Texture detail",
+  "value": "full",
+  "pt": "Detalhe das texturas",
+  "es": "Detalle de texturas"
+ },
+ {
+  "adv": false,
+  "key": "graphics.lod_scale",
+  "section": "Detail",
+  "shape": [
+   "select",
+   [
+    [
+     0.25,
+     "25%"
+    ],
+    [
+     0.5,
+     "50%"
+    ],
+    [
+     0.75,
+     "75%"
+    ],
+    [
+     1.0,
+     "100%"
+    ],
+    [
+     1.25,
+     "125%"
+    ],
+    [
+     1.5,
+     "150%"
+    ],
+    [
+     1.75,
+     "175%"
+    ],
+    [
+     2.0,
+     "200%"
+    ],
+    [
+     2.25,
+     "225%"
+    ],
+    [
+     2.5,
+     "250%"
+    ],
+    [
+     2.75,
+     "275%"
+    ],
+    [
+     3.0,
+     "300%"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Level of Detail",
+  "value": null,
+  "pt": "Nível de detalhe",
+  "es": "Nivel de detalle"
+ },
+ {
+  "adv": false,
+  "key": "graphics.grass_lod",
+  "section": "Detail",
+  "shape": [
+   "select",
+   [
+    [
+     0.25,
+     "25%"
+    ],
+    [
+     0.5,
+     "50%"
+    ],
+    [
+     0.75,
+     "75%"
+    ],
+    [
+     0.8,
+     "80%"
+    ],
+    [
+     1.0,
+     "100%"
+    ],
+    [
+     1.25,
+     "125%"
+    ],
+    [
+     1.5,
+     "150%"
+    ],
+    [
+     1.75,
+     "175%"
+    ],
+    [
+     2.0,
+     "200%"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Grass Detail Distance",
+  "value": null,
+  "pt": "Distância de detalhe da grama",
+  "es": "Distancia de detalle de la hierba"
+ },
+ {
+  "adv": false,
+  "key": "display.tree_lod_distance",
+  "section": "Detail",
+  "shape": [
+   "range",
+   1.0,
+   10.0,
+   1.0
+  ],
+  "tab": "Graphics",
+  "title": "Tree detail distance",
+  "value": 1,
+  "pt": "Distância de detalhe das árvores",
+  "es": "Distancia de detalle de árboles"
+ },
+ {
+  "adv": false,
+  "key": "display.small_objects",
+  "section": "Detail",
+  "shape": [
+   "select",
+   [
+    [
+     "default",
+     "Default"
+    ],
+    [
+     "fewer",
+     "Fewer"
+    ],
+    [
+     "fewest",
+     "Fewest"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Small objects",
+  "value": "default",
+  "pt": "Objetos pequenos",
+  "es": "Objetos pequeños"
+ },
+ {
+  "adv": false,
+  "key": "graphics.motion_blur",
+  "section": "Effects",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Motion Blur",
+  "value": null,
+  "pt": "Desfoque de movimento",
+  "es": "Desenfoque de movimiento"
+ },
+ {
+  "adv": false,
+  "key": "graphics.motion_blur_scale",
+  "section": "Effects",
+  "shape": [
+   "select",
+   [
+    [
+     0.0,
+     "0%"
+    ],
+    [
+     0.25,
+     "25%"
+    ],
+    [
+     0.5,
+     "50%"
+    ],
+    [
+     0.75,
+     "75%"
+    ],
+    [
+     1.0,
+     "100%"
+    ],
+    [
+     1.25,
+     "125%"
+    ],
+    [
+     1.5,
+     "150%"
+    ],
+    [
+     2.0,
+     "200%"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Motion Blur Strength",
+  "value": null,
+  "pt": "Intensidade do desfoque",
+  "es": "Intensidad del desenfoque"
+ },
+ {
+  "adv": false,
+  "key": "display.vignette",
+  "section": "Effects",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Vignette",
+  "value": true,
+  "pt": "Vinheta",
+  "es": "Viñeta"
+ },
+ {
+  "adv": false,
+  "key": "display.depth_of_field",
+  "section": "Effects",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Depth of field",
+  "value": true,
+  "pt": "Profundidade de campo",
+  "es": "Profundidad de campo"
+ },
+ {
+  "adv": false,
+  "key": "display.heat_haze",
+  "section": "Effects",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Heat haze",
+  "value": true,
+  "pt": "Distorção de calor",
+  "es": "Distorsión térmica"
+ },
+ {
+  "adv": false,
+  "key": "display.colour_filter",
+  "section": "Effects",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Colour filter",
+  "value": false,
+  "pt": "Filtro de cor",
+  "es": "Filtro de color"
+ },
+ {
+  "adv": false,
+  "key": "display.advanced_graphics",
+  "section": "Advanced",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Show advanced",
+  "value": false,
+  "pt": "Mostrar opções avançadas",
+  "es": "Mostrar opciones avanzadas"
+ },
+ {
+  "adv": false,
+  "key": "input.keyboard_mouse",
+  "section": "Controls",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Input",
+  "title": "Keyboard and mouse",
+  "value": true,
+  "pt": "Teclado e mouse",
+  "es": "Teclado y ratón"
+ },
+ {
+  "adv": false,
+  "key": "input.key_binds",
+  "section": "Controls",
+  "shape": [
+   "select",
+   [
+    [
+     "built-in",
+     "Built-in"
+    ]
+   ],
+   true
+  ],
+  "tab": "Input",
+  "title": "Key bindings",
+  "value": "built-in",
+  "pt": "Mapeamento de teclas",
+  "es": "Asignación de teclas"
+ },
+ {
+  "adv": false,
+  "key": "input.mouse_sensitivity",
+  "section": "Mouse",
+  "shape": [
+   "text"
+  ],
+  "tab": "Input",
+  "title": "Mouse sensitivity",
+  "value": 1.0,
+  "pt": "Sensibilidade do mouse",
+  "es": "Sensibilidad del ratón"
+ },
+ {
+  "adv": false,
+  "key": "input.mouse_aim_sensitivity",
+  "section": "Mouse",
+  "shape": [
+   "text"
+  ],
+  "tab": "Input",
+  "title": "Aim sensitivity",
+  "value": 1.0,
+  "pt": "Sensibilidade da mira",
+  "es": "Sensibilidad al apuntar"
+ },
+ {
+  "adv": false,
+  "key": "input.mouse_tune",
+  "section": "Mouse",
+  "shape": [
+   "path"
+  ],
+  "tab": "Input",
+  "title": "Mouse tuning file",
+  "value": null,
+  "pt": "Arquivo de ajuste do mouse",
+  "es": "Archivo de ajuste del ratón"
+ },
+ {
+  "adv": false,
+  "key": "input.adaptive_triggers",
+  "section": "Controller",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Input",
+  "title": "Adaptive triggers",
+  "value": true,
+  "pt": "Gatilhos adaptáveis",
+  "es": "Gatillos adaptativos"
+ },
+ {
+  "adv": false,
+  "key": "input.trigger_strength",
+  "section": "Controller",
+  "shape": [
+   "range",
+   0.0,
+   1.0,
+   0.05
+  ],
+  "tab": "Input",
+  "title": "Trigger strength",
+  "value": 1.0,
+  "pt": "Força dos gatilhos",
+  "es": "Fuerza de los gatillos"
+ },
+ {
+  "adv": false,
+  "key": "input.rumble_strength",
+  "section": "Controller",
+  "shape": [
+   "range",
+   0.0,
+   1.0,
+   0.05
+  ],
+  "tab": "Input",
+  "title": "Rumble strength",
+  "value": 1.0,
+  "pt": "Força da vibração",
+  "es": "Fuerza de vibración"
+ },
+ {
+  "adv": false,
+  "key": "input.haptics_strength",
+  "section": "Controller",
+  "shape": [
+   "range",
+   0.0,
+   1.5,
+   0.05
+  ],
+  "tab": "Input",
+  "title": "USB haptics strength",
+  "value": 1.0,
+  "pt": "Intensidade tátil USB",
+  "es": "Intensidad háptica USB"
+ },
+ {
+  "adv": false,
+  "key": "audio.controller_speaker",
+  "section": "Controller",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Input",
+  "title": "DualSense speaker",
+  "value": true,
+  "pt": "Alto-falante DualSense",
+  "es": "Altavoz DualSense"
+ },
+ {
+  "adv": false,
+  "key": "input.light_bar_color",
+  "section": "Controller",
+  "shape": [
+   "select",
+   [
+    [
+     "title",
+     "Title"
+    ],
+    [
+     "blue",
+     "Blue"
+    ],
+    [
+     "cyan",
+     "Cyan"
+    ],
+    [
+     "green",
+     "Green"
+    ],
+    [
+     "yellow",
+     "Yellow"
+    ],
+    [
+     "orange",
+     "Orange"
+    ],
+    [
+     "red",
+     "Red"
+    ],
+    [
+     "pink",
+     "Pink"
+    ],
+    [
+     "purple",
+     "Purple"
+    ],
+    [
+     "white",
+     "White"
+    ]
+   ],
+   false
+  ],
+  "tab": "Input",
+  "title": "Light bar color",
+  "value": "title",
+  "pt": "Cor da barra de luz",
+  "es": "Color de la barra de luz"
+ },
+ {
+  "adv": false,
+  "key": "input.light_bar_level",
+  "section": "Controller",
+  "shape": [
+   "select",
+   [
+    [
+     "custom",
+     "Custom"
+    ],
+    [
+     "off",
+     "Off"
+    ],
+    [
+     "quarter",
+     "25%"
+    ],
+    [
+     "half",
+     "50%"
+    ],
+    [
+     "three_quarters",
+     "75%"
+    ],
+    [
+     "full",
+     "100%"
+    ]
+   ],
+   false
+  ],
+  "tab": "Input",
+  "title": "Light bar level",
+  "value": "custom",
+  "pt": "Nível da barra de luz",
+  "es": "Nivel de la barra de luz"
+ },
+ {
+  "adv": false,
+  "key": "input.light_bar_brightness",
+  "section": "Controller",
+  "shape": [
+   "range",
+   0.0,
+   1.0,
+   0.05
+  ],
+  "tab": "Input",
+  "title": "Light bar brightness",
+  "value": 1.0,
+  "pt": "Brilho da barra de luz",
+  "es": "Brillo de la barra de luz"
+ },
+ {
+  "adv": false,
+  "key": "input.background_gamepad",
+  "section": "Controller",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Input",
+  "title": "Background controller input",
+  "value": false,
+  "pt": "Controle em segundo plano",
+  "es": "Mando en segundo plano"
+ },
+ {
+  "adv": false,
+  "key": "input.buttons.a",
+  "section": "Controller buttons",
+  "shape": [
+   "select",
+   [
+    [
+     "a",
+     "A"
+    ],
+    [
+     "b",
+     "B"
+    ],
+    [
+     "x",
+     "X"
+    ],
+    [
+     "y",
+     "Y"
+    ],
+    [
+     "lb",
+     "LB"
+    ],
+    [
+     "rb",
+     "RB"
+    ],
+    [
+     "lt",
+     "LT"
+    ],
+    [
+     "rt",
+     "RT"
+    ],
+    [
+     "ls",
+     "LS"
+    ],
+    [
+     "rs",
+     "RS"
+    ],
+    [
+     "view",
+     "View"
+    ],
+    [
+     "menu",
+     "Menu"
+    ],
+    [
+     "up",
+     "D-pad up"
+    ],
+    [
+     "down",
+     "D-pad down"
+    ],
+    [
+     "left",
+     "D-pad left"
+    ],
+    [
+     "right",
+     "D-pad right"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ],
+   false
+  ],
+  "tab": "Input",
+  "title": "A",
+  "value": "a",
+  "pt": "A",
+  "es": "A"
+ },
+ {
+  "adv": false,
+  "key": "input.buttons.b",
+  "section": "Controller buttons",
+  "shape": [
+   "select",
+   [
+    [
+     "a",
+     "A"
+    ],
+    [
+     "b",
+     "B"
+    ],
+    [
+     "x",
+     "X"
+    ],
+    [
+     "y",
+     "Y"
+    ],
+    [
+     "lb",
+     "LB"
+    ],
+    [
+     "rb",
+     "RB"
+    ],
+    [
+     "lt",
+     "LT"
+    ],
+    [
+     "rt",
+     "RT"
+    ],
+    [
+     "ls",
+     "LS"
+    ],
+    [
+     "rs",
+     "RS"
+    ],
+    [
+     "view",
+     "View"
+    ],
+    [
+     "menu",
+     "Menu"
+    ],
+    [
+     "up",
+     "D-pad up"
+    ],
+    [
+     "down",
+     "D-pad down"
+    ],
+    [
+     "left",
+     "D-pad left"
+    ],
+    [
+     "right",
+     "D-pad right"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ],
+   false
+  ],
+  "tab": "Input",
+  "title": "B",
+  "value": "b",
+  "pt": "B",
+  "es": "B"
+ },
+ {
+  "adv": false,
+  "key": "input.buttons.x",
+  "section": "Controller buttons",
+  "shape": [
+   "select",
+   [
+    [
+     "a",
+     "A"
+    ],
+    [
+     "b",
+     "B"
+    ],
+    [
+     "x",
+     "X"
+    ],
+    [
+     "y",
+     "Y"
+    ],
+    [
+     "lb",
+     "LB"
+    ],
+    [
+     "rb",
+     "RB"
+    ],
+    [
+     "lt",
+     "LT"
+    ],
+    [
+     "rt",
+     "RT"
+    ],
+    [
+     "ls",
+     "LS"
+    ],
+    [
+     "rs",
+     "RS"
+    ],
+    [
+     "view",
+     "View"
+    ],
+    [
+     "menu",
+     "Menu"
+    ],
+    [
+     "up",
+     "D-pad up"
+    ],
+    [
+     "down",
+     "D-pad down"
+    ],
+    [
+     "left",
+     "D-pad left"
+    ],
+    [
+     "right",
+     "D-pad right"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ],
+   false
+  ],
+  "tab": "Input",
+  "title": "X",
+  "value": "x",
+  "pt": "X",
+  "es": "X"
+ },
+ {
+  "adv": false,
+  "key": "input.buttons.y",
+  "section": "Controller buttons",
+  "shape": [
+   "select",
+   [
+    [
+     "a",
+     "A"
+    ],
+    [
+     "b",
+     "B"
+    ],
+    [
+     "x",
+     "X"
+    ],
+    [
+     "y",
+     "Y"
+    ],
+    [
+     "lb",
+     "LB"
+    ],
+    [
+     "rb",
+     "RB"
+    ],
+    [
+     "lt",
+     "LT"
+    ],
+    [
+     "rt",
+     "RT"
+    ],
+    [
+     "ls",
+     "LS"
+    ],
+    [
+     "rs",
+     "RS"
+    ],
+    [
+     "view",
+     "View"
+    ],
+    [
+     "menu",
+     "Menu"
+    ],
+    [
+     "up",
+     "D-pad up"
+    ],
+    [
+     "down",
+     "D-pad down"
+    ],
+    [
+     "left",
+     "D-pad left"
+    ],
+    [
+     "right",
+     "D-pad right"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ],
+   false
+  ],
+  "tab": "Input",
+  "title": "Y",
+  "value": "y",
+  "pt": "Y",
+  "es": "Y"
+ },
+ {
+  "adv": false,
+  "key": "input.buttons.lb",
+  "section": "Controller buttons",
+  "shape": [
+   "select",
+   [
+    [
+     "a",
+     "A"
+    ],
+    [
+     "b",
+     "B"
+    ],
+    [
+     "x",
+     "X"
+    ],
+    [
+     "y",
+     "Y"
+    ],
+    [
+     "lb",
+     "LB"
+    ],
+    [
+     "rb",
+     "RB"
+    ],
+    [
+     "lt",
+     "LT"
+    ],
+    [
+     "rt",
+     "RT"
+    ],
+    [
+     "ls",
+     "LS"
+    ],
+    [
+     "rs",
+     "RS"
+    ],
+    [
+     "view",
+     "View"
+    ],
+    [
+     "menu",
+     "Menu"
+    ],
+    [
+     "up",
+     "D-pad up"
+    ],
+    [
+     "down",
+     "D-pad down"
+    ],
+    [
+     "left",
+     "D-pad left"
+    ],
+    [
+     "right",
+     "D-pad right"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ],
+   false
+  ],
+  "tab": "Input",
+  "title": "LB",
+  "value": "lb",
+  "pt": "LB",
+  "es": "LB"
+ },
+ {
+  "adv": false,
+  "key": "input.buttons.rb",
+  "section": "Controller buttons",
+  "shape": [
+   "select",
+   [
+    [
+     "a",
+     "A"
+    ],
+    [
+     "b",
+     "B"
+    ],
+    [
+     "x",
+     "X"
+    ],
+    [
+     "y",
+     "Y"
+    ],
+    [
+     "lb",
+     "LB"
+    ],
+    [
+     "rb",
+     "RB"
+    ],
+    [
+     "lt",
+     "LT"
+    ],
+    [
+     "rt",
+     "RT"
+    ],
+    [
+     "ls",
+     "LS"
+    ],
+    [
+     "rs",
+     "RS"
+    ],
+    [
+     "view",
+     "View"
+    ],
+    [
+     "menu",
+     "Menu"
+    ],
+    [
+     "up",
+     "D-pad up"
+    ],
+    [
+     "down",
+     "D-pad down"
+    ],
+    [
+     "left",
+     "D-pad left"
+    ],
+    [
+     "right",
+     "D-pad right"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ],
+   false
+  ],
+  "tab": "Input",
+  "title": "RB",
+  "value": "rb",
+  "pt": "RB",
+  "es": "RB"
+ },
+ {
+  "adv": false,
+  "key": "input.buttons.lt",
+  "section": "Controller buttons",
+  "shape": [
+   "select",
+   [
+    [
+     "a",
+     "A"
+    ],
+    [
+     "b",
+     "B"
+    ],
+    [
+     "x",
+     "X"
+    ],
+    [
+     "y",
+     "Y"
+    ],
+    [
+     "lb",
+     "LB"
+    ],
+    [
+     "rb",
+     "RB"
+    ],
+    [
+     "lt",
+     "LT"
+    ],
+    [
+     "rt",
+     "RT"
+    ],
+    [
+     "ls",
+     "LS"
+    ],
+    [
+     "rs",
+     "RS"
+    ],
+    [
+     "view",
+     "View"
+    ],
+    [
+     "menu",
+     "Menu"
+    ],
+    [
+     "up",
+     "D-pad up"
+    ],
+    [
+     "down",
+     "D-pad down"
+    ],
+    [
+     "left",
+     "D-pad left"
+    ],
+    [
+     "right",
+     "D-pad right"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ],
+   false
+  ],
+  "tab": "Input",
+  "title": "LT",
+  "value": "lt",
+  "pt": "LT",
+  "es": "LT"
+ },
+ {
+  "adv": false,
+  "key": "input.buttons.rt",
+  "section": "Controller buttons",
+  "shape": [
+   "select",
+   [
+    [
+     "a",
+     "A"
+    ],
+    [
+     "b",
+     "B"
+    ],
+    [
+     "x",
+     "X"
+    ],
+    [
+     "y",
+     "Y"
+    ],
+    [
+     "lb",
+     "LB"
+    ],
+    [
+     "rb",
+     "RB"
+    ],
+    [
+     "lt",
+     "LT"
+    ],
+    [
+     "rt",
+     "RT"
+    ],
+    [
+     "ls",
+     "LS"
+    ],
+    [
+     "rs",
+     "RS"
+    ],
+    [
+     "view",
+     "View"
+    ],
+    [
+     "menu",
+     "Menu"
+    ],
+    [
+     "up",
+     "D-pad up"
+    ],
+    [
+     "down",
+     "D-pad down"
+    ],
+    [
+     "left",
+     "D-pad left"
+    ],
+    [
+     "right",
+     "D-pad right"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ],
+   false
+  ],
+  "tab": "Input",
+  "title": "RT",
+  "value": "rt",
+  "pt": "RT",
+  "es": "RT"
+ },
+ {
+  "adv": false,
+  "key": "input.buttons.ls",
+  "section": "Controller buttons",
+  "shape": [
+   "select",
+   [
+    [
+     "a",
+     "A"
+    ],
+    [
+     "b",
+     "B"
+    ],
+    [
+     "x",
+     "X"
+    ],
+    [
+     "y",
+     "Y"
+    ],
+    [
+     "lb",
+     "LB"
+    ],
+    [
+     "rb",
+     "RB"
+    ],
+    [
+     "lt",
+     "LT"
+    ],
+    [
+     "rt",
+     "RT"
+    ],
+    [
+     "ls",
+     "LS"
+    ],
+    [
+     "rs",
+     "RS"
+    ],
+    [
+     "view",
+     "View"
+    ],
+    [
+     "menu",
+     "Menu"
+    ],
+    [
+     "up",
+     "D-pad up"
+    ],
+    [
+     "down",
+     "D-pad down"
+    ],
+    [
+     "left",
+     "D-pad left"
+    ],
+    [
+     "right",
+     "D-pad right"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ],
+   false
+  ],
+  "tab": "Input",
+  "title": "LS",
+  "value": "ls",
+  "pt": "LS",
+  "es": "LS"
+ },
+ {
+  "adv": false,
+  "key": "input.buttons.rs",
+  "section": "Controller buttons",
+  "shape": [
+   "select",
+   [
+    [
+     "a",
+     "A"
+    ],
+    [
+     "b",
+     "B"
+    ],
+    [
+     "x",
+     "X"
+    ],
+    [
+     "y",
+     "Y"
+    ],
+    [
+     "lb",
+     "LB"
+    ],
+    [
+     "rb",
+     "RB"
+    ],
+    [
+     "lt",
+     "LT"
+    ],
+    [
+     "rt",
+     "RT"
+    ],
+    [
+     "ls",
+     "LS"
+    ],
+    [
+     "rs",
+     "RS"
+    ],
+    [
+     "view",
+     "View"
+    ],
+    [
+     "menu",
+     "Menu"
+    ],
+    [
+     "up",
+     "D-pad up"
+    ],
+    [
+     "down",
+     "D-pad down"
+    ],
+    [
+     "left",
+     "D-pad left"
+    ],
+    [
+     "right",
+     "D-pad right"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ],
+   false
+  ],
+  "tab": "Input",
+  "title": "RS",
+  "value": "rs",
+  "pt": "RS",
+  "es": "RS"
+ },
+ {
+  "adv": false,
+  "key": "input.buttons.view",
+  "section": "Controller buttons",
+  "shape": [
+   "select",
+   [
+    [
+     "a",
+     "A"
+    ],
+    [
+     "b",
+     "B"
+    ],
+    [
+     "x",
+     "X"
+    ],
+    [
+     "y",
+     "Y"
+    ],
+    [
+     "lb",
+     "LB"
+    ],
+    [
+     "rb",
+     "RB"
+    ],
+    [
+     "lt",
+     "LT"
+    ],
+    [
+     "rt",
+     "RT"
+    ],
+    [
+     "ls",
+     "LS"
+    ],
+    [
+     "rs",
+     "RS"
+    ],
+    [
+     "view",
+     "View"
+    ],
+    [
+     "menu",
+     "Menu"
+    ],
+    [
+     "up",
+     "D-pad up"
+    ],
+    [
+     "down",
+     "D-pad down"
+    ],
+    [
+     "left",
+     "D-pad left"
+    ],
+    [
+     "right",
+     "D-pad right"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ],
+   false
+  ],
+  "tab": "Input",
+  "title": "View",
+  "value": "view",
+  "pt": "View",
+  "es": "View"
+ },
+ {
+  "adv": false,
+  "key": "input.buttons.menu",
+  "section": "Controller buttons",
+  "shape": [
+   "select",
+   [
+    [
+     "a",
+     "A"
+    ],
+    [
+     "b",
+     "B"
+    ],
+    [
+     "x",
+     "X"
+    ],
+    [
+     "y",
+     "Y"
+    ],
+    [
+     "lb",
+     "LB"
+    ],
+    [
+     "rb",
+     "RB"
+    ],
+    [
+     "lt",
+     "LT"
+    ],
+    [
+     "rt",
+     "RT"
+    ],
+    [
+     "ls",
+     "LS"
+    ],
+    [
+     "rs",
+     "RS"
+    ],
+    [
+     "view",
+     "View"
+    ],
+    [
+     "menu",
+     "Menu"
+    ],
+    [
+     "up",
+     "D-pad up"
+    ],
+    [
+     "down",
+     "D-pad down"
+    ],
+    [
+     "left",
+     "D-pad left"
+    ],
+    [
+     "right",
+     "D-pad right"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ],
+   false
+  ],
+  "tab": "Input",
+  "title": "Menu",
+  "value": "menu",
+  "pt": "Menu",
+  "es": "Menú"
+ },
+ {
+  "adv": false,
+  "key": "input.buttons.up",
+  "section": "Controller buttons",
+  "shape": [
+   "select",
+   [
+    [
+     "a",
+     "A"
+    ],
+    [
+     "b",
+     "B"
+    ],
+    [
+     "x",
+     "X"
+    ],
+    [
+     "y",
+     "Y"
+    ],
+    [
+     "lb",
+     "LB"
+    ],
+    [
+     "rb",
+     "RB"
+    ],
+    [
+     "lt",
+     "LT"
+    ],
+    [
+     "rt",
+     "RT"
+    ],
+    [
+     "ls",
+     "LS"
+    ],
+    [
+     "rs",
+     "RS"
+    ],
+    [
+     "view",
+     "View"
+    ],
+    [
+     "menu",
+     "Menu"
+    ],
+    [
+     "up",
+     "D-pad up"
+    ],
+    [
+     "down",
+     "D-pad down"
+    ],
+    [
+     "left",
+     "D-pad left"
+    ],
+    [
+     "right",
+     "D-pad right"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ],
+   false
+  ],
+  "tab": "Input",
+  "title": "D-pad up",
+  "value": "up",
+  "pt": "Direcional para cima",
+  "es": "Cruceta arriba"
+ },
+ {
+  "adv": false,
+  "key": "input.buttons.down",
+  "section": "Controller buttons",
+  "shape": [
+   "select",
+   [
+    [
+     "a",
+     "A"
+    ],
+    [
+     "b",
+     "B"
+    ],
+    [
+     "x",
+     "X"
+    ],
+    [
+     "y",
+     "Y"
+    ],
+    [
+     "lb",
+     "LB"
+    ],
+    [
+     "rb",
+     "RB"
+    ],
+    [
+     "lt",
+     "LT"
+    ],
+    [
+     "rt",
+     "RT"
+    ],
+    [
+     "ls",
+     "LS"
+    ],
+    [
+     "rs",
+     "RS"
+    ],
+    [
+     "view",
+     "View"
+    ],
+    [
+     "menu",
+     "Menu"
+    ],
+    [
+     "up",
+     "D-pad up"
+    ],
+    [
+     "down",
+     "D-pad down"
+    ],
+    [
+     "left",
+     "D-pad left"
+    ],
+    [
+     "right",
+     "D-pad right"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ],
+   false
+  ],
+  "tab": "Input",
+  "title": "D-pad down",
+  "value": "down",
+  "pt": "Direcional para baixo",
+  "es": "Cruceta abajo"
+ },
+ {
+  "adv": false,
+  "key": "input.buttons.left",
+  "section": "Controller buttons",
+  "shape": [
+   "select",
+   [
+    [
+     "a",
+     "A"
+    ],
+    [
+     "b",
+     "B"
+    ],
+    [
+     "x",
+     "X"
+    ],
+    [
+     "y",
+     "Y"
+    ],
+    [
+     "lb",
+     "LB"
+    ],
+    [
+     "rb",
+     "RB"
+    ],
+    [
+     "lt",
+     "LT"
+    ],
+    [
+     "rt",
+     "RT"
+    ],
+    [
+     "ls",
+     "LS"
+    ],
+    [
+     "rs",
+     "RS"
+    ],
+    [
+     "view",
+     "View"
+    ],
+    [
+     "menu",
+     "Menu"
+    ],
+    [
+     "up",
+     "D-pad up"
+    ],
+    [
+     "down",
+     "D-pad down"
+    ],
+    [
+     "left",
+     "D-pad left"
+    ],
+    [
+     "right",
+     "D-pad right"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ],
+   false
+  ],
+  "tab": "Input",
+  "title": "D-pad left",
+  "value": "left",
+  "pt": "Direcional para a esquerda",
+  "es": "Cruceta izquierda"
+ },
+ {
+  "adv": false,
+  "key": "input.buttons.right",
+  "section": "Controller buttons",
+  "shape": [
+   "select",
+   [
+    [
+     "a",
+     "A"
+    ],
+    [
+     "b",
+     "B"
+    ],
+    [
+     "x",
+     "X"
+    ],
+    [
+     "y",
+     "Y"
+    ],
+    [
+     "lb",
+     "LB"
+    ],
+    [
+     "rb",
+     "RB"
+    ],
+    [
+     "lt",
+     "LT"
+    ],
+    [
+     "rt",
+     "RT"
+    ],
+    [
+     "ls",
+     "LS"
+    ],
+    [
+     "rs",
+     "RS"
+    ],
+    [
+     "view",
+     "View"
+    ],
+    [
+     "menu",
+     "Menu"
+    ],
+    [
+     "up",
+     "D-pad up"
+    ],
+    [
+     "down",
+     "D-pad down"
+    ],
+    [
+     "left",
+     "D-pad left"
+    ],
+    [
+     "right",
+     "D-pad right"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ],
+   false
+  ],
+  "tab": "Input",
+  "title": "D-pad right",
+  "value": "right",
+  "pt": "Direcional para a direita",
+  "es": "Cruceta derecha"
+ },
+ {
+  "adv": false,
+  "key": "display.perf_hud",
+  "section": "Performance overlay",
+  "shape": [
+   "select",
+   [
+    [
+     "off",
+     "Off"
+    ],
+    [
+     "mini",
+     "Mini"
+    ],
+    [
+     "fps",
+     "FPS"
+    ],
+    [
+     "frame",
+     "Frame timing"
+    ],
+    [
+     "full",
+     "Full"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Overlays",
+  "title": "Performance overlay",
+  "value": "off",
+  "pt": "Painel de desempenho",
+  "es": "Panel de rendimiento"
+ },
+ {
+  "adv": false,
+  "key": "display.perf_hud_corner",
+  "section": "Performance overlay",
+  "shape": [
+   "select",
+   [
+    [
+     "top_left",
+     "Top left"
+    ],
+    [
+     "top_right",
+     "Top right"
+    ],
+    [
+     "bottom_left",
+     "Bottom left"
+    ],
+    [
+     "bottom_right",
+     "Bottom right"
+    ]
+   ],
+   false
+  ],
+  "tab": "Overlays",
+  "title": "Performance overlay corner",
+  "value": "top_left",
+  "pt": "Posição do painel",
+  "es": "Posición del panel"
+ },
+ {
+  "adv": false,
+  "key": "display.perf_hud_scale",
+  "section": "Performance overlay",
+  "shape": [
+   "range",
+   0.5,
+   2,
+   0.05
+  ],
+  "tab": "Overlays",
+  "title": "Performance overlay size",
+  "value": 1.0,
+  "pt": "Tamanho do painel",
+  "es": "Tamaño del panel"
+ },
+ {
+  "adv": false,
+  "key": "display.perf_hud_alpha",
+  "section": "Performance overlay",
+  "shape": [
+   "range",
+   0.1,
+   1,
+   0.05
+  ],
+  "tab": "Overlays",
+  "title": "Performance overlay opacity",
+  "value": null,
+  "pt": "Opacidade do painel",
+  "es": "Opacidad del panel"
+ },
+ {
+  "adv": false,
+  "key": "display.perf_hud_background",
+  "section": "Performance overlay",
+  "shape": [
+   "range",
+   0,
+   1,
+   0.05
+  ],
+  "tab": "Overlays",
+  "title": "Performance overlay background opacity",
+  "value": 1.0,
+  "pt": "Opacidade do fundo",
+  "es": "Opacidad del fondo"
+ },
+ {
+  "adv": false,
+  "key": "display.hud",
+  "section": "MangoHud",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Overlays",
+  "title": "MangoHud",
+  "value": false,
+  "pt": "MangoHud",
+  "es": "MangoHud"
+ },
+ {
+  "adv": false,
+  "key": "display.hud_config",
+  "section": "MangoHud",
+  "shape": [
+   "path"
+  ],
+  "tab": "Overlays",
+  "title": "MangoHud config",
+  "value": null,
+  "pt": "Arquivo do MangoHud",
+  "es": "Archivo de MangoHud"
+ },
+ {
+  "adv": false,
+  "key": "title.achievement_popups",
+  "section": "Achievements",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Overlays",
+  "title": "Achievement pop-ups",
+  "value": true,
+  "pt": "Avisos de conquistas",
+  "es": "Avisos de logros"
+ },
+ {
+  "adv": false,
+  "key": "title.console",
+  "section": "Hardware",
+  "shape": [
+   "select",
+   [
+    [
+     "series-x",
+     "Series X"
+    ],
+    [
+     "series-s",
+     "Series S"
+    ]
+   ],
+   false
+  ],
+  "tab": "System",
+  "title": "Console",
+  "value": "series-x",
+  "pt": "Console",
+  "es": "Consola"
+ },
+ {
+  "adv": false,
+  "key": "title.affinity",
+  "section": "Hardware",
+  "shape": [
+   "select",
+   [
+    [
+     "split",
+     "Split"
+    ],
+    [
+     "all",
+     "All cores"
+    ]
+   ],
+   false
+  ],
+  "tab": "System",
+  "title": "CPU affinity",
+  "value": "split",
+  "pt": "Afinidade da CPU",
+  "es": "Afinidad de CPU"
+ },
+ {
+  "adv": false,
+  "key": "run.keep_free",
+  "section": "Memory",
+  "shape": [
+   "text"
+  ],
+  "tab": "System",
+  "title": "Reserved RAM",
+  "value": "8G",
+  "pt": "RAM reservada",
+  "es": "RAM reservada"
+ },
+ {
+  "adv": false,
+  "key": "run.compile_keep_free",
+  "section": "Memory",
+  "shape": [
+   "text"
+  ],
+  "tab": "System",
+  "title": "Reserved RAM while compiling",
+  "value": "2G",
+  "pt": "RAM reservada durante a compilação",
+  "es": "RAM reservada al compilar"
+ },
+ {
+  "adv": false,
+  "key": "run.swap_max",
+  "section": "Memory",
+  "shape": [
+   "text"
+  ],
+  "tab": "System",
+  "title": "Swap limit",
+  "value": "2G",
+  "pt": "Limite de swap",
+  "es": "Límite de intercambio"
+ },
+ {
+  "adv": false,
+  "key": "run.performance_history",
+  "section": "Captures",
+  "shape": [
+   "bool"
+  ],
+  "tab": "System",
+  "title": "Keep performance history",
+  "value": false,
+  "pt": "Manter histórico de desempenho",
+  "es": "Guardar historial de rendimiento"
+ },
+ {
+  "adv": false,
+  "key": "discord.status",
+  "section": "Discord",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Discord",
+  "title": "Show in Discord",
+  "value": false,
+  "pt": "Mostrar no Discord",
+  "es": "Mostrar en Discord"
+ },
+ {
+  "adv": false,
+  "key": "discord.mission",
+  "section": "Discord",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Discord",
+  "title": "Show missions",
+  "value": true,
+  "pt": "Exibir missões",
+  "es": "Mostrar misiones"
+ },
+ {
+  "adv": false,
+  "key": "discord.location",
+  "section": "Discord",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Discord",
+  "title": "Show location",
+  "value": true,
+  "pt": "Exibir localização",
+  "es": "Mostrar ubicación"
+ },
+ {
+  "adv": false,
+  "key": "discord.elapsed",
+  "section": "Discord",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Discord",
+  "title": "Show time played",
+  "value": true,
+  "pt": "Exibir tempo de jogo",
+  "es": "Mostrar tiempo de juego"
+ },
+ {
+  "adv": false,
+  "key": "discord.icon",
+  "section": "Discord",
+  "shape": [
+   "select",
+   [
+    [
+     "pengvin",
+     "PengVIn"
+    ],
+    [
+     "discord",
+     "Discord default"
+    ],
+    [
+     "custom",
+     "Custom"
+    ]
+   ],
+   false
+  ],
+  "tab": "Discord",
+  "title": "Icon",
+  "value": "pengvin",
+  "pt": "Ícone",
+  "es": "Icono"
+ },
+ {
+  "adv": false,
+  "key": "discord.custom_icon",
+  "section": "Discord",
+  "shape": [
+   "text"
+  ],
+  "tab": "Discord",
+  "title": "Custom icon link",
+  "value": null,
+  "pt": "Link do ícone personalizado",
+  "es": "Enlace de icono personalizado"
+ },
+ {
+  "adv": false,
+  "key": "discord.custom_small_icon",
+  "section": "Discord",
+  "shape": [
+   "text"
+  ],
+  "tab": "Discord",
+  "title": "Custom small icon link",
+  "value": null,
+  "pt": "Link do ícone pequeno",
+  "es": "Enlace de icono pequeño"
+ },
+ {
+  "adv": false,
+  "key": "paths.saves",
+  "section": "Paths",
+  "shape": [
+   "path"
+  ],
+  "tab": "Paths",
+  "title": "Saves",
+  "value": null,
+  "pt": "Saves",
+  "es": "Partidas"
+ },
+ {
+  "adv": false,
+  "key": "paths.cache",
+  "section": "Paths",
+  "shape": [
+   "path"
+  ],
+  "tab": "Paths",
+  "title": "Shader cache",
+  "value": null,
+  "pt": "Cache de shaders",
+  "es": "Caché de sombreadores"
+ },
+ {
+  "adv": false,
+  "key": "paths.logs",
+  "section": "Paths",
+  "shape": [
+   "path"
+  ],
+  "tab": "Paths",
+  "title": "Run logs",
+  "value": null,
+  "pt": "Logs de execução",
+  "es": "Registros de ejecución"
+ },
+ {
+  "adv": false,
+  "key": "paths.deps",
+  "section": "Paths",
+  "shape": [
+   "path"
+  ],
+  "tab": "Paths",
+  "title": "Components",
+  "value": null,
+  "pt": "Componentes",
+  "es": "Componentes"
+ },
+ {
+  "adv": true,
+  "key": "graphics.ambient_lighting_quality",
+  "section": "Lighting",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Ambient Lighting Quality",
+  "value": null,
+  "pt": "Iluminação ambiente",
+  "es": "Luz ambiental"
+ },
+ {
+  "adv": true,
+  "key": "graphics.lighting_quality",
+  "section": "Lighting",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Lighting Quality",
+  "value": null,
+  "pt": "Iluminação",
+  "es": "Iluminación"
+ },
+ {
+  "adv": true,
+  "key": "graphics.global_illumination_quality",
+  "section": "Lighting",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Global Illumination Quality",
+  "value": null,
+  "pt": "Iluminação global",
+  "es": "Iluminación global"
+ },
+ {
+  "adv": true,
+  "key": "graphics.reflection_quality",
+  "section": "Lighting",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Reflection Quality",
+  "value": null,
+  "pt": "Reflexos",
+  "es": "Reflejos"
+ },
+ {
+  "adv": true,
+  "key": "graphics.mirror_quality",
+  "section": "Lighting",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Mirror Quality",
+  "value": null,
+  "pt": "Espelhos",
+  "es": "Espejos"
+ },
+ {
+  "adv": true,
+  "key": "graphics.subsurface_scatter_quality",
+  "section": "Lighting",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Skin Quality",
+  "value": null,
+  "pt": "Pele",
+  "es": "Piel"
+ },
+ {
+  "adv": true,
+  "key": "graphics.alpha_transmission",
+  "section": "Lighting",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Alpha Transmission Quality",
+  "value": null,
+  "pt": "Transmissão alfa",
+  "es": "Transmisión alfa"
+ },
+ {
+  "adv": true,
+  "key": "graphics.scattering_volume_quality",
+  "section": "Lighting",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Sky Scattering Quality",
+  "value": null,
+  "pt": "Dispersão do céu",
+  "es": "Dispersión del cielo"
+ },
+ {
+  "adv": true,
+  "key": "graphics.volumetrics_lighting_quality",
+  "section": "Lighting",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Volumetric Lighting Quality",
+  "value": null,
+  "pt": "Iluminação volumétrica",
+  "es": "Iluminación volumétrica"
+ },
+ {
+  "adv": true,
+  "key": "graphics.volumetrics_raymarch_quality",
+  "section": "Lighting",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Volumetric Detail",
+  "value": null,
+  "pt": "Detalhe volumétrico",
+  "es": "Detalle volumétrico"
+ },
+ {
+  "adv": true,
+  "key": "graphics.volumetrics_raymarch_resolution_unclamped",
+  "section": "Lighting",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Full Resolution Volumetrics",
+  "value": null,
+  "pt": "Volumetria em resolução integral",
+  "es": "Volumetría a resolución completa"
+ },
+ {
+  "adv": true,
+  "key": "graphics.timecycle_quality",
+  "section": "Lighting",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Time of Day Quality",
+  "value": null,
+  "pt": "Ciclo do dia",
+  "es": "Ciclo del día"
+ },
+ {
+  "adv": true,
+  "key": "graphics.sun_shadow_quality",
+  "section": "Shadows",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Sun Shadow Quality",
+  "value": null,
+  "pt": "Sombras solares",
+  "es": "Sombras solares"
+ },
+ {
+  "adv": true,
+  "key": "graphics.local_shadow_quality",
+  "section": "Shadows",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Local Shadow Quality",
+  "value": null,
+  "pt": "Sombras locais",
+  "es": "Sombras locales"
+ },
+ {
+  "adv": true,
+  "key": "graphics.directional_screen_space_shadow_quality",
+  "section": "Shadows",
+  "shape": [
+   "select",
+   [
+    [
+     0.0,
+     "0.0"
+    ],
+    [
+     0.25,
+     "0.25"
+    ],
+    [
+     0.5,
+     "0.5"
+    ],
+    [
+     0.75,
+     "0.75"
+    ],
+    [
+     1.0,
+     "1.0"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Contact Shadows",
+  "value": null,
+  "pt": "Sombras de contato",
+  "es": "Sombras de contacto"
+ },
+ {
+  "adv": true,
+  "key": "graphics.shadow_alpha_shadow_quality",
+  "section": "Shadows",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Transparency Shadow Quality",
+  "value": null,
+  "pt": "Sombras transparentes",
+  "es": "Sombras transparentes"
+ },
+ {
+  "adv": true,
+  "key": "graphics.shadow_alpha_tinted_shadows",
+  "section": "Shadows",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Tinted Shadows",
+  "value": null,
+  "pt": "Sombras coloridas",
+  "es": "Sombras de color"
+ },
+ {
+  "adv": true,
+  "key": "graphics.shadow_grass_shadows",
+  "section": "Shadows",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Grass Shadows",
+  "value": null,
+  "pt": "Sombras da grama",
+  "es": "Sombras de hierba"
+ },
+ {
+  "adv": true,
+  "key": "graphics.shadow_long_shadows",
+  "section": "Shadows",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Long Shadows",
+  "value": null,
+  "pt": "Sombras longas",
+  "es": "Sombras largas"
+ },
+ {
+  "adv": true,
+  "key": "graphics.shadow_particle_shadows",
+  "section": "Shadows",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Particle Shadows",
+  "value": null,
+  "pt": "Sombras de partículas",
+  "es": "Sombras de partículas"
+ },
+ {
+  "adv": true,
+  "key": "graphics.shadow_soft_shadows",
+  "section": "Shadows",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Soft Shadows",
+  "value": null,
+  "pt": "Sombras suaves",
+  "es": "Sombras suaves"
+ },
+ {
+  "adv": true,
+  "key": "graphics.terrain_shadow_quality",
+  "section": "Shadows",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Terrain Shadow Quality",
+  "value": null,
+  "pt": "Sombras do terreno",
+  "es": "Sombras del terreno"
+ },
+ {
+  "adv": true,
+  "key": "graphics.world_height_shadow_quality",
+  "section": "Shadows",
+  "shape": [
+   "select",
+   [
+    [
+     0.0,
+     "0.0"
+    ],
+    [
+     0.25,
+     "0.25"
+    ],
+    [
+     0.5,
+     "0.5"
+    ],
+    [
+     0.75,
+     "0.75"
+    ],
+    [
+     1.0,
+     "1.0"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "World Height Shadows",
+  "value": null,
+  "pt": "Sombras de altura",
+  "es": "Sombras de altura"
+ },
+ {
+  "adv": true,
+  "key": "graphics.bvh_quality",
+  "section": "Ray tracing quality",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Ray Tracing Scene Detail",
+  "value": null,
+  "pt": "Detalhe da cena com raios",
+  "es": "Detalle de escena con rayos"
+ },
+ {
+  "adv": true,
+  "key": "graphics.rt_directional_shadows",
+  "section": "Ray tracing quality",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Ray Traced Sun Shadows",
+  "value": null,
+  "pt": "Sombras solares por raios",
+  "es": "Sombras solares por rayos"
+ },
+ {
+  "adv": true,
+  "key": "graphics.rt_local_shadows",
+  "section": "Ray tracing quality",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Ray Traced Local Shadows",
+  "value": null,
+  "pt": "Sombras locais por raios",
+  "es": "Sombras locales por rayos"
+ },
+ {
+  "adv": true,
+  "key": "graphics.rt_lod_light_shadows",
+  "section": "Ray tracing quality",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Ray Traced Distant Light Shadows",
+  "value": null,
+  "pt": "Sombras de luzes distantes por raios",
+  "es": "Sombras lejanas por rayos"
+ },
+ {
+  "adv": true,
+  "key": "graphics.rt_dynamic_shadows",
+  "section": "Ray tracing quality",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Ray Traced Dynamic Shadows",
+  "value": null,
+  "pt": "Sombras dinâmicas por raios",
+  "es": "Sombras dinámicas por rayos"
+ },
+ {
+  "adv": true,
+  "key": "graphics.texture_quality",
+  "section": "Textures",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Texture Quality",
+  "value": null,
+  "pt": "Qualidade das texturas",
+  "es": "Calidad de texturas"
+ },
+ {
+  "adv": true,
+  "key": "graphics.texture_streaming_quality",
+  "section": "Textures",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Texture Streaming Quality",
+  "value": null,
+  "pt": "Carregamento de texturas",
+  "es": "Carga de texturas"
+ },
+ {
+  "adv": true,
+  "key": "graphics.max_tex_upgrades_per_frame",
+  "section": "Textures",
+  "shape": [
+   "select",
+   [
+    [
+     1,
+     "1"
+    ],
+    [
+     2,
+     "2"
+    ],
+    [
+     4,
+     "4"
+    ],
+    [
+     5,
+     "5"
+    ],
+    [
+     8,
+     "8"
+    ],
+    [
+     16,
+     "16"
+    ],
+    [
+     32,
+     "32"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Texture Upgrades per Frame",
+  "value": null,
+  "pt": "Melhorias de textura por quadro",
+  "es": "Mejoras de textura por fotograma"
+ },
+ {
+  "adv": true,
+  "key": "graphics.manual_mip_bias",
+  "section": "Textures",
+  "shape": [
+   "select",
+   [
+    [
+     -1.5,
+     "-1.5"
+    ],
+    [
+     -1.0,
+     "-1.0"
+    ],
+    [
+     -0.5,
+     "-0.5"
+    ],
+    [
+     0.0,
+     "0.0"
+    ],
+    [
+     0.5,
+     "0.5"
+    ],
+    [
+     1.0,
+     "1.0"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Texture Mip Bias",
+  "value": null,
+  "pt": "Ajuste de mipmap",
+  "es": "Ajuste de mipmap"
+ },
+ {
+  "adv": true,
+  "key": "graphics.vehicle_max_texture_quality",
+  "section": "Textures",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Vehicle Texture Quality",
+  "value": null,
+  "pt": "Texturas de veículos",
+  "es": "Texturas de vehículos"
+ },
+ {
+  "adv": true,
+  "key": "graphics.weapon_max_texture_quality",
+  "section": "Textures",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Weapon Texture Quality",
+  "value": null,
+  "pt": "Texturas de armas",
+  "es": "Texturas de armas"
+ },
+ {
+  "adv": true,
+  "key": "graphics.pom_quality",
+  "section": "Textures",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Parallax Occlusion Quality",
+  "value": null,
+  "pt": "Oclusão de paralaxe",
+  "es": "Oclusión de paralaje"
+ },
+ {
+  "adv": true,
+  "key": "graphics.decal_quality",
+  "section": "Textures",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Decal Quality",
+  "value": null,
+  "pt": "Decalques",
+  "es": "Calcomanías"
+ },
+ {
+  "adv": true,
+  "key": "graphics.tessellation",
+  "section": "Textures",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Tessellation",
+  "value": null,
+  "pt": "Tesselação",
+  "es": "Teselación"
+ },
+ {
+  "adv": true,
+  "key": "graphics.tree_quality",
+  "section": "World",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Tree Quality",
+  "value": null,
+  "pt": "Qualidade das árvores",
+  "es": "Calidad de árboles"
+ },
+ {
+  "adv": true,
+  "key": "graphics.tree_tessellation_enabled",
+  "section": "World",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Tree Tessellation",
+  "value": null,
+  "pt": "Tesselação das árvores",
+  "es": "Teselación de árboles"
+ },
+ {
+  "adv": true,
+  "key": "graphics.imposter_quality",
+  "section": "World",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Imposter Quality",
+  "value": null,
+  "pt": "Representações distantes",
+  "es": "Representaciones lejanas"
+ },
+ {
+  "adv": true,
+  "key": "graphics.terrain_quality",
+  "section": "World",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Terrain Quality",
+  "value": null,
+  "pt": "Terreno",
+  "es": "Terreno"
+ },
+ {
+  "adv": true,
+  "key": "graphics.deepsurface_quality",
+  "section": "World",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Deformable Surface Quality",
+  "value": null,
+  "pt": "Superfícies deformáveis",
+  "es": "Superficies deformables"
+ },
+ {
+  "adv": true,
+  "key": "graphics.vehicle_lod_bias",
+  "section": "World",
+  "shape": [
+   "select",
+   [
+    [
+     -1.0,
+     "-1.0"
+    ],
+    [
+     -0.5,
+     "-0.5"
+    ],
+    [
+     0.0,
+     "0.0"
+    ],
+    [
+     0.5,
+     "0.5"
+    ],
+    [
+     1.0,
+     "1.0"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Vehicle Detail Distance",
+  "value": null,
+  "pt": "Distância de detalhe de veículos",
+  "es": "Distancia de detalle de vehículos"
+ },
+ {
+  "adv": true,
+  "key": "graphics.vehicle_hd_count",
+  "section": "World",
+  "shape": [
+   "select",
+   [
+    [
+     0,
+     "0"
+    ],
+    [
+     1,
+     "1"
+    ],
+    [
+     2,
+     "2"
+    ],
+    [
+     4,
+     "4"
+    ],
+    [
+     6,
+     "6"
+    ],
+    [
+     8,
+     "8"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Detailed Vehicles",
+  "value": null,
+  "pt": "Veículos detalhados",
+  "es": "Vehículos detallados"
+ },
+ {
+  "adv": true,
+  "key": "graphics.decoration_resolution_shift",
+  "section": "World",
+  "shape": [
+   "select",
+   [
+    [
+     0,
+     "0"
+    ],
+    [
+     1,
+     "1"
+    ],
+    [
+     2,
+     "2"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Decoration Resolution Shift",
+  "value": null,
+  "pt": "Deslocamento da resolução decorativa",
+  "es": "Desplazamiento de resolución decorativa"
+ },
+ {
+  "adv": true,
+  "key": "graphics.hair_quality",
+  "section": "Characters and effects",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Hair Quality",
+  "value": null,
+  "pt": "Cabelo",
+  "es": "Cabello"
+ },
+ {
+  "adv": true,
+  "key": "graphics.hair_simulation_quality",
+  "section": "Characters and effects",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Hair Simulation Quality",
+  "value": null,
+  "pt": "Simulação de cabelo",
+  "es": "Simulación de cabello"
+ },
+ {
+  "adv": true,
+  "key": "graphics.hair_gpu_memory_budget",
+  "section": "Characters and effects",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Hair Memory Budget",
+  "value": null,
+  "pt": "Memória para cabelo",
+  "es": "Memoria de cabello"
+ },
+ {
+  "adv": true,
+  "key": "graphics.fur_display_quality",
+  "section": "Characters and effects",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Fur Quality",
+  "value": null,
+  "pt": "Pelagem",
+  "es": "Pelaje"
+ },
+ {
+  "adv": true,
+  "key": "graphics.particle_quality",
+  "section": "Characters and effects",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Particle Quality",
+  "value": null,
+  "pt": "Partículas",
+  "es": "Partículas"
+ },
+ {
+  "adv": true,
+  "key": "graphics.particle_lighting_quality",
+  "section": "Characters and effects",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Particle Lighting Quality",
+  "value": null,
+  "pt": "Iluminação de partículas",
+  "es": "Iluminación de partículas"
+ },
+ {
+  "adv": true,
+  "key": "graphics.damage_models_enabled",
+  "section": "Characters and effects",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Damage Models",
+  "value": null,
+  "pt": "Modelos de dano",
+  "es": "Modelos de daños"
+ },
+ {
+  "adv": true,
+  "key": "graphics.water_lighting_quality",
+  "section": "Water",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Water Lighting Quality",
+  "value": null,
+  "pt": "Iluminação da água",
+  "es": "Iluminación del agua"
+ },
+ {
+  "adv": true,
+  "key": "graphics.water_reflection_res_x",
+  "section": "Water",
+  "shape": [
+   "select",
+   [
+    [
+     256,
+     "256"
+    ],
+    [
+     512,
+     "512"
+    ],
+    [
+     1024,
+     "1024"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Water Reflection Width",
+  "value": null,
+  "pt": "Largura do reflexo da água",
+  "es": "Ancho del reflejo del agua"
+ },
+ {
+  "adv": true,
+  "key": "graphics.water_reflection_res_y",
+  "section": "Water",
+  "shape": [
+   "select",
+   [
+    [
+     128,
+     "128"
+    ],
+    [
+     256,
+     "256"
+    ],
+    [
+     512,
+     "512"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Water Reflection Height",
+  "value": null,
+  "pt": "Altura do reflexo da água",
+  "es": "Altura del reflejo del agua"
+ },
+ {
+  "adv": true,
+  "key": "graphics.water_reflection_ssr",
+  "section": "Water",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Water Screen Space Reflections",
+  "value": null,
+  "pt": "Reflexos da água em tela",
+  "es": "Reflejos del agua en pantalla"
+ },
+ {
+  "adv": true,
+  "key": "graphics.water_simulation_quality",
+  "section": "Water",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Water Simulation Quality",
+  "value": null,
+  "pt": "Simulação da água",
+  "es": "Simulación de agua"
+ },
+ {
+  "adv": true,
+  "key": "graphics.water_surface_wave_sim_quality",
+  "section": "Water",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Water Surface Waves",
+  "value": null,
+  "pt": "Ondas de superfície",
+  "es": "Olas de superficie"
+ },
+ {
+  "adv": true,
+  "key": "graphics.water_tessellation_quality",
+  "section": "Water",
+  "shape": [
+   "select",
+   [
+    [
+     "low",
+     "Low"
+    ],
+    [
+     "medium",
+     "Medium"
+    ],
+    [
+     "high",
+     "High"
+    ],
+    [
+     "ultra",
+     "Ultra"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Water Tessellation",
+  "value": null,
+  "pt": "Tesselação da água",
+  "es": "Teselación del agua"
+ },
+ {
+  "adv": true,
+  "key": "graphics.motion_blur_limit",
+  "section": "Image and performance",
+  "shape": [
+   "select",
+   [
+    [
+     0.0,
+     "0.0"
+    ],
+    [
+     4.0,
+     "4.0"
+    ],
+    [
+     8.0,
+     "8.0"
+    ],
+    [
+     16.0,
+     "16.0"
+    ],
+    [
+     32.0,
+     "32.0"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "Motion Blur Limit",
+  "value": null,
+  "pt": "Limite de desfoque",
+  "es": "Límite de desenfoque"
+ },
+ {
+  "adv": true,
+  "key": "graphics.sharpen_enabled",
+  "section": "Image and performance",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Built-in Sharpening",
+  "value": null,
+  "pt": "Nitidez integrada",
+  "es": "Nitidez integrada"
+ },
+ {
+  "adv": true,
+  "key": "graphics.ssro_sample_count",
+  "section": "Image and performance",
+  "shape": [
+   "select",
+   [
+    [
+     1,
+     "1"
+    ],
+    [
+     2,
+     "2"
+    ],
+    [
+     4,
+     "4"
+    ],
+    [
+     8,
+     "8"
+    ]
+   ],
+   false
+  ],
+  "tab": "Graphics",
+  "title": "SSRO Samples",
+  "value": null,
+  "pt": "Amostras SSRO",
+  "es": "Muestras SSRO"
+ },
+ {
+  "adv": true,
+  "key": "graphics.vrs_enabled",
+  "section": "Image and performance",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Variable Rate Shading",
+  "value": null,
+  "pt": "Sombreamento de taxa variável",
+  "es": "Sombreado de tasa variable"
+ },
+ {
+  "adv": true,
+  "key": "graphics.transfer_queues_enabled",
+  "section": "Image and performance",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Graphics",
+  "title": "Transfer Queues",
+  "value": null,
+  "pt": "Filas de transferência",
+  "es": "Colas de transferencia"
+ },
+ {
+  "adv": false,
+  "key": "profiling.sample_hz",
+  "section": "Profiling",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Sample hz",
+  "value": 2000
+ },
+ {
+  "adv": false,
+  "key": "profiling.stack_bytes",
+  "section": "Profiling",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Stack bytes",
+  "value": 16384
+ },
+ {
+  "adv": false,
+  "key": "profiling.expand",
+  "section": "Profiling",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Expand",
+  "value": []
+ },
+ {
+  "adv": false,
+  "key": "profiling.gpu",
+  "section": "Profiling",
+  "shape": [
+   "select",
+   [
+    [
+     "passes",
+     "Passes"
+    ],
+    [
+     "draws",
+     "Draws"
+    ]
+   ],
+   false
+  ],
+  "tab": "Developer",
+  "title": "Gpu",
+  "value": "passes"
+ },
+ {
+  "adv": false,
+  "key": "profiling.ops",
+  "section": "Profiling",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Developer",
+  "title": "Ops",
+  "value": false
+ },
+ {
+  "adv": false,
+  "key": "profiling.deep_every",
+  "section": "Profiling",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Deep every",
+  "value": 0
+ },
+ {
+  "adv": false,
+  "key": "profiling.deep_slow_ms",
+  "section": "Profiling",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Deep slow ms",
+  "value": 0
+ },
+ {
+  "adv": false,
+  "key": "profiling.bare_every",
+  "section": "Profiling",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Bare every",
+  "value": 0
+ },
+ {
+  "adv": false,
+  "key": "dev.marks",
+  "section": "Dev",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Developer",
+  "title": "Marks",
+  "value": false
+ },
+ {
+  "adv": false,
+  "key": "dev.menu_diagnostics",
+  "section": "Dev",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Developer",
+  "title": "Diagnostics tab in the pause menu",
+  "value": false
+ },
+ {
+  "adv": false,
+  "key": "dev.menu_verbose",
+  "section": "Dev",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Developer",
+  "title": "Pause menu verbose logging",
+  "value": false
+ },
+ {
+  "adv": false,
+  "key": "dev.threads_log",
+  "section": "Dev",
+  "shape": [
+   "path"
+  ],
+  "tab": "Developer",
+  "title": "Threads log",
+  "value": null
+ },
+ {
+  "adv": false,
+  "key": "dev.present_limit",
+  "section": "Dev",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Present limit",
+  "value": null
+ },
+ {
+  "adv": false,
+  "key": "dev.decoded_store_gib",
+  "section": "Dev",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Decoded store gib",
+  "value": null
+ },
+ {
+  "adv": false,
+  "key": "dev.portable",
+  "section": "Dev",
+  "shape": [
+   "select",
+   [
+    [
+     "off",
+     "Off"
+    ],
+    [
+     "descriptors",
+     "Descriptors"
+    ]
+   ],
+   false
+  ],
+  "tab": "Developer",
+  "title": "Portable",
+  "value": "off"
+ },
+ {
+  "adv": false,
+  "key": "dev.hold_watchdog",
+  "section": "Dev",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Developer",
+  "title": "Hold watchdog",
+  "value": false
+ },
+ {
+  "adv": false,
+  "key": "dev.streaming_budget",
+  "section": "Dev",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Streaming budget",
+  "value": null
+ },
+ {
+  "adv": false,
+  "key": "dev.fast_bcpack",
+  "section": "Dev",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Developer",
+  "title": "Fast bcpack",
+  "value": false
+ },
+ {
+  "adv": false,
+  "key": "dev.dump_shared",
+  "section": "Dev",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Developer",
+  "title": "Dump shared",
+  "value": false
+ },
+ {
+  "adv": false,
+  "key": "dev.fly_where",
+  "section": "Dev",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Developer",
+  "title": "Fly where",
+  "value": false
+ },
+ {
+  "adv": false,
+  "key": "dev.discard_zero",
+  "section": "Dev",
+  "shape": [
+   "select",
+   [
+    [
+     "each",
+     "Each range"
+    ],
+    [
+     "fill",
+     "Fill"
+    ],
+    [
+     "need",
+     "Where needed"
+    ]
+   ],
+   false
+  ],
+  "tab": "Developer",
+  "title": "Discard zero",
+  "value": "need"
+ },
+ {
+  "adv": false,
+  "key": "dev.discard_poison",
+  "section": "Dev",
+  "shape": [
+   "select",
+   [
+    [
+     "none",
+     "None"
+    ],
+    [
+     "need",
+     "Needed"
+    ],
+    [
+     "skipped",
+     "Skipped"
+    ],
+    [
+     "all",
+     "All"
+    ]
+   ],
+   true
+  ],
+  "tab": "Developer",
+  "title": "Discard poison",
+  "value": "none"
+ },
+ {
+  "adv": false,
+  "key": "dev.discard_tally",
+  "section": "Dev",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Developer",
+  "title": "Discard tally",
+  "value": false
+ },
+ {
+  "adv": false,
+  "key": "dev.pager_drift",
+  "section": "Dev",
+  "shape": [
+   "select",
+   [
+    [
+     "off",
+     "Off"
+    ],
+    [
+     "all",
+     "All"
+    ],
+    [
+     "map_data",
+     "map_data only"
+    ]
+   ],
+   false
+  ],
+  "tab": "Developer",
+  "title": "Pager drift",
+  "value": "off"
+ },
+ {
+  "adv": false,
+  "key": "dev.draw_probe",
+  "section": "Dev",
+  "shape": [
+   "path"
+  ],
+  "tab": "Developer",
+  "title": "Draw probe",
+  "value": null
+ },
+ {
+  "adv": false,
+  "key": "dev.fg_capture",
+  "section": "Dev",
+  "shape": [
+   "path"
+  ],
+  "tab": "Developer",
+  "title": "Fg capture",
+  "value": null
+ },
+ {
+  "adv": false,
+  "key": "dev.fg_capture_frames",
+  "section": "Dev",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Fg capture frames",
+  "value": 90
+ },
+ {
+  "adv": false,
+  "key": "dev.fg_capture_skip",
+  "section": "Dev",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Fg capture skip",
+  "value": 0
+ },
+ {
+  "adv": false,
+  "key": "dev.fg_capture_on_measured",
+  "section": "Dev",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Developer",
+  "title": "Fg capture on measured",
+  "value": false
+ },
+ {
+  "adv": false,
+  "key": "dev.upscaler_capture",
+  "section": "Dev",
+  "shape": [
+   "path"
+  ],
+  "tab": "Developer",
+  "title": "Upscaler capture",
+  "value": null
+ },
+ {
+  "adv": false,
+  "key": "dev.upscaler_capture_frames",
+  "section": "Dev",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Upscaler capture frames",
+  "value": 60
+ },
+ {
+  "adv": false,
+  "key": "dev.upscaler_capture_skip",
+  "section": "Dev",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Upscaler capture skip",
+  "value": 0
+ },
+ {
+  "adv": false,
+  "key": "dev.upscaler_capture_on_measured",
+  "section": "Dev",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Developer",
+  "title": "Upscaler capture on measured",
+  "value": false
+ },
+ {
+  "adv": false,
+  "key": "dev.benchmark_allow_fg",
+  "section": "Dev",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Developer",
+  "title": "Benchmark allow fg",
+  "value": false
+ },
+ {
+  "adv": false,
+  "key": "dev.keys.always",
+  "section": "Dev",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Always",
+  "value": null
+ },
+ {
+  "adv": false,
+  "key": "dev.keys.menu",
+  "section": "Dev",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Menu",
+  "value": null
+ },
+ {
+  "adv": false,
+  "key": "dev.keys.world",
+  "section": "Dev",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "World",
+  "value": null
+ },
+ {
+  "adv": false,
+  "key": "dev.script.route",
+  "section": "Dev",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Route",
+  "value": null
+ },
+ {
+  "adv": false,
+  "key": "dev.script.benchmark_flight",
+  "section": "Dev",
+  "shape": [
+   "path"
+  ],
+  "tab": "Developer",
+  "title": "Benchmark flight",
+  "value": null
+ },
+ {
+  "adv": false,
+  "key": "dev.script.benchmark_session",
+  "section": "Dev",
+  "shape": [
+   "path"
+  ],
+  "tab": "Developer",
+  "title": "Benchmark session",
+  "value": null
+ },
+ {
+  "adv": false,
+  "key": "dev.script.geometry_probe",
+  "section": "Dev",
+  "shape": [
+   "path"
+  ],
+  "tab": "Developer",
+  "title": "Geometry probe",
+  "value": null
+ },
+ {
+  "adv": false,
+  "key": "dev.script.geometry_probe_verify_candidates",
+  "section": "Dev",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Developer",
+  "title": "Geometry probe verify candidates",
+  "value": false
+ },
+ {
+  "adv": false,
+  "key": "dev.script.spin",
+  "section": "Dev",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Spin",
+  "value": 11300
+ },
+ {
+  "adv": false,
+  "key": "dev.script.look_down",
+  "section": "Dev",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Look down",
+  "value": 0
+ },
+ {
+  "adv": false,
+  "key": "dev.script.spin_stick",
+  "section": "Dev",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Spin stick",
+  "value": 0.7
+ },
+ {
+  "adv": false,
+  "key": "dev.script.aim",
+  "section": "Dev",
+  "shape": [
+   "select",
+   [
+    [
+     "off",
+     "Off"
+    ],
+    [
+     "steady",
+     "Steady"
+    ],
+    [
+     "random",
+     "Random"
+    ]
+   ],
+   false
+  ],
+  "tab": "Developer",
+  "title": "Aim",
+  "value": "off"
+ },
+ {
+  "adv": false,
+  "key": "dev.script.weapon_wheel",
+  "section": "Dev",
+  "shape": [
+   "select",
+   [
+    [
+     "cycle",
+     "Cycle"
+    ]
+   ],
+   true
+  ],
+  "tab": "Developer",
+  "title": "Weapon wheel",
+  "value": null
+ },
+ {
+  "adv": false,
+  "key": "dev.script.clock",
+  "section": "Dev",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Clock",
+  "value": null
+ },
+ {
+  "adv": false,
+  "key": "dev.script.exit_at_end",
+  "section": "Dev",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Developer",
+  "title": "Exit at end",
+  "value": false
+ },
+ {
+  "adv": false,
+  "key": "dev.script.shots",
+  "section": "Dev",
+  "shape": [
+   "path"
+  ],
+  "tab": "Developer",
+  "title": "Shots",
+  "value": null
+ },
+ {
+  "adv": false,
+  "key": "dev.rico.listen",
+  "section": "Dev",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Developer",
+  "title": "Listen",
+  "value": false
+ },
+ {
+  "adv": false,
+  "key": "dev.rico.arrows_dpad",
+  "section": "Dev",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Developer",
+  "title": "Arrows dpad",
+  "value": true
+ },
+ {
+  "adv": false,
+  "key": "dev.rico.steer_ramp_ms",
+  "section": "Dev",
+  "shape": [
+   "text"
+  ],
+  "tab": "Developer",
+  "title": "Steer ramp ms",
+  "value": 0.0
+ },
+ {
+  "adv": false,
+  "key": "dev.rico.menu_mouse_step",
+  "section": "Dev",
+  "shape": [
+   "bool"
+  ],
+  "tab": "Developer",
+  "title": "Menu mouse step",
+  "value": false
+ }
+]

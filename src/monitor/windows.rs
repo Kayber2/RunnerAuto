@@ -404,6 +404,16 @@ pub(super) fn collect(mut task: Task, stop: Receiver<bool>) -> Result<()> {
     unsafe {
         SetThreadPriority(GetCurrentThread(), -1);
     }
+    // Query in parallel so that CIM startup does not delay PresentMon.
+    let gpu=task.session.gpu.clone();
+    let mut driver=Some(thread::spawn(move||->Option<String>{
+        use std::os::windows::process::CommandExt;
+        let exe=PathBuf::from(std::env::var_os("SystemRoot")?).join("System32/WindowsPowerShell/v1.0/powershell.exe");
+        let output=Command::new(exe).creation_flags(0x08000000).env("RA_GPU",gpu?)
+            .args(["-NoProfile","-NonInteractive","-Command","Get-CimInstance Win32_VideoController -OperationTimeoutSec 5 | Where-Object Name -eq $env:RA_GPU | Select-Object -First 1 -ExpandProperty DriverVersion"]).output().ok()?;
+        let version=String::from_utf8(output.stdout).ok()?.trim().to_owned();
+        (output.status.success()&&!version.is_empty()&&version.chars().all(|c|c.is_ascii_digit()||c=='.')).then_some(version)
+    }));
     let root = &task.root;
     let _lock = storage::lock(root).or_else(|err| {
         if err
@@ -521,15 +531,21 @@ pub(super) fn collect(mut task: Task, stop: Receiver<bool>) -> Result<()> {
         } else {
             None
         };
-        let sample = {
+        let visible = task.prefs.live && !done && task.panel_visible.load(Ordering::Relaxed);
+        let (sample,graph) = {
             let mut f = feed.lock().map_err(|_| anyhow::anyhow!("CSV"))?;
             if let Some(a) = allowed {
                 f.allowed = a;
             }
-            f.sample()
+            let sample=f.sample();
+            let graph=if visible && sample.as_ref().is_some_and(|(_,m,_)|m.intervals!=task.session.metrics.intervals) {
+                f.graph()
+            } else {VecDeque::new()};
+            (sample,graph)
         };
         if let Some((pid, mut metrics, live)) = sample {
             if pid!=observed_pid || elapsed>=next_inventory {
+                if driver.as_ref().is_some_and(|d|d.is_finished()){task.session.driver_version=driver.take().and_then(|j|j.join().ok()).flatten();}
                 if pid!=observed_pid { task.session.profile["modules"]=serde_json::json!([]); }
                 observed_pid=pid;
                 next_inventory=elapsed+if elapsed<10 {10}else{60};
@@ -552,8 +568,8 @@ pub(super) fn collect(mut task: Task, stop: Receiver<bool>) -> Result<()> {
             task.session.metrics = metrics;
             task.session.process_id = pid;
             task.session.duration_seconds = elapsed;
-            if task.prefs.live && !done && task.panel_visible.load(Ordering::Relaxed) {
-                task.send(Event::Live(task.session.clone(), live));
+            if visible {
+                task.send(Event::Live(task.session.clone(), live, graph));
             }
             if task.prefs.recover && !done && saved.elapsed().as_secs() >= 60 {
                 if let Err(e) = storage::checkpoint(root, &task.session) {

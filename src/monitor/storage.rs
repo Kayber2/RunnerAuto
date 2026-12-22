@@ -52,12 +52,12 @@ fn write_marker(path: &Path) -> Result<()> {
         .create_new(true)
         .open(path)
         .with_context(|| format!("create FPS cleanup marker {}", path.display()))?;
-    completed.write_all(b"RunnerAuto 1.3.4: FPS store cleared once\n")?;
+    completed.write_all(b"RunnerAuto 1.3.7: existing FPS history preserved\n")?;
     completed.sync_all()?;
     Ok(())
 }
 
-/// Removes the contents of the FPS store once for this application update.
+/// Adopt the legacy cleanup receipt without clearing any stored history.
 /// The receipt is stored in %LOCALAPPDATA%\\RunnerAuto\\State, outside Monitor.
 pub(super) fn clear_once(root: &Path) -> Result<bool> {
     clear_once_with_marker(root, &cleanup_marker()?)
@@ -115,34 +115,10 @@ fn clear_once_with_marker(root: &Path, marker: &Path) -> Result<bool> {
         return Ok(false);
     }
 
-    if root_exists {
-        for item in fs::read_dir(root)? {
-            let path = item?.path();
-            let meta = fs::symlink_metadata(&path)?;
-            if meta.file_type().is_symlink() {
-                // Remove the link itself, never traverse its target.
-                #[cfg(windows)]
-                {
-                    if path.is_dir() {
-                        fs::remove_dir(&path)?;
-                    } else {
-                        fs::remove_file(&path)?;
-                    }
-                }
-                #[cfg(not(windows))]
-                fs::remove_file(&path)?;
-            } else if meta.is_dir() {
-                fs::remove_dir_all(&path)?;
-            } else {
-                fs::remove_file(&path)?;
-            }
-        }
-    } else {
-        fs::create_dir_all(root)?;
-    }
-
+    // A copied history may have no local receipt. Only an explicit reset may erase it.
+    if !root_exists { fs::create_dir_all(root)?; }
     write_marker(marker)?;
-    Ok(true)
+    Ok(false)
 }
 pub(super) fn lock(root: &Path) -> Result<File> {
     fs::create_dir_all(root)?;
@@ -162,6 +138,8 @@ pub(super) fn atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     f.write_all(bytes)?;
     f.as_file().sync_all()?;
     f.persist(path)?;
+    #[cfg(target_os="linux")]
+    {File::open(dir)?.sync_all()?;anyhow::ensure!(fs::read(path)?==bytes,"RA-MONITOR-WRITE");}
     Ok(())
 }
 pub(super) fn path(root: &Path, vendor: &str, id: &str) -> PathBuf {
@@ -180,7 +158,7 @@ pub(super) fn load(file: &Path) -> Result<Vec<Session>> {
         Ok(bytes) => {
             let h: History = serde_json::from_slice(&bytes)?;
             anyhow::ensure!(
-                h.schema_version == 1
+                matches!(h.schema_version,1|2)
                     && file.file_stem() == Some(std::ffi::OsStr::new(&h.project_id))
                     && file.parent().and_then(Path::file_name)
                         == Some(std::ffi::OsStr::new(&h.gpu_vendor))
@@ -198,7 +176,7 @@ pub(super) fn load(file: &Path) -> Result<Vec<Session>> {
 pub(super) fn commit(root: &Path, s: &Session, limit: usize) -> Result<()> {
     anyhow::ensure!(
         HomeProjectCard::ALL
-            .iter()
+            .iter().chain(std::iter::once(&HomeProjectCard::PengVIn))
             .any(|c| c.memory_filter_id() == s.project_id)
             && matches!(
                 s.gpu_vendor.as_str(),
@@ -215,7 +193,7 @@ pub(super) fn commit(root: &Path, s: &Session, limit: usize) -> Result<()> {
             sessions.drain(..sessions.len() - limit);
         }
         let h = History {
-            schema_version: 1,
+            schema_version: 2,
             project_id: s.project_id.clone(),
             project_name: s.project_name.clone(),
             gpu_vendor: s.gpu_vendor.clone(),
@@ -225,7 +203,7 @@ pub(super) fn commit(root: &Path, s: &Session, limit: usize) -> Result<()> {
     }
     Ok(())
 }
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os="linux", test))]
 pub(super) fn checkpoint(root: &Path, s: &Session) -> Result<()> {
     atomic(
         &root.join(format!("{}.pending", s.timestamp.timestamp_micros())),
@@ -258,8 +236,112 @@ pub(super) fn recover(root: &Path, limit: usize) -> Result<()> {
     result
 }
 
+// Only the files owned by the benchmark store are eligible. In particular,
+// never recurse into directories or follow symlinks, junctions or mount links.
+fn plain_path(path: &Path, directory: bool) -> Result<bool> {
+    let meta = match fs::symlink_metadata(path) {
+        Ok(meta) => meta,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(e.into()),
+    };
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        anyhow::ensure!(
+            meta.file_attributes() & 0x400 == 0,
+            "RA-BENCH-LINK {}",
+            path.display()
+        );
+    }
+    anyhow::ensure!(
+        !meta.is_symlink()
+            && if directory {
+                meta.is_dir()
+            } else {
+                meta.is_file()
+            },
+        "RA-BENCH-PATH {}",
+        path.display()
+    );
+    Ok(true)
+}
+
+pub(super) fn reset_benchmarks(root: &Path) -> Result<usize> {
+    let parent = root.parent().context("RA-BENCH-ROOT")?;
+    anyhow::ensure!(root.ends_with("Monitor/FPS"), "RA-BENCH-ROOT");
+    if !plain_path(parent, true)? || !plain_path(root, true)? {
+        return Ok(0);
+    }
+    plain_path(&root.join("capture.lock"), false)?;
+    let _guard = lock(root)?;
+    let mut files = std::collections::BTreeSet::new();
+    let projects = HomeProjectCard::ALL
+        .iter()
+        .chain(std::iter::once(&HomeProjectCard::PengVIn));
+    for vendor in ["AMD", "NVIDIA", "INTEL", "UNKNOWN"] {
+        if !plain_path(&root.join(vendor), true)? {
+            continue;
+        }
+        for project in projects.clone() {
+            let file = path(root, vendor, project.memory_filter_id());
+            if plain_path(&file, false)? {
+                files.insert(file);
+            }
+        }
+    }
+    for item in fs::read_dir(root)? {
+        let file = item?.path();
+        if file.extension().and_then(|s| s.to_str()) == Some("pending")
+            && file
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .is_some_and(|s| s.parse::<i64>().is_ok())
+            && plain_path(&file, false)?
+        {
+            files.insert(file);
+        }
+    }
+    for file in &files {
+        fs::remove_file(file).with_context(|| format!("RA-BENCH-REMOVE {}", file.display()))?;
+    }
+    Ok(files.len())
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn reset_scoped_and_locked() {
+        let tmp=tempfile::tempdir().unwrap();
+        let root=tmp.path().join("Monitor/FPS");
+        let guard=lock(&root).unwrap();
+        let mut s=row(42);
+        commit(&root,&s,100).unwrap();
+        s.gpu_vendor="NVIDIA".into();
+        s.project_id="pengvin".into();
+        commit(&root,&s,100).unwrap();
+        checkpoint(&root,&s).unwrap();
+        let other=root.join("AMD/user.json");
+        fs::write(&other,"keep").unwrap();
+        assert!(reset_benchmarks(&root).is_err());
+        drop(guard);
+        assert_eq!(reset_benchmarks(&root).unwrap(),3);
+        recover(&root,100).unwrap();
+        assert_eq!(reset_benchmarks(&root).unwrap(),0);
+        assert_eq!(fs::read_to_string(other).unwrap(),"keep");
+        assert!(load(&path(&root,"AMD","vodka")).unwrap().is_empty());
+        assert!(load(&path(&root,"NVIDIA","pengvin")).unwrap().is_empty());
+    }
+    #[cfg(unix)]
+    #[test]
+    fn reset_refuses_redirected_vendor() {
+        let tmp=tempfile::tempdir().unwrap();
+        let root=tmp.path().join("Monitor/FPS");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(tmp.path().join("vodka.json"),"keep").unwrap();
+        std::os::unix::fs::symlink(tmp.path(),root.join("AMD")).unwrap();
+        assert!(reset_benchmarks(&root).is_err());
+        assert!(tmp.path().join("vodka.json").exists());
+    }
     use super::*;
     fn row(id: i64) -> Session {
         Session {
@@ -281,7 +363,7 @@ mod tests {
         }
     }
     #[test]
-    fn fps_store_is_cleared_only_once_and_only_inside_target() {
+    fn unmarked_history_is_preserved() {
         let temp = tempfile::tempdir().expect("temporary directory");
         let monitor = temp.path().join("Monitor");
         let root = monitor.join("FPS");
@@ -292,8 +374,8 @@ mod tests {
         fs::write(monitor.join("keep-me.txt"), b"outside FPS must remain").expect("write sibling file");
 
         let marker = temp.path().join("LocalAppData/RunnerAuto/State/fps-storage-reset-1.3.4.done");
-        assert!(clear_once_with_marker(&root, &marker).expect("clear FPS store"));
-        assert!(fs::read_dir(&root).expect("read empty FPS root").next().is_none());
+        assert!(!clear_once_with_marker(&root, &marker).unwrap());
+        assert_eq!(fs::read(root.join("AMD/vodka.json")).unwrap(),b"old session");
         assert_eq!(fs::read(monitor.join("keep-me.txt")).expect("read sibling file"), b"outside FPS must remain");
         assert!(marker.is_file());
         assert!(!monitor.join(".fps-storage-reset-1.3.4.done").exists());
@@ -312,7 +394,7 @@ mod tests {
         fs::create_dir_all(root.join("AMD")).expect("create FPS directory");
         fs::write(root.join("AMD/new.json"), b"new session").expect("write new session");
         let legacy = monitor.join(".fps-storage-reset-1.3.4.done");
-        fs::write(&legacy, b"RunnerAuto 1.3.4: FPS store cleared once\n").expect("write old marker");
+        fs::write(&legacy, b"RunnerAuto 1.3.7: existing FPS history preserved\n").expect("write old marker");
         let marker = temp.path().join("LocalAppData/RunnerAuto/State/fps-storage-reset-1.3.4.done");
 
         assert!(!clear_once_with_marker(&root, &marker).expect("adopt old marker"));
@@ -365,6 +447,13 @@ mod tests {
         assert_eq!(loaded.len(), 1);
         assert!(loaded[0].metrics.ram_total_mb.is_none());
         assert!(loaded[0].metrics.vram_total_mb.is_none());
+        let mut newer=row(2);
+        newer.profile=serde_json::json!({"resolution":"2560x1440"});
+        commit(temp.path(),&newer,100).unwrap();
+        let upgraded:History=serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        assert_eq!(upgraded.schema_version,2);
+        assert!(upgraded.sessions[0].profile.is_null());
+        assert_eq!(load(&file).unwrap()[1].profile["resolution"],"2560x1440");
     }
 
     #[test]

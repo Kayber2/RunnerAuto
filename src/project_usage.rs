@@ -11,13 +11,15 @@ pub(super) enum Kind {
     Download,
     Save,
     Preset,
+    Benchmarks,
 }
 use Kind::*;
-const KINDS: [Kind; 8] = [Cache, Game, Data, Project, Logs, Download, Save, Preset];
+const KINDS: [Kind; 9] = [Cache, Game, Data, Project, Logs, Download, Save, Preset, Benchmarks];
 
 impl Kind {
     pub(super) fn label(self, app: &RunnerAutoApp) -> &'static str {
         match self {
+            Benchmarks => app.tr("Benchmarks · geral", "Benchmarks · all projects", "Benchmarks · todos"),
             Cache => app.tr("Cache", "Cache", "Caché"),
             Game => app.tr("Cache do jogo", "Game cache", "Caché del juego"),
             Data => app.tr("Data", "Data", "Datos"),
@@ -31,14 +33,14 @@ impl Kind {
 }
 #[derive(Default, Clone, Copy)]
 pub(super) struct Usage {
-    sizes: [u64; 8],
+    sizes: [u64; 9],
     pub partial: bool,
 }
 impl Usage {
     pub(super) fn total(self) -> u64 {
         self.sizes.into_iter().fold(0, u64::saturating_add)
     }
-    pub(super) fn sorted(self) -> [(Kind, u64); 8] {
+    pub(super) fn sorted(self) -> [(Kind, u64); 9] {
         let mut rows = KINDS.map(|k| (k, self.sizes[k as usize]));
         rows.sort_by_key(|(_, bytes)| std::cmp::Reverse(*bytes));
         rows
@@ -160,6 +162,9 @@ impl Scan {
                 self.add(&root.join(category).join(group).join(slug), kind);
             }
             let ports = root.join("Ports").join(group);
+            let linux=root.join("Ports/Linux").join(group);
+            self.add(&linux.join(slug),Project);
+            self.add(&linux.join(".runnerauto-rollback").join(slug),Project);
             if card.is_external_engine() {
                 self.add(&ports.join(slug), Project);
             } else {
@@ -181,14 +186,24 @@ impl Scan {
     }
 }
 pub(super) fn measure(config: &UserConfig, card: HomeProjectCard) -> Usage {
+    // Shared by all projects, counted once for the current installation root.
+    let mut scan=Scan::default();
+    scan.add(&monitor::folder(config),Benchmarks);
+    if card==HomeProjectCard::PengVIn {
+        if let Some(p)=&config.pengvin.executable {
+            if p.ends_with("PengVIn/current/pengvin"){
+                if let Some(base)=p.ancestors().nth(2){scan.add(&base.canonicalize().unwrap_or_else(|_|base.into()),Project);}
+            }else{scan.add(p,Project);}
+        }
+        return scan.usage;
+    }
     let Some(slug) = card
         .larp_kind()
         .map(ProjectKind::slug)
         .or_else(|| card.engine_slug())
     else {
-        return Usage::default();
+        return scan.usage;
     };
-    let mut scan = Scan::default();
     let mut roots = vec![config.install_root.clone()];
     roots.extend(config.recovery_roots.iter().cloned());
     roots.extend(config.installations.iter().map(|r| r.install_root.clone()));
@@ -390,6 +405,19 @@ mod tests {
         fs::write(path.join("f"), vec![0; n]).unwrap()
     }
     #[test]
+    fn benchmarks_folder_is_global_including_pengvin() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cfg=UserConfig{install_root:tmp.path().into(),..Default::default()};
+        write(tmp.path(),"Monitor/FPS/AMD",1700);
+        write(tmp.path(),"Monitor/FPS/NVIDIA",23);
+        write(tmp.path(),"Monitor/Other",999);
+        for card in [HomeProjectCard::PengVIn,HomeProjectCard::LarpCity] {
+            let u=measure(&cfg,card);
+            assert_eq!(u.sizes[Benchmarks as usize],1723);
+            assert_eq!(u.total(),1723);
+        }
+    }
+    #[test]
     fn groups_all_versions_and_avoids_other_projects_and_nested_duplicates() {
         let root = tempfile::tempdir().unwrap();
         let p = root.path();
@@ -419,9 +447,9 @@ mod tests {
         }
         let u = measure(&cfg, HomeProjectCard::Jaxe);
         assert!(!u.partial);
-        assert_eq!(u.sizes, [4, 7, 5, 21, 6, 9, 8, 1]);
+        assert_eq!(u.sizes, [4, 7, 5, 21, 6, 9, 8, 1, 0]);
         assert_eq!(u.total(), 61);
-        assert_eq!(u.sorted().map(|(_, b)| b), [21, 9, 8, 7, 6, 5, 4, 1]);
+        assert_eq!(u.sorted().map(|(_, b)| b), [21, 9, 8, 7, 6, 5, 4, 1, 0]);
         assert_eq!(measure(&cfg, HomeProjectCard::Vodka).total(), 100);
     }
     #[test]
@@ -450,7 +478,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             measure(&cfg, HomeProjectCard::LarpCity).sizes,
-            [0, 0, 0, 14, 6, 0, 20, 0]
+            [0, 0, 0, 14, 6, 0, 20, 0, 0]
         );
     }
     #[test]
@@ -508,7 +536,7 @@ mod tests {
             app.accept_usage(
                 card,
                 Usage {
-                    sizes: [1, 2, 3, 4, 5, 6, 7, 8],
+                    sizes: [1, 2, 3, 4, 5, 6, 7, 8, 9],
                     partial: false,
                 },
             );
@@ -531,7 +559,7 @@ mod tests {
                         }
                     })
                     .collect();
-                assert!(labels[0].contains("36 B"));
+                assert!(labels[0].contains("45 B"));
                 assert_eq!(labels[1], card.label());
                 for (i, k) in KINDS.iter().rev().enumerate() {
                     assert_eq!(labels[2 + 2 * i], k.label(&app).to_uppercase());

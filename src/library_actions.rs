@@ -8,7 +8,7 @@ enum MenuAction {
     Import,
 }
 
-fn game_folder(record:&Installation,engine:Option<&ExternalEngineInstallation>,global:Option<&Path>)->Option<PathBuf>{
+pub(super) fn game_folder(record:&Installation,engine:Option<&ExternalEngineInstallation>,global:Option<&Path>)->Option<PathBuf>{
     let exe_dir=engine.and_then(|r|r.game_executable.as_deref()).and_then(Path::parent);
     let local=engine.and_then(|r|r.game_dir.as_deref()).or(record.game_dir.as_deref());
     let candidates=[exe_dir,local,global];
@@ -18,6 +18,11 @@ fn game_folder(record:&Installation,engine:Option<&ExternalEngineInstallation>,g
 
 impl RunnerAutoApp {
     pub(super) fn save_record(&self, id: &str) -> Option<Installation> {
+        #[cfg(target_os="linux")]
+        if id.starts_with("pengvin-") {
+            let (record,_)=self.pengvin_save_record().ok()?;
+            return (record.id==id && self.config.pengvin.linked()).then_some(record);
+        }
         self.config
             .installations
             .iter()
@@ -49,7 +54,7 @@ impl RunnerAutoApp {
         });
     }
 
-    fn library_game_path(
+    pub(super) fn library_game_path(
         &mut self,
         record: &Installation,
         engine: Option<&ExternalEngineInstallation>,
@@ -172,56 +177,8 @@ impl RunnerAutoApp {
         result
     }
 
-    pub(super) fn library_actions(
-        &mut self,
-        ui: &mut egui::Ui,
-        record: &Installation,
-        engine: Option<&ExternalEngineInstallation>,
-        active: bool,
-    ) {
-        let pal = self.pal;
-        let project =
-            engine.map_or_else(|| port_manager::native_card(record.project), |r| r.project);
-        let integration = project_registry::get(project);
-        let target = match engine {
-            Some(r) => LibraryTarget::ExternalEngine(r.path.clone()),
-            None => LibraryTarget::LarpInstallation(record.id.clone()),
-        };
-        let idle = !self.working
-            && !self.game_workload_active()
-            && self.save_jobs.iter().all(|j| j.is_finished());
-        let (state, ready) = self.library_action_state(record, active);
-        let compatible = if matches!(project,HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity) {
-            record.gpu==self.gpu.vendor && self.external_engine_supported(project) && engine.is_some_and(external_engine_installation_files_exist)
-        } else {engine.is_none() || record.gpu == GpuVendor::Unknown || project_registry::supports_gpu(project, record.gpu)};
-        let integrated = engine.is_none() || project.has_play_integration();
-        let label = match state {
-            _ if !compatible => self.tr("NÃO COMPATÍVEL", "NOT COMPATIBLE", "NO COMPATIBLE"),
-            "JOGAR" if !integrated => self.tr("NÃO INTEGRADO", "NOT INTEGRATED", "NO INTEGRADO"),
-            "JOGAR" => self.tr("JOGAR", "PLAY", "JUGAR"),
-            "EXECUTANDO" => self.tr("EXECUTANDO", "RUNNING", "EN EJECUCIÓN"),
-            "EM USO" => self.tr("EM USO", "IN USE", "EN USO"),
-            _ => self.tr("USAR", "USE", "USAR"),
-        };
-        let enabled = idle
-            && ready
-            && compatible
-            && (!active || integrated)
-            && engine.is_none_or(|r| r.executable.is_file());
-        if style::button_dense(
-            ui,
-            &pal,
-            label,
-            BtnKind::Success,
-            if state == "JOGAR" {
-                Icon::Play
-            } else {
-                Icon::Check
-            },
-            enabled,
-        )
-        .session_hint(self).clicked()
-        {
+    pub(super) fn activate_installed(&mut self,record:&Installation,engine:Option<&ExternalEngineInstallation>,active:bool){
+            let project=engine.map_or_else(||port_manager::native_card(record.project),|r|r.project);
             self.config.active_id = engine.is_none().then(|| record.id.clone());
             self.config.active_engine_path = engine.map(|r| r.path.clone());
             self.active_game_session_key = None;
@@ -243,117 +200,6 @@ impl RunnerAutoApp {
                 self.notifications
                     .push(NotificationKind::Success, self.status.clone());
             }
-        }
-        let running=self.game_workload_active();
-        let highlight = self.highlight_game_folder && active && !running;
-        if style::button_dense(
-            ui,
-            &pal,
-            self.tr("Pasta do game", "Game folder", "Carpeta del juego"),
-            if highlight {
-                BtnKind::Success
-            } else {
-                BtnKind::Secondary
-            },
-            Icon::Folder,
-            idle || running,
-        )
-        .on_hover_text(if running {self.tr_source("Open the game folder without changing the current session.")} else {self.tr_source("Game folder")}).clicked()
-        {
-            if running {
-                match game_folder(record,engine,self.config.game_root_dir.as_deref()) {
-                    Some(dir)=>if let Err(e)=open_folder(&dir) {
-                        self.error_dialog=Some(format!("RA-GAME-FOLDER · {}\n{e:#}",display_path(&dir)));
-                    },
-                    None=>self.error_dialog=Some(self.tr_source("The game folder is not configured or no longer exists.")),
-                }
-            } else { self.library_game_path(record, engine); }
-        }
-        if style::button_dense(
-            ui,
-            &pal,
-            self.tr("Abrir pasta", "Open folder", "Abrir carpeta"),
-            BtnKind::Secondary,
-            Icon::External,
-            true,
-        )
-        .on_hover_text(self.tr(
-            "Abre a pasta do projeto no explorador de arquivos.",
-            "Opens the project folder in the file explorer.",
-            "Abre la carpeta del proyecto en el explorador de archivos.",
-        ))
-        .clicked()
-        {
-            if let Err(error) = open_folder(&record.path) {
-                self.error_dialog=Some(format!("RA-FOLDER · {}\n{error:#}",display_path(&record.path)));
-                self.last_error_snapshot = self.error_dialog.clone();
-                self.notifications.push(
-                    NotificationKind::Error,
-                    i18n::ui_message(
-                        self.locale,
-                        "Could not open the project folder: {error}",
-                        &[("error", &format!("{error:#}"))],
-                    ),
-                );
-            }
-        }
-        if highlight {
-            ui.ctx().request_repaint_after(Duration::from_millis(90));
-            ui.spinner();
-            ui.label(
-                RichText::new(self.tr(
-                    "Configure a pasta do game para iniciar este projeto.",
-                    "Set the game folder to launch this project.",
-                    "Configure la carpeta del juego para iniciar este proyecto.",
-                ))
-                .font(style::sans(10.5))
-                .color(pal.warning),
-            );
-        }
-        let presets = integration.is_none_or(|p| p.supports_preset_exchange);
-        match self.action_menu(ui, &record.id, true, idle && presets, true, "PRESET") {
-            Some(MenuAction::Export) => self.export_preset_with_dialog(target.clone()),
-            Some(MenuAction::Import) => self.choose_preset_import_file(target.clone()),
-            Some(MenuAction::OpenPreset) => {
-                let folder = integration.map(|p| p.id).unwrap_or(match record.project {
-                    ProjectKind::LarpCity => "larpcity-larp",
-                    ProjectKind::LarpNeo => "larpcity-neo",
-                    ProjectKind::LarpZero => "gatewayzero-larp-zer0-amd",
-                    ProjectKind::LarpAmd => "iceboerg00-larp-amd",
-                });
-                self.open_port_preset_folder(&record.install_root, folder);
-            }
-            None => {}
-        }
-        let saves = self.has_saves.get(&record.id).copied().unwrap_or(false);
-        if let Some(export) = self.library_menu(
-            ui,
-            &record.id,
-            idle && integration.is_none_or(|p| p.supports_save_management),
-            saves,
-            self.tr("SALVAR", "SAVE", "GUARDAR"),
-        ) {
-            self.choose_save_transfer(record, export);
-        }
-        if style::button_dense(
-            ui,
-            &pal,
-            self.tr("Cache", "Cache", "Caché"),
-            BtnKind::Secondary,
-            Icon::Database,
-            idle && integration.is_none_or(|p| p.supports_cache_management),
-        )
-        .session_hint(self).clicked()
-        {
-            self.open_cache_dialog(record);
-        }
-        self.dependency_repair_button(ui,record,engine,idle);
-        let op=Operation::removal(engine.is_some_and(|r|r.linked));
-        let remove=if self.removing_id.as_ref()==Some(&record.id){op.ongoing(self.locale)}else{op.verb(self.locale)};
-        if style::button_dense(ui, &pal, remove, BtnKind::Danger, Icon::Trash, idle).session_hint(self).clicked() {
-            self.removal = removal::Options::inspect(record, engine.is_some_and(|r| r.linked));
-            self.uninstall_dialog = Some(target);
-        }
     }
 
     pub(super) fn choose_save_transfer(&mut self, record: &Installation, export: bool) {
@@ -400,7 +246,7 @@ impl RunnerAutoApp {
                 let install=record.clone();
                 thread::spawn(move || {
                     let result=ops::validate_save_import(&install,&folder)
-                        .map(|()|(install.id,folder)).map_err(|e|format!("{e:#}"));
+                        .map(|storage|PendingSave{destination:ops::profile_dir_readonly(&install),id:install.id,source:folder,storage}).map_err(|e|format!("{e:#}"));
                     let _=tx.send(WorkerEvent::SaveValidated(result));
                 });
             }
@@ -556,7 +402,7 @@ mod tests {
                     |ctx| {
                         egui::CentralPanel::default().show(ctx, |ui| {
                             ui.horizontal_wrapped(|ui| {
-                                app.library_actions(ui, &install, external.as_ref(), false)
+                                app.installed_card(ui,&crate::library_view::Row{record:install.clone(),engine:external.clone(),project,active:false,key:install.id.clone()},true)
                             });
                         });
                         app.draw_dialogs(ctx);
@@ -572,13 +418,10 @@ mod tests {
             assert!(!labels.iter().any(|t| t.trim() == "ABRIR PASTA PRESET"));
             assert!(!labels.iter().any(|t| t.trim() == "ABRIR PRESET"));
             for label in [
-                "USAR",
-                "PASTA DO GAME",
-                "ABRIR PASTA",
-                "PRESET",
-                "SALVAR",
-                "CACHE",
-                "REPARAR DEPENDÊNCIAS",
+                "JOGAR",
+                "EXPORTAR",
+                "IMPORTAR",
+                "LIMPAR CACHE",
                 "DESINSTALAR",
                 "CONFIRMAR DESINSTALAÇÃO",
                 "APAGAR CACHE",

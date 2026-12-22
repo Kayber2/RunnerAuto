@@ -53,10 +53,7 @@ pub(super) fn history(
         return Ok(vec![]);
     }
     let gpu = external_engine_record_gpu(current).context("RA-ROLLBACK-GPU")?;
-    let root = current
-        .path
-        .ancestors()
-        .nth(4)
+    let root = storage_layout::port_owner(&current.path)
         .context("RA-ROLLBACK-PATH")?;
     let parent = external_engine_install_parent(root, current.project, gpu)?;
     anyhow::ensure!(
@@ -185,7 +182,7 @@ pub(super) fn publish_with_recovery(
         path
     };
     let recovery = if let Some(tx) = tx.filter(|_|old.is_none() && !previous.is_some_and(|p|p.path.is_dir())) {
-        let root = new.path.ancestors().nth(4).context("RA-ENGINE-INSTALL-001")?;
+        let root = storage_layout::port_owner(&new.path).context("RA-ENGINE-INSTALL-001")?;
         recovery::prepare(&external_engine_as_installation(&new,root),tx)?
     } else { recovery::Transaction::default() };
     new.executable = destination.join(new.executable.strip_prefix(&stage)?);

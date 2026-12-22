@@ -121,7 +121,7 @@ pub(crate) fn integrity_hint(ui: &mut egui::Ui, pal: &Palette, label: &'static s
 // Os títulos das três colunas usam o mesmo card_header/caps_accent e, portanto,
 // compartilham família, tamanho, espaçamento e verde semântico do tema.
 // ───────────────────────────── blocos de interface ─────────────────────────────
-fn card_header(ui: &mut egui::Ui, pal: &Palette, glyph: Glyph, title: &str, right: impl FnOnce(&mut egui::Ui)) {
+pub(crate) fn card_header(ui: &mut egui::Ui, pal: &Palette, glyph: Glyph, title: &str, right: impl FnOnce(&mut egui::Ui)) {
     let width = ui.available_width();
     ui.allocate_ui_with_layout(Vec2::new(width, HOME_PANEL_HEADER_HEIGHT), Layout::left_to_right(Align::Center), |ui| {
         ui.set_min_size(Vec2::new(width, HOME_PANEL_HEADER_HEIGHT));
@@ -168,7 +168,7 @@ fn bounded_label(ui: &mut egui::Ui, text: &str, font: egui::FontId, color: Color
 }
 
 /// Destaque da coluna Versões: número em Doto, descrição curta e autor (repositório) com selo.
-fn version_hero(ui: &mut egui::Ui, pal: &Palette, version: &str, about: &str, repo: &str, badge: &str, badge_color: Color32) {
+pub(crate) fn version_hero(ui: &mut egui::Ui, pal: &Palette, version: &str, about: &str, repo: &str, badge: &str, badge_color: Color32) {
     let width = ui.available_width();
     style::hero(ui, pal, version, 38.0, width);
     ui.add_space(4.);
@@ -193,7 +193,7 @@ fn centered_action_row(ui: &mut egui::Ui, compact: bool, add_contents: impl FnOn
 
 /// Linha responsiva "rótulo à esquerda, controle à direita". O seletor recebe apenas a largura
 /// reservada ao controle; o rótulo pode quebrar linha e nunca empurra a borda do cartão.
-fn setting_row(
+pub(crate) fn setting_row(
     ui: &mut egui::Ui,
     pal: &Palette,
     label: &str,
@@ -286,15 +286,15 @@ fn status_banner(ui: &mut egui::Ui, glyph: Glyph, color: Color32, text: &str) {
 /// Limite exibido quando o `settings.ini` não grava `frame_rate` (padrão do jogo).
 const DEFAULT_FPS: u32 = 60;
 
-struct ListItem {
-    label: String,
-    tooltip: String,
-    selected: bool,
+pub(crate) struct ListItem {
+    pub(crate) label: String,
+    pub(crate) tooltip: String,
+    pub(crate) selected: bool,
 }
 
 /// Lista de opções (OUTRAS VERSÕES, PRESET GRÁFICO) com o seletor flutuante global.
 /// Devolve o índice clicado.
-fn choice_list(ui: &mut egui::Ui, pal: &Palette, id: &str, title: &str, items: &[ListItem], enabled: bool) -> Option<usize> {
+pub(crate) fn choice_list(ui: &mut egui::Ui, pal: &Palette, id: &str, title: &str, items: &[ListItem], enabled: bool) -> Option<usize> {
     let mut picked = None;
     let selected_index = items.iter().position(|item| item.selected).unwrap_or(0);
     let selected_text = items
@@ -460,6 +460,8 @@ impl RunnerAutoApp {
 
     // ───────────────────────────── coluna 2 ─────────────────────────────
     pub(crate) fn draw_project_hud(&mut self, ui: &mut egui::Ui) {
+        #[cfg(target_os="linux")]
+        if self.selected_home_project == HomeProjectCard::PengVIn { self.pengvin_profile(ui); return; }
         if self.selected_home_project.is_external_engine() {
             self.draw_engine_profile_card(ui);
             return;
@@ -629,7 +631,7 @@ impl RunnerAutoApp {
             }
         }
     }
-    fn unavailable_profile_row(&self, ui: &mut egui::Ui, id: &str, label: &str) {
+    pub(crate) fn unavailable_profile_row(&self, ui: &mut egui::Ui, id: &str, label: &str) {
         let pal = self.pal.performance();
         let text = self.tr("Indisponível", "Unavailable", "No disponible");
         ui.add_enabled_ui(false, |ui| {
@@ -660,7 +662,7 @@ impl RunnerAutoApp {
         } else { 0.0 }
     }
 
-    fn profile_card(&mut self, ui: &mut egui::Ui, enabled: bool, controls: impl FnOnce(&mut Self, &mut egui::Ui)) -> bool {
+    pub(crate) fn profile_card(&mut self, ui: &mut egui::Ui, enabled: bool, controls: impl FnOnce(&mut Self, &mut egui::Ui)) -> bool {
         let pal = self.pal.performance();
         let slot = self.home_col_slot;
         let mut edit = false;
@@ -675,6 +677,8 @@ impl RunnerAutoApp {
                     egui::show_tooltip_at_pointer(ui.ctx(), ui.layer_id(), area.id.with("session"), |ui| { ui.label(self.game_lock_hint()); });
                 }
             } else { controls(self, ui); }
+            #[cfg(target_os="linux")]
+            crate::proton::row(self, ui);
             });
             self.profile_recap(ui);
         });
@@ -830,6 +834,13 @@ impl RunnerAutoApp {
 
     // ───────────────────────────── coluna 3 ─────────────────────────────
     /// Mede disco e cache em segundo plano, no máximo uma varredura por vez.
+    #[cfg(target_os="linux")]
+    pub(crate) fn linux_panel(&mut self, ui:&mut egui::Ui, content:impl FnOnce(&mut Self,&mut egui::Ui)) {
+        let slot=self.home_col_slot;
+        let h=measured_profile_card(self.card(),ui,self.profile_height_target(),|ui|content(self,ui));
+        if slot<self.home_nat.len(){ self.home_nat[slot]=h; }
+    }
+
     pub(crate) fn draw_col_info(&mut self, ui: &mut egui::Ui) {
         self.ensure_disk_scan();
         let pal = self.pal.performance();
@@ -841,7 +852,7 @@ impl RunnerAutoApp {
             .cloned()
             .unwrap_or_else(|| self.tr("GPU não identificada", "GPU not identified", "GPU no identificada").to_string());
         let updates = self.pending_updates();
-        let (_,compatible) = self.package_requirements();
+        let compatible = self.selected_home_project == HomeProjectCard::PengVIn || self.package_requirements().1;
         let status_text = if !compatible {
             Some(self.tr("GPU ou plataforma sem build compatível para este projeto.", "No compatible build for this GPU or platform.", "Sin build compatible para esta GPU o plataforma.").to_string())
         } else if updates > 0 {

@@ -102,7 +102,7 @@ fn keep(root: &Path, gpu: GpuVendor, legacy: &Path, project: HomeProjectCard) ->
 // Unexpected siblings, other releases and links always prevent SDK removal.
 pub(super) fn prepare_removal(target: &Path, gpu: GpuVendor, remove: bool) -> Result<()> {
     let parent = target.parent().context("RA-SDK-PATH")?;
-    let root = target.ancestors().nth(4).context("RA-SDK-PATH")?;
+    let root = storage_layout::port_owner(target).context("RA-SDK-PATH")?;
     if !alone(parent, target.file_name())? {
         return Ok(());
     }

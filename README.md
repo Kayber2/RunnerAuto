@@ -14,7 +14,7 @@
 >
 > RunnerAuto foi criado originalmente por **Kayber**. Consulte a seção de licença e créditos para informações sobre forks.
 
-## RunnerAuto 1.3.7
+## RunnerAuto 1.3.8
 
 A Home ganhou um carrossel infinito e o catálogo inclui o [StivenLVDK](https://github.com/Stiven0101/StivenLVDK), de Stiven Melo.
 
@@ -23,11 +23,19 @@ A Home ganhou um carrossel infinito e o catálogo inclui o [StivenLVDK](https://
 
 **[PengVIn](https://radicle.network/nodes/iris.radicle.network/rad%3Az2K8fticzSEZb5PF9YDFk2GHY3V3b) 0.3.0** · Equipe PengVIn · [GPL-3.0-or-later](LICENSES/PengVIn.txt) · [Presets](docs/PENGVIN.md)
 
-No Linux, vincule seu executável local na Início ou em Instalados. Edite o preset no RunnerAuto e importe o TOML no PengVIn.
+No Linux x86_64, baixe `RunnerAuto-1.3.8-Linux-r25-x86_64.run` para a pasta Downloads. Abra um terminal nessa pasta (no gerenciador de arquivos, use **Abrir no terminal**) e execute:
+
+```bash
+bash RunnerAuto-1.3.8-Linux-r25-x86_64.run
+```
+
+Não use `sudo` nem precisa aplicar `chmod`. O instalador cria a entrada no menu de aplicativos e, quando a pasta de área de trabalho está disponível, um atalho com o ícone do RunnerAuto. Para abrir depois, procure **RunnerAuto** no menu ou use o atalho. Em Início, selecione PengVIn e confirme o destino. O assistente prepara o Radicle e vincula o executável após a compilação. Use Perfil → Editor de presets e clique em Aplicar antes de jogar.
+
+Abra **Benchmarks** ao lado de **Instalados** para consultar o **Histórico de desempenho** e o **Ranking**. Selecione o projeto no topo da página. O monitoramento continua em **Hardware**.
 
 A atualização respeita a política do Windows. A verificação de SHA-256 é obrigatória quando há hash disponível. Consulte a documentação de compilação para conferir o instalador.
 
-[Privacidade](PRIVACY.md) · [Segurança](SECURITY.md) · [Build](docs/BUILD-1.3.4.md)
+[Privacidade](PRIVACY.md) · [Segurança](SECURITY.md) · [Guia Linux](docs/BUILD-LINUX.md)
 
 
 No Windows x64, **Monitorar desempenho** e **Exibir FPS ao vivo** vêm ativados nas novas configurações. As escolhas já salvas são preservadas. A engrenagem permite testar o ETW, reparar o PresentMon offline, exibir FPS ao vivo e ajustar o histórico. Ao encerrar o jogo, consulte a última sessão e o histórico por projeto em `Monitor\FPS`. O painel Hardware exibe apenas medições locais de desempenho. [Métricas e diagnóstico](docs/MONITOR-1.3.4.md).
@@ -90,25 +98,26 @@ O RunnerAuto automatiza tarefas repetitivas de gerenciamento de projetos. Consul
 | Arquivo / plataforma | Tipo | Qual escolher? |
 | --- | --- | --- |
 | `RunnerAuto-setup-x64.exe` | Instalador | **Recomendado** para a maioria dos jogadores. |
-| `RunnerAuto-linux-x86_64-Experimental` | Executável Linux nativo | Linux x86_64 (experimental); glibc 2.39 ou superior. |
+| `RunnerAuto-1.3.8-Linux-r25-x86_64.run` | Instalador Linux por usuário | **Recomendado** no Linux x86_64; cria entrada no menu e atalho na área de trabalho. |
+| `RunnerAuto-linux-x86_64-Experimental` | Executável Linux nativo | Alternativa manual/experimental; glibc 2.39 ou superior. |
 
 Baixe apenas **uma** opção. O nome e a versão dos arquivos podem mudar entre releases; confira os assets publicados. A distribuição do executável portátil está temporariamente suspensa para análise de um alerta de antivírus. Não baixe o arquivo automático **Source code** se você só deseja jogar.
 
 #### Linux x86_64 — como executar
 
-Baixe o asset Linux em Releases quando disponível. Abra o terminal na pasta do download e execute:
+Baixe `RunnerAuto-1.3.8-Linux-r25-x86_64.run` em **Assets**. Abra o terminal diretamente na pasta Downloads e execute:
 
 ```bash
-getconf GNU_LIBC_VERSION
-chmod +x RunnerAuto-linux-x86_64-Experimental
-./RunnerAuto-linux-x86_64-Experimental
+bash RunnerAuto-1.3.8-Linux-r25-x86_64.run
 ```
 
-Compatibilidade prevista (não testada): Ubuntu 24.04/26.04, Mint 22.x, Debian 13, Fedora recente, Bazzite, Arch e CachyOS atualizados. Requer sessão gráfica X11/Wayland e bibliotecas/drivers compatíveis. Ubuntu 22.04 e Debian 12 não atendem à glibc mínima deste build. SteamOS depende da versão. Consulte o guia Linux. [Guia Linux](docs/BUILD-LINUX.md).
+O instalador é executado como usuário comum, sem `sudo` e sem `chmod`. Ele instala o aplicativo em `~/.local/share/runnerauto-app`, registra RunnerAuto no menu de aplicativos e cria `RunnerAuto.desktop` na pasta de área de trabalho configurada pelo sistema. Atalhos existentes criados manualmente são preservados. Para conferir o payload antes da instalação, acrescente `--verify`; para desinstalar, execute o mesmo arquivo com `--uninstall`. Configurações e saves do usuário são preservados.
+
+Compatibilidade prevista (não testada em uso real): Ubuntu 24.04/26.04, Mint 22.x, Debian 13, Fedora recente, Bazzite, Arch e CachyOS atualizados. Requer sessão gráfica X11/Wayland e bibliotecas/drivers compatíveis. Ubuntu 22.04 e Debian 12 não atendem à glibc mínima deste build. SteamOS depende da versão. Consulte o guia Linux. [Guia Linux](docs/BUILD-LINUX.md).
 
 ### 2. Instalar e concluir o assistente (Wizard)
 
-1. No Windows, execute o instalador. No Linux, siga os comandos acima.
+1. No Windows, execute o instalador. No Linux, rode o arquivo `.run` com `bash`, conforme os comandos acima.
 2. Abra o RunnerAuto. Na primeira execução, o wizard de boas-vindas em duas etapas ajuda a configurar o aplicativo e identifica o idioma do sistema.
 3. Selecione a **pasta raiz do jogo original**. Use a busca assistida ou selecione manualmente a pasta que contém `game_scarlett_master.exe`, quando exigido pela integração. Não selecione apenas o executável.
 4. Confirme as opções do assistente e conclua. O diretório padrão de gerenciamento é `C:\Games\RunnerAuto` (Windows) ou `~/Games/RunnerAuto` (Linux), alterável em **Preferências → Instalação**. Ele é diferente da pasta do jogo original.
@@ -258,7 +267,7 @@ cargo build --release --locked --bin runnerauto
 | `build_installers_windows.bat` | Gerar instaladores conforme `packager.json`. |
 | `cargo check-SHA-256.bat` | Executar verificações de compilação, integridade e migração da preferência SHA-256. |
 
-Para Linux x86_64, execute `bash build_linux.sh --install-deps` (Ubuntu/Debian) e `bash build_linux.sh`. No Windows 10/11 com WSL2, use `build_linux.bat --install-deps` e `build_linux.bat` com WSL2 e Rust instalado dentro do Linux. O binário fica em `dist/linux/RunnerAuto-linux-x86_64-Experimental`. Veja o [guia de compilação Linux](docs/BUILD-LINUX.md). O suporte continua experimental, sem garantia de paridade com Windows.
+Para Linux x86_64, execute `bash build_linux.sh --install-deps` (Ubuntu/Debian) e `bash build_linux.sh`. O build gera o executável nativo e o instalador `.run` em `dist/linux/`. No Windows 10/11 com WSL2, use `build_linux.bat --install-deps` e `build_linux.bat` com WSL2 e Rust instalado dentro do Linux. Veja o [guia de compilação Linux](docs/BUILD-LINUX.md). O suporte continua experimental, sem garantia de paridade com Windows.
 
 ### Organização e integridade
 

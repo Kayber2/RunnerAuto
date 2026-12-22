@@ -25,11 +25,12 @@ def keys(s):
     return {json.loads(m.group(2)) for m in tri.finditer(s)} | {json.loads(m.group(1)) for m in simple.finditer(s)}
 def section(a,b):
     return main[main.index(a):main.index(b,main.index(a)+len(a))]
-areas={'storage_page':keys((root/'src/storage_page.rs').read_text(encoding='utf-8'))|{'Projects and SDKs','Downloads','Game data','Caches','Logs','Preset backups','Save backups','AppData'},
+areas={'benchmark_dashboard':keys((root/'src/monitor/dashboard.rs').read_text(encoding='utf-8'))|keys((root/'src/monitor/share.rs').read_text(encoding='utf-8')),
+       'storage_page':keys((root/'src/storage_page.rs').read_text(encoding='utf-8'))|{'Projects and SDKs','Downloads','Game data','Caches','Logs','Preset backups','Save backups','AppData'},
        'hardware_storage':keys((root/'src/project_usage.rs').read_text(encoding='utf-8')),
        'help':keys(section('    fn draw_help(', '    fn export_diagnostic(')),
-       'library':keys(section('    fn library_port_heading(', '    fn draw_help(')),
-       'preset_editor':keys((root/'src/settings_page.rs').read_text(encoding='utf-8'))|keys(section('    fn draw_shared_native_settings(', '    fn library_port_heading(')),
+       'library':keys(section('    fn draw_installed(', '    fn draw_help('))|keys((root/'src/library_view.rs').read_text(encoding='utf-8'))|keys((root/'src/game_locator.rs').read_text(encoding='utf-8')),
+       'preset_editor':keys((root/'src/settings_page.rs').read_text(encoding='utf-8'))|keys(section('    fn draw_shared_native_settings(', '    fn draw_installed(')),
        'notifications':{json.loads(m.group(1)) for m in simple.finditer(main) if 'ui_message' in m.group(0) or 'ui_text' in m.group(0)},
        'filters':{'PC PROFILES','Entry-level','Mid-range','Advanced','High-end','YOUR VRAM','YOUR RAM','ANY','ALL','DATA EVIDENCE','DOCUMENTED HARDWARE PROFILE','RESET ALL','CLOSE FILTERS','Documented profile only means the project published a hardware range; it is not independent validation or a compatibility guarantee. Missing data stays visible; potential pressure does not confirm incompatibility.'}}
 areas['performance_monitor'] = keys((root/'src/monitor/ui.rs').read_text(encoding='utf-8'))

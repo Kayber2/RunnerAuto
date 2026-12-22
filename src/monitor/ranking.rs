@@ -77,14 +77,17 @@ pub(super) struct Board {
 impl Board {
     pub fn load(root: &Path, vendor: &str) -> Result<Self> {
         let mut board = Self::default();
-        if vendor == "UNKNOWN" { return Ok(board); }
+        // The dashboard also compares machines. The hardware panel still uses one vendor.
+        let vendors:&[&str]=if vendor=="ALL"{&["AMD","NVIDIA","INTEL","UNKNOWN"]}else{std::slice::from_ref(&vendor)};
+        for &vendor in vendors {
         for session in sessions_from_store(root, vendor)? {
             if session.gpu_vendor != vendor { continue; }
-            if let Some((score, used_fallback)) = score(&session).filter(|_| session.duration_seconds >= MIN_SESSION_SECONDS) {
+            if let Some((score, used_fallback)) = score(&session).filter(|_| vendor!="UNKNOWN" && session.duration_seconds >= MIN_SESSION_SECONDS) {
                 board.rows.push(ScoredSession {session, score, used_fallback});
             } else {
                 board.excluded.push(session);
             }
+        }
         }
         board.rows.sort_by(|a,b| b.score.total_cmp(&a.score)
             .then_with(|| a.session.timestamp.cmp(&b.session.timestamp))
@@ -103,16 +106,19 @@ impl Board {
     pub fn top(&self) -> &[usize] { &self.best[..self.best.len().min(10)] }
 }
 
+#[cfg(test)]
 pub(super) fn calculate(root: &Path, current: &Session) -> Result<Option<Ranking>> {
     let board = Board::load(root, &current.gpu_vendor)?;
-    let Some(rank_index) = board.best.iter().position(|&i| board.rows[i].session.project_id == current.project_id)
-        else { return Ok(None) };
+    Ok(summary(&board,&current.project_id))
+}
+pub(super) fn summary(board:&Board,project:&str)->Option<Ranking>{
+    let rank_index=board.best.iter().position(|&i|board.rows[i].session.project_id==project)?;
     let leader = &board.rows[board.best[0]];
     let current_entry = &board.rows[board.best[rank_index]];
     let total = board.best.len();
     let rank = rank_index + 1;
 
-    Ok(Some(Ranking {
+    Some(Ranking {
         rank,
         total,
 
@@ -131,7 +137,7 @@ pub(super) fn calculate(root: &Path, current: &Session) -> Result<Option<Ranking
         used_fallback: current_entry.used_fallback,
         leader: leader.session.clone(),
 
-    }))
+    })
 }
 
 #[cfg(test)]

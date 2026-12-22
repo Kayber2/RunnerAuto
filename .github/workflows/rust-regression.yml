@@ -32,3 +32,5 @@ jobs:
       - run: bash build_linux.sh --check
       - run: bash build_linux.sh --test
       - run: bash build_linux.sh
+      - name: Test Linux installer, menu entry and desktop shortcut
+        run: bash scripts/test-linux-installer.sh

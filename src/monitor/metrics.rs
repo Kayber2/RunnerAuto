@@ -17,19 +17,33 @@ pub(super) struct Metrics {
     pub intervals: u64,
 }
 #[derive(Default)]
-struct Stream {
+pub(super) struct Stream {
+    // Peak in each 100 ms column. Keep this separate from the statistics.
+    columns_ms: VecDeque<(u64, f64)>,
     n: u64,
     ms: f64,
     bins: BTreeMap<u32, (u64, f64)>,
     window: f64,
     count: u64,
     peak: Option<f64>,
-    recent: Option<f64>,
+    pub(super) recent: Option<f64>,
 }
 impl Stream {
-    fn push(&mut self, x: f64) {
+    pub(super) fn push(&mut self, x: f64) {
         self.n += 1;
         self.ms += x;
+        let slot = (self.ms / 100.) as u64;
+        match self.columns_ms.back_mut() {
+            Some((i, peak)) if *i == slot => *peak = peak.max(x),
+            _ => self.columns_ms.push_back((slot, x)),
+        }
+        while self
+            .columns_ms
+            .front()
+            .is_some_and(|(i, _)| slot.saturating_sub(*i) > 315)
+        {
+            self.columns_ms.pop_front();
+        }
         // 0.1 ms through 1 second, 100 ms thereafter, bounded even after a long pause.
         let key = if x <= 1000. {
             (x * 10.).round().max(1.) as u32
@@ -49,7 +63,23 @@ impl Stream {
             self.window = 0.;
         }
     }
-    fn metrics(&self) -> Metrics {
+    #[cfg(target_os = "linux")]
+    pub(super) fn duration_seconds(&self) -> u64 {
+        (self.ms / 1000.) as u64
+    }
+    pub(super) fn graph(&self) -> VecDeque<(Instant, f64)> {
+        let now = Instant::now();
+        self.columns_ms
+            .iter()
+            .filter_map(|&(slot, peak)| {
+                now.checked_sub(Duration::from_millis(
+                    (self.ms as u64).saturating_sub(slot * 100),
+                ))
+                .map(|t| (t, peak))
+            })
+            .collect()
+    }
+    pub(super) fn metrics(&self) -> Metrics {
         let mut low = None;
         if self.n >= MIN_INTERVALS_FOR_ONE_PERCENT_LOW {
             let k = self.n.div_ceil(100);
@@ -122,6 +152,14 @@ impl Feed {
             self.streams.entry((pid, swap)).or_default().push(ms);
         }
     }
+    pub fn graph(&self) -> VecDeque<(Instant, f64)> {
+        self.streams
+            .values()
+            .filter(|s| s.ms >= 1000. && s.n >= 2)
+            .max_by_key(|s| s.n)
+            .map(Stream::graph)
+            .unwrap_or_default()
+    }
     pub fn sample(&mut self) -> Option<(u32, Metrics, Option<f64>)> {
         let (&(pid, _), s) = self
             .streams
@@ -191,7 +229,8 @@ mod tests {
             "vram_peak_mb": 2048.0,
             "intervals": 100
         }"#;
-        let metrics: Metrics = serde_json::from_str(legacy).expect("legacy metrics should deserialize");
+        let metrics: Metrics =
+            serde_json::from_str(legacy).expect("legacy metrics should deserialize");
         assert_eq!(metrics.fps_average, Some(60.0));
         assert!(metrics.ram_total_mb.is_none());
         assert!(metrics.vram_total_mb.is_none());
@@ -208,19 +247,38 @@ mod tests {
 #[cfg(test)]
 #[test]
 fn replay_frame_samples() {
-    let mut feed=Feed::default();
+    let mut feed = Feed::default();
     feed.allowed.insert(77);
     feed.line("Application,ProcessID,SwapChainAddress,MsBetweenPresents");
-    let seconds=std::env::var("RUNNERAUTO_REPLAY_SECONDS").ok()
-        .and_then(|v|v.parse::<u64>().ok()).unwrap_or(2).clamp(2,86400);
+    let seconds = std::env::var("RUNNERAUTO_REPLAY_SECONDS")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(2)
+        .clamp(2, 86400);
     for second in 1..=seconds {
         for _ in 0..60 {
             feed.line(std::hint::black_box("game.exe,77,0x1,16.66667"));
             feed.line(std::hint::black_box("other.exe,11,0x2,16.66667"));
         }
-        let (pid,m,_)=feed.sample().unwrap();
-        assert_eq!(pid,77);
-        assert_eq!(m.intervals,second*60);
-        assert!((m.fps_average.unwrap()-60.).abs()<0.01);
+        let (pid, m, _) = feed.sample().unwrap();
+        assert_eq!(pid, 77);
+        assert_eq!(m.intervals, second * 60);
+        assert!((m.fps_average.unwrap() - 60.).abs() < 0.01);
     }
+}
+
+#[test]
+fn graph_retains_one_frame_spike_only_on_selected_swapchain() {
+    let mut f = Feed::default();
+    f.allowed.insert(10);
+    f.line("Application,ProcessID,SwapChainAddress,MsBetweenPresents");
+    for _ in 0..6000 {
+        f.line("game,10,0x1,10");
+    }
+    f.line("game,10,0x1,31.4");
+    f.line("game,10,0x2,99.9");
+    let graph = f.graph();
+    assert!(graph.len() <= 316);
+    assert_eq!(graph.iter().map(|p| p.1).reduce(f64::max), Some(31.4));
+    assert_eq!(f.sample().unwrap().1.intervals, 6001);
 }

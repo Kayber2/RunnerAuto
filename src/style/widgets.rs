@@ -78,6 +78,12 @@ pub fn settings_header(
     });
 }
 
+pub(crate) fn header_play(ui: &mut Ui, pal: &Palette, label: &str, kind: BtnKind, icon: Icon, enabled: bool) -> Response {
+    let width = if ui.available_width() < 303. { 102. } else { 116. };
+    let size = 12. * ( (width - 32.) / layout(ui, &label.to_uppercase(), mono(12.), LS_CAPS).size().x.max(1.) ).min(1.);
+    button_sized(ui, pal, label, kind, icon, enabled, 44., size, 14., Some(width))
+}
+
 pub fn button(ui: &mut Ui, pal: &Palette, label: &str, kind: BtnKind, icon: Icon, enabled: bool) -> Response {
     button_sized(ui, pal, label, kind, icon, enabled, CONTROL_HEIGHT, FS_BUTTON, 22.0, None)
 }
@@ -225,11 +231,32 @@ fn button_sized(ui: &mut Ui, pal: &Palette, label: &str, kind: BtnKind, icon: Ic
 
 /// Navegação desktop: ícone geométrico + texto em caixa alta. O item ativo é distinguido
 /// por contraste e acento no ícone, sem colchetes, régua inferior ou preenchimento excessivo.
+pub(crate) fn compact_nav(ui: &mut Ui, pal: &Palette, label: &str, icon: Icon, active: bool) -> Response {
+    let (rect, r) = ui.allocate_exact_size(Vec2::new(ICON_BUTTON_SIZE, 40.), Sense::click());
+    if active || r.hovered() { ui.painter().rect_filled(rect, 20., pal.surface_raised); }
+    if r.has_focus() { ui.painter().rect_stroke(rect, 20., Stroke::new(1.0_f32, pal.success)); }
+    paint_icon(ui.painter(), icon, Rect::from_center_size(rect.center(), Vec2::splat(TAB_ICON_SIZE)),
+        if active { pal.success } else { pal.text_secondary });
+    r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, active, label));
+    r.on_hover_text(label)
+}
+
 pub fn nav_tab(ui: &mut Ui, pal: &Palette, label: &str, icon: Icon, active: bool) -> Response {
+    nav_tab_sized(ui, pal, label, icon, active, TAB_PAD_X, TAB_ICON_GAP, TAB_HEIGHT)
+}
+
+pub(crate) const HEADER_PAD: f32 = 7.;
+pub(crate) const HEADER_GAP: f32 = 6.;
+
+pub(crate) fn header_tab(ui: &mut Ui, pal: &Palette, label: &str, icon: Icon, active: bool) -> Response {
+    nav_tab_sized(ui, pal, label, icon, active, HEADER_PAD, HEADER_GAP, 40.)
+}
+
+fn nav_tab_sized(ui: &mut Ui, pal: &Palette, label: &str, icon: Icon, active: bool, pad: f32, gap: f32, height: f32) -> Response {
     let upper = label.to_uppercase();
     let galley = layout(ui, &upper, mono(FS_LABEL), LS_CAPS);
-    let icon_w = if icon == Icon::None { 0.0 } else { TAB_ICON_SIZE + TAB_ICON_GAP };
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(galley.size().x + icon_w + TAB_PAD_X * 2.0, TAB_HEIGHT), Sense::click());
+    let icon_w = if icon == Icon::None { 0.0 } else { TAB_ICON_SIZE + gap };
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(galley.size().x + icon_w + pad * 2.0, height), Sense::click());
 
     let focus_t = ui.ctx().animate_bool_with_time(resp.id.with("hover"), resp.hovered(), 0.12);
     let active_t = ui.ctx().animate_bool_with_time(resp.id.with("active"), active, 0.18);
@@ -243,8 +270,8 @@ pub fn nav_tab(ui: &mut Ui, pal: &Palette, label: &str, icon: Icon, active: bool
     }
     let text_color = mix(mix(pal.text_secondary, pal.text_display, focus_t), pal.text_display, active_t);
     let icon_color = if active { pal.success } else { text_color };
-    // Conteúdo (ícone + texto) começa exatamente em `TAB_PAD_X` e termina em `TAB_PAD_X` da borda direita.
-    let mut x = rect.left() + TAB_PAD_X;
+    // Conteúdo (ícone + texto) começa exatamente em `pad` e termina em `pad` da borda direita.
+    let mut x = rect.left() + pad;
     if icon != Icon::None {
         paint_icon(
             ui.painter(),
@@ -878,9 +905,7 @@ fn hero_aligned(ui: &mut Ui, pal: &Palette, text: &str, base: f32, max_w: f32, t
 /// Retorna `true` quando o `[ X ]` foi clicado.
 pub fn modal(ctx: &Context, pal: &Palette, id: &str, title: &str, width: f32, body: impl FnOnce(&mut Ui)) -> bool {
     let screen = ctx.screen_rect();
-    let performance = matches!(id, "session-ranking" | "fps_history_modal");
-    let mut frame = dialog_frame(pal);
-    if performance { frame.inner_margin = egui::Margin::same(14.); }
+    let frame = dialog_frame(pal);
     egui::Area::new(Id::new((id, "backdrop")))
         .order(egui::Order::Middle)
         .fixed_pos(screen.min)
@@ -901,19 +926,11 @@ pub fn modal(ctx: &Context, pal: &Palette, id: &str, title: &str, width: f32, bo
         .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
         .frame(frame)
         .show(ctx, |ui| {
-            ui.set_width(if performance { (width - 28.).max(160.) } else { width });
-            if performance {
-                ui.spacing_mut().item_spacing = Vec2::new(10., 0.);
-                ui.spacing_mut().interact_size.y = 18.;
-            }
+            ui.set_width(width);
             ui.horizontal(|ui| {
                 ui.label(caps(pal, title));
                 trailing(ui, |ui| {
-                    let close = if performance {
-                        button_sized(ui, pal, "[ X ]", BtnKind::Ghost, Icon::None, true, 20., 11., 0., None)
-                    } else {
-                        button(ui, pal, "[ X ]", BtnKind::Ghost, Icon::None, true)
-                    };
+                    let close = button(ui, pal, "[ X ]", BtnKind::Ghost, Icon::None, true);
                     if close.clicked() {
                         closed = true;
                     }
@@ -1301,14 +1318,17 @@ pub fn divider(ui: &mut Ui, pal: &Palette) {
     ui.painter().rect_filled(rect, Rounding::ZERO, pal.border);
 }
 
-/// Slider de percentual compacto. O tema global usa `interact_size` do tamanho dos botões de
-/// ícone, o que deixava o seletor nativo enorme; aqui as medidas valem só para este controle.
-pub fn percent_slider(ui: &mut Ui, pal: &Palette, value: &mut u8, width: f32) -> Response {
+/// Escopo de slider compacto. O tema global usa `interact_size` do tamanho dos botões de
+/// ícone (44 px), o que deixava o puxador nativo do `egui::Slider` enorme (raio = altura / 2,5).
+/// Todo slider do app passa por aqui: puxador de ~13 px, trilho de 4 px, mesmas cores.
+pub fn compact_slider<R>(ui: &mut Ui, pal: &Palette, width: Option<f32>, add: impl FnOnce(&mut Ui) -> R) -> R {
     ui.scope(|ui| {
         let spacing = ui.spacing_mut();
-        spacing.interact_size.y = 16.0;
-        spacing.slider_width = width;
-        spacing.slider_rail_height = 4.0;
+        spacing.interact_size.y = SLIDER_HEIGHT;
+        spacing.slider_rail_height = SLIDER_RAIL_HEIGHT;
+        if let Some(width) = width {
+            spacing.slider_width = width;
+        }
         let visuals = ui.visuals_mut();
         visuals.selection.bg_fill = pal.success;
         visuals.widgets.inactive.bg_fill = pal.border_visible;
@@ -1317,9 +1337,16 @@ pub fn percent_slider(ui: &mut Ui, pal: &Palette, value: &mut u8, width: f32) ->
         }
         visuals.widgets.hovered.bg_fill = pal.surface_raised;
         visuals.widgets.active.bg_fill = pal.success;
-        ui.add(egui::Slider::new(value, 0..=100).show_value(false).trailing_fill(true))
+        add(ui)
     })
     .inner
+}
+
+/// Slider de percentual compacto (0–100).
+pub fn percent_slider(ui: &mut Ui, pal: &Palette, value: &mut u8, width: f32) -> Response {
+    compact_slider(ui, pal, Some(width), |ui| {
+        ui.add(egui::Slider::new(value, 0..=100).show_value(false).trailing_fill(true))
+    })
 }
 
 #[cfg(test)]

@@ -460,6 +460,7 @@ mod tests {
         fs::create_dir_all(blocked.parent().unwrap())?;
         fs::write(blocked, b"blocked")?;
         let pending = PendingPortBundleImport {
+            pengvin: None,
             source: temp.path().join("bundle.json"),
             bundle: PortBundle::new(matched.iter().map(|v| v.0.clone()).collect()),
             matched,

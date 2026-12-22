@@ -44,11 +44,44 @@ pub(super) fn prepare_cache(record: &Installation, delete: bool) -> Result<()> {
     Ok(())
 }
 
+/// Only the archive directory belonging to the removed GPU/project/release.
+/// Never follow a symlink/junction in the managed Download hierarchy.
+pub(super) fn download_path(record: &Installation, external: bool) -> Result<PathBuf> {
+    let tag = if external {
+        record.version.chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '.' || ch == '-' { ch } else { '_' }).collect::<String>()
+    } else {
+        ops::safe_filename(&record.version)
+    };
+    anyhow::ensure!(!tag.is_empty() && tag != "." && tag != "..", "RA-DOWNLOAD-PATH");
+    Ok(record.install_root.join("Download/ports")
+        .join(storage_layout::group(record.gpu))
+        .join(ops::save_project(record)).join(tag))
+}
+
+pub(super) fn download_preflight(root: &Path, target: &Path) -> Result<()> {
+    sdk_cache::plain_chain(root, target)
+}
+
+pub(super) fn remove_download(root: &Path, target: &Path) -> Result<()> {
+    download_preflight(root, target)?;
+    if target.try_exists()? {
+        fs::remove_dir_all(target).with_context(|| format!("RA-DOWNLOAD-REMOVE {}", target.display()))?;
+    }
+    // Prune the project and GPU containers only when empty, leaving Download/ports intact.
+    for parent in target.ancestors().skip(1).take(2) {
+        if !is_plain_layout_directory(parent) { continue; }
+        if fs::read_dir(parent)?.next().is_none() {
+            fs::remove_dir(parent)?;
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn vodka(root: &Path) -> (Installation, ExternalEngineInstallation) {
-        let path = root.join("Ports/AMD/VODKA/v1");
+    pub(super) fn vodka(root: &Path) -> (Installation, ExternalEngineInstallation) {
+        let path = root.join(if cfg!(target_os="linux"){"Ports/Linux/AMD/VODKA/v1"}else{"Ports/AMD/VODKA/v1"});
         fs::create_dir_all(&path).unwrap();
         let engine = ExternalEngineInstallation {
             project: HomeProjectCard::Vodka,
@@ -126,7 +159,7 @@ mod tests {
     #[test]
     fn recover_marked_sdk_only_leftover() {
         let tmp = tempfile::tempdir().unwrap();
-        let project = tmp.path().join("Ports/AMD/VODKA");
+        let project = tmp.path().join(if cfg!(target_os="linux"){"Ports/Linux/AMD/VODKA"}else{"Ports/AMD/VODKA"});
         file(&project.join("SDK/.runnerauto-sdk.lock"));
         file(&project.join("SDK/SDL3.dll"));
         sdk_cache::recover_orphan(tmp.path());
@@ -151,4 +184,50 @@ mod tests {
         assert!(options.has_save && options.preserve);
         assert!(!backup_before_removal(&record, true).unwrap().is_empty());
     }
+}
+
+#[cfg(test)]
+#[test]
+fn uninstall_removes_only_matching_download_release() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (record, engine) = tests::vodka(tmp.path());
+    let target = download_path(&record, true).unwrap();
+    for path in [&target, &target.with_file_name("v2"), &tmp.path().join("Download/ports/NVIDIA/VODKA/v1")] {
+        fs::create_dir_all(path).unwrap();
+        fs::write(path.join("archive.zip"), b"package").unwrap();
+    }
+    remove_library_port(&record, Some(&engine), tmp.path(), Options::default()).unwrap();
+    assert!(!target.exists());
+    assert!(target.with_file_name("v2").join("archive.zip").is_file());
+    assert!(tmp.path().join("Download/ports/NVIDIA/VODKA/v1/archive.zip").is_file());
+}
+
+#[cfg(all(test, unix))]
+#[test]
+fn uninstall_does_not_follow_download_symlink() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (record, engine) = tests::vodka(tmp.path());
+    let target = download_path(&record, true).unwrap();
+    let outside = tmp.path().join("unrelated");
+    fs::create_dir_all(&outside).unwrap();
+    fs::write(outside.join("keep"), b"keep").unwrap();
+    fs::create_dir_all(target.parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(&outside, &target).unwrap();
+    assert!(remove_library_port(&record, Some(&engine), tmp.path(), Options::default()).is_err());
+    assert!(record.path.exists());
+    assert!(outside.join("keep").exists());
+}
+
+#[cfg(test)]
+#[test]
+fn unlink_does_not_remove_downloads_or_user_project() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (record, mut engine) = tests::vodka(tmp.path());
+    engine.linked = true;
+    let target = download_path(&record, true).unwrap();
+    fs::create_dir_all(&target).unwrap();
+    fs::write(target.join("archive.zip"), b"keep").unwrap();
+    remove_library_port(&record, Some(&engine), tmp.path(), Options::default()).unwrap();
+    assert!(target.join("archive.zip").exists());
+    assert!(record.path.exists());
 }

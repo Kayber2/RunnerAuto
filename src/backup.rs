@@ -39,23 +39,3 @@ pub fn carry_over(old: &Installation, new: &Installation) {
     if from.is_dir() && !Path::new(&to).exists() { let _ = ops::copy_tree_merge(&from, &to); }
 }
 
-/// Devolve settings.ini/options.ini ao estado de quando a instalação foi feita (backup original).
-/// Não depende de um preset ativo. `Ok(false)` quando não há nada a restaurar.
-pub fn reset_to_install_defaults(r: &Installation) -> Result<bool> {
-    let dir = dir_for(r);
-    if !dir.is_dir() { return Ok(false); }
-    let mut changed = false;
-    for (name, target) in files(r) {
-        let copy = dir.join(name);
-        if copy.is_file() {
-            if let Some(parent) = target.parent() { fs::create_dir_all(parent)?; }
-            fs::copy(&copy, &target)?;
-            changed = true;
-        } else if dir.join(format!("{name}.ausente")).exists() && target.is_file() {
-            fs::remove_file(&target)?;
-            changed = true;
-        }
-    }
-    let _ = fs::remove_file(dir.join("preset-ativo"));
-    Ok(changed)
-}

@@ -546,9 +546,3 @@ mod solid_card_tests {
     }
 }
 
-/// Central card size, reserving a 34-point toolbar within the Home height budget.
-pub fn project_carousel_metrics(width: f32, height: f32) -> egui::Vec2 {
-    let cap = (height * 0.26).min(project_gallery_metrics(width,height).card_height + 14.0);
-    let w = (width * 0.30).clamp(240.0,480.0).min(cap / PROJECT_CARD_ASPECT);
-    egui::vec2(w,w*PROJECT_CARD_ASPECT)
-}

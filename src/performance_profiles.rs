@@ -551,6 +551,80 @@ pub(super) fn read_source(path: &Path, locale: UiLocale) -> Result<Option<String
     }
 }
 
+/// Files RunnerAuto and the engines use for presets. An explicit list: nothing under
+/// saves/ or storage/ can ever be selected.
+const PRESET_FILES: [&str; 6] = [
+    "settings.ini", "settings.runnerauto.bak", "options.ini", "menu_style.ini",
+    "runnerauto-graphics-profile.json", "runnerauto-resolution",
+];
+
+impl Target {
+    /// Returns the presets to the state of a fresh install: current files are moved into
+    /// a timestamped backup, then the install-time seed runs again. `Ok(true)` when seeded.
+    pub(super) fn restore_install_defaults(&self, extra: &[PathBuf], locale: UiLocale) -> Result<bool> {
+        if let Some(key) = self.blocked.filter(|k| *k == "profile.linked") {
+            bail!("{}", i18n::ui_text(locale, key));
+        }
+        let dir = self.path.parent().context("RA-RESET-PATH")?;
+        let files: Vec<PathBuf> = PRESET_FILES.iter().map(|n| dir.join(n))
+            .chain(extra.iter().cloned())
+            .filter(|p| fs::symlink_metadata(p).is_ok_and(|m| m.is_file()))
+            .collect();
+        fs::create_dir_all(&self.backup_dir)?;
+        let backup = tempfile::Builder::new()
+            .prefix(&format!("reset-{}-", chrono::Local::now().format("%Y%m%d-%H%M%S")))
+            .tempdir_in(&self.backup_dir)?
+            .keep();
+        let mut saved = Vec::new();
+        for (i, file) in files.iter().enumerate() {
+            let copy = backup.join(format!("{i}-{}", file.file_name().unwrap_or_default().to_string_lossy()));
+            fs::copy(file, &copy)?;
+            saved.push((file, copy));
+        }
+        let result = (|| -> Result<bool> {
+            for (file, _) in &saved { fs::remove_file(file)?; }
+            let mut clean = self.clone();
+            // A missing MiniXS INI is expected now.
+            if clean.blocked == Some("profile.initialize") { clean.blocked = None; }
+            seed_clean_with_console(&clean, locale, EngineConsoleMode::SeriesS)
+        })();
+        if result.is_err() {
+            for (file, copy) in &saved { let _ = fs::copy(copy, file); }
+        }
+        result
+    }
+    pub(super) fn mark_series_s(&self, config: &mut UserConfig) {
+        self.select_series_s(config);
+    }
+}
+
+#[test]
+fn preset_reset_keeps_saves_and_matches_a_fresh_install() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let profile = root.path().join("data/7952987A");
+    fs::create_dir_all(profile.join("saves"))?;
+    fs::create_dir_all(profile.join("storage"))?;
+    fs::write(profile.join("saves/slot1"), "save")?;
+    fs::write(profile.join("storage/blob"), "blob")?;
+    let target = Target {
+        backup_dir: root.path().join("Backup"), path: profile.join("settings.ini"),
+        adapter: Adapter::Native, project: HomeProjectCard::LarpCity,
+        caps: GpuCaps::detect(GpuVendor::Amd, &[]), blocked: None, shared: false,
+    };
+    assert!(seed_clean_with_console(&target, UiLocale::PtBr, EngineConsoleMode::SeriesS)?);
+    let fresh = fs::read_to_string(&target.path)?;
+    fs::write(&target.path, "frame_rate = 120\nmy_key = 1\n")?;
+    assert!(target.restore_install_defaults(&[], UiLocale::PtBr)?);
+    assert_eq!(fs::read_to_string(&target.path)?, fresh);
+    assert_eq!(fs::read_to_string(profile.join("saves/slot1"))?, "save");
+    assert_eq!(fs::read_to_string(profile.join("storage/blob"))?, "blob");
+    let kept = fs::read_dir(root.path().join("Backup"))?.flatten()
+        .flat_map(|d| fs::read_dir(d.path()).into_iter().flatten().flatten())
+        .any(|f| fs::read_to_string(f.path()).is_ok_and(|t| t.contains("my_key = 1")));
+    assert!(kept);
+    Ok(())
+}
+
 #[cfg(test)]
 fn seed_clean(t:&Target,locale:UiLocale)->Result<bool>{
     seed_clean_with_console(t,locale,EngineConsoleMode::default())
@@ -935,7 +1009,7 @@ fn snapshot(ctx: &egui::Context, target: &Target, locale: UiLocale) -> Snapshot 
 
 impl RunnerAutoApp {
     // Use the same plans, GPU constraints, custom snapshot and persistence as Home.
-    pub(super) fn settings_strip(&mut self,ui:&mut egui::Ui,t:&Target,extra:&[(String,bool)])->(bool,Option<usize>){
+    pub(super) fn settings_strip(&mut self,ui:&mut egui::Ui,t:&Target,extra:&[(String,bool)],slot:Option<egui::Rect>)->(bool,Option<usize>){
         let state=snapshot(ui.ctx(),t,self.locale);
         let current=if state.profile.series_s()&&!t.is_series_s(&self.config){Profile::Custom}else{state.profile};
         // Preserve a stable preset strip across projects. Unsupported entries stay visible
@@ -958,7 +1032,11 @@ impl RunnerAutoApp {
         )));
         let key=t.path.to_string_lossy();
         let active=choices.iter().position(|&v|v==current);
-        let Some(index)=inspector::strip(ui,&self.pal,&key,&items,active) else{return (false,None);};
+        let picked=match slot {
+            Some(rect)=>inspector::picker(ui,&self.pal,self.locale,&key,&items,active,rect),
+            None=>inspector::strip(ui,&self.pal,&key,&items,active)
+        };
+        let Some(index)=picked else{return (false,None);};
         let Some(&p)=choices.get(index) else{return (false,Some(index-choices.len()));};
         match self.activate_profile(t,p){
             Ok(count)=>{
@@ -1002,6 +1080,10 @@ impl RunnerAutoApp {
     /// Both UI entry points call this same capability-aware selector. Labels are
     /// inferred from the persisted native settings, never from a global preference.
     pub(super) fn draw_smart_profile(&mut self, ui: &mut egui::Ui, salt: impl std::hash::Hash, target: Option<Target>, width: f32) {
+        self.profile_control(ui, salt, target, width, false);
+    }
+
+    pub(super) fn profile_control(&mut self, ui: &mut egui::Ui, salt: impl std::hash::Hash, target: Option<Target>, width: f32, header: bool) {
         let pal = self.pal;
         let locale = self.locale;
         let snapshot = target.as_ref().map(|t| snapshot(ui.ctx(), t, locale));
@@ -1031,7 +1113,14 @@ impl RunnerAutoApp {
         let label = selected.label(locale);
         let hint = reason.or_else(|| busy.then_some("profile.busy")).or_else(|| target.as_ref().is_some_and(|t| t.shared).then_some("profile.shared_path"));
         let picked=ui.add_enabled_ui(enabled, |ui| {
-            let (response, _, picked) = style::select_menu_pick(ui, &pal, salt, &mut selected, &label, &options, width);
+            let (response, _, picked) = if header {
+                let project = target.as_ref().map_or(self.selected_home_project, |t| t.project);
+                let order = [Profile::Default, Profile::Original, Profile::RunnerFps, Profile::Normal, Profile::RunnerQuality, Profile::Quality, Profile::NativeScale, Profile::PengS, Profile::PengX, Profile::PengFive, Profile::PengPro, Profile::Custom];
+                options.sort_by_key(|o| order.iter().position(|&p| p == o.value));
+                style::preset::menu(ui, &pal, salt, locale, project.label(), &mut selected, &options, width)
+            } else {
+                style::select_menu_pick(ui, &pal, salt, &mut selected, &label, &options, width)
+            };
             if let Some(key) = hint { response.on_disabled_hover_text(i18n::ui_text(locale, key)).on_hover_text(i18n::ui_text(locale, key)); }
             picked
         }).inner;
@@ -1269,7 +1358,7 @@ mod tests {
                 };
                 ctx.run(input, |ctx| {
                     egui::CentralPanel::default().show(ctx, |ui| {
-                        app.settings_strip(ui, &t, &[]);
+                        app.settings_strip(ui, &t, &[], None);
                     });
                 })
             };
@@ -1668,12 +1757,14 @@ mod tests {
 }
 
 // Read the same adapter and selected preset as the profile selector. Never apply a profile here.
-#[cfg(windows)]
+#[cfg(any(windows,target_os="linux"))]
 pub(super) fn monitoring_profile(target:&Target,locale:UiLocale,series_s:bool)->Option<serde_json::Value>{
     let source=read_source(&target.path,locale).ok()??;
     let ini=IniFile::parse(&source);
+    let mut window=ini.get("display_mode").or_else(||ini.get("window_mode"));
     let profile=load_memory(target,locale).ok().map(|(memory,menu)|{
         let menu=IniFile::parse(menu.as_deref().unwrap_or_default());
+        if mini(target){window=menu.get("display_mode").or(window.take());}
         let p=detected(target,&ini,&values(target,&ini,&menu),&memory);
         if p.series_s()&&!series_s{Profile::Custom}else{p}
     });
@@ -1691,6 +1782,6 @@ pub(super) fn monitoring_profile(target:&Target,locale:UiLocale,series_s:bool)->
         "base_resolution":ini.get("render_resolution").or_else(||ini.get("base_resolution")),
         "fsr":ini.get("fsr_version").or_else(||ini.get("rc_fsr_version")),
         "dlss":ini.get("dlss_version"), "xess":ini.get("xess_version"),
-        "display_mode":ini.get("display_mode")
+        "display_mode":window
     }))
 }

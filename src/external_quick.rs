@@ -255,7 +255,7 @@ pub fn read(path: &Path) -> anyhow::Result<ini::IniFile> {
 }
 pub fn settings_path(root: &Path, record: &ExternalEngineInstallation, gpu: GpuVendor) -> anyhow::Result<PathBuf> {
     if record.project == HomeProjectCard::SherexAmd { return sherex_profile::settings_path(); }
-    if record.project == HomeProjectCard::ProjectKovak {
+    if record.project == HomeProjectCard::ProjectKovak && !cfg!(target_os="linux") {
         // KOVAK foundation/config.rs:28–29,66–74. Keep the existing native data location.
         let data = std::env::var_os("KOVAK_DATA_DIR").filter(|v| !v.is_empty()).map(PathBuf::from)
             .or_else(|| record.executable.parent().map(|p| p.join("data")).filter(|p| p.join(SAVE_PROFILE).is_dir()))

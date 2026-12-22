@@ -1,6 +1,37 @@
 # Build Linux x86_64 / Compilação Linux / Compilación Linux
 
-Experimental Linux build support; building the launcher does not validate every project, GPU, desktop feature or distribution. Windows build scripts are unchanged. The output is a Linux ELF executable, not an EXE, AppImage or DEB.
+Experimental Linux build support; building the launcher does not validate every project, GPU, desktop feature or distribution. Windows build scripts are unchanged. The build produces a portable ELF and a self-contained installer in `dist/linux`.
+
+## Instalação por usuário no Bazzite e Linux x86_64
+
+Abra o terminal na pasta que contém o arquivo e execute sem sudo.
+
+```bash
+bash RunnerAuto-1.3.8-Linux-r25-x86_64.run
+```
+
+Abra **RunnerAuto** pelo menu de aplicativos ou pelo atalho criado na área de trabalho do usuário. Um atalho de mesmo nome criado manualmente será preservado. O instalador usa a pasta de dados XDG do usuário, normalmente `~/.local/share`, e não solicita sudo. O binário fica em `runnerauto-app/runnerauto`, a entrada em `applications/io.github.Kayber2.RunnerAuto.desktop` e o ícone em `runnerauto-app/RunnerAuto.png` (junto ao aplicativo, com caminho exclusivo para não sobrescrever ícones de outros programas).
+
+O atalho é criado na pasta indicada por `xdg-user-dir DESKTOP`; se ela não estiver configurada, o instalador usa `~/Desktop` ou `~/Área de Trabalho`. A entrada do menu e o atalho usam o mesmo ícone. Se a área de trabalho não permitir ícones executáveis, o RunnerAuto continuará disponível no menu de aplicativos.
+
+Para verificar o conteúdo compactado antes da instalação, execute `bash RunnerAuto-1.3.8-Linux-r25-x86_64.run --verify`. Para desinstalar, execute `bash RunnerAuto-1.3.8-Linux-r25-x86_64.run --uninstall`. Configurações, ports, presets e saves são preservados. A verificação interna detecta corrupção acidental, mas não autentica o publicador.
+
+O jogo e o PengVIn são instalados separadamente. Consulte [PengVIn](PENGVIN.md) para os requisitos e a importação de TOML.
+
+## Proton no Linux
+
+Ao instalar um projeto que depende de Proton (VODKA, MiniXS, Clancy, Sherex AMD, Project-Kovak e LarpCity), o RunnerAuto baixa o GE-Proton mais recente automaticamente. A primeira vez requer internet e pode demorar. **Instalados → Reparar dependências** faz a mesma verificação. O PengVIn não usa Proton. O umu-launcher continua sendo usado apenas para executar o Proton; o runtime UMU-Proton deixou de ser suportado.
+
+O registro fica em `~/.local/share/RunnerAuto/Proton/setup-GE-Proton.log`, ou na pasta correspondente em XDG_DATA_HOME.
+
+## Escolha de Proton no PERFIL
+
+A preferência é independente para VODKA, MiniXS, Clancy, Sherex AMD, Project-Kovak e LarpCity. O PengVIn usa seu ambiente nativo. O menu consulta as pastas compatíveis da Steam local, da Steam Flatpak e do UMU a cada três segundos enquanto o cartão estiver visível. A pesquisa cobre compatibilitytools.d e steamapps/common das instalações padrão. Bibliotecas adicionais em outros discos não são enumeradas.
+
+- Auto respeita PROTONPATH do ambiente. Sem essa variável, VODKA e LarpCity priorizam a maior revisão GE-Proton 11 identificável a partir da 11-16. Na ausência dela, vale a seleção geral por Proton-GE Latest ou GE-Proton instalado. Sem GE local é enviado o identificador GE-Proton ao UMU, que pode baixar uma versão. As recomendações são preferências de seleção, sem garantia de compatibilidade.
+- A seleção explícita prevalece sobre PROTONPATH. Se o caminho sumir, volte para Auto ou selecione outra instalação. Nenhum pacote de Proton é incluído no instalador.
+- A pasta de dados XDG contém RunnerAuto/Proton/Selections para as escolhas e RunnerAuto/Proton/SelectedPrefixes para os prefixos manuais, separados pelo projeto, caminho do Proton e conteúdo do arquivo version quando presente. O modo Auto continua usando os prefixos anteriores. Uma atualização em um caminho sem arquivo version pode reutilizar o prefixo manual.
+- LarpCity recebe as variáveis no script Linux fornecido pelo port. A aplicação efetiva depende de o script respeitar essas variáveis. Nos cinco motores gerenciados o RunnerAuto passa o Proton ao umu-run diretamente. Confira as linhas PROTONPATH, WINEPREFIX e Running no log. Os saves internos do Wine podem variar por prefixo. O RunnerAuto não migra esses arquivos automaticamente.
 
 ## Windows 10/11 (WSL2)
 
@@ -19,7 +50,7 @@ From the source root in Windows CMD or PowerShell:
 .\build_linux.bat
 ```
 
-The first command installs system development packages in the default Linux distribution (Ubuntu/Debian family) and may request its sudo password. It does not install Rust, projects or drivers. The second builds the launcher using WSL. The output appears in `dist/linux/RunnerAuto-linux-x86_64-Experimental` in the project directory; its Cargo intermediate files normally live in the Linux filesystem for faster compilation. `RUNNERAUTO_LINUX_TARGET_DIR` can override the intermediate directory when set in Linux.
+The first command installs system development packages in the default Linux distribution (Ubuntu/Debian family) and may request its sudo password. It does not install Rust, projects or drivers. The second builds the launcher using WSL. The native executable and the versioned self-contained `.run` installer are written to `dist/linux/`; the executable is `RunnerAuto-linux-x86_64-Experimental`; its Cargo intermediate files normally live in the Linux filesystem for faster compilation. `RUNNERAUTO_LINUX_TARGET_DIR` can override the intermediate directory when set in Linux.
 
 ## Native Linux
 
@@ -48,16 +79,30 @@ References: [Microsoft WSL install](https://learn.microsoft.com/en-us/windows/ws
 
 ## Public Linux releases / Releases Linux
 
-`RunnerAuto-linux-x86_64-Experimental` is the native executable published in GitHub Releases when the full release build succeeds. Download the asset, not the source archive. No WSL, Wine or Rust is required on the destination Linux system to start the launcher.
+A release inclui `RunnerAuto-linux-x86_64-Experimental` (executável manual) e `RunnerAuto-1.3.8-Linux-r25-x86_64.run` (instalador por usuário). Para a maioria dos usuários, baixe o arquivo `.run`, abra o terminal na pasta Downloads e execute:
 
 ```bash
-getconf GNU_LIBC_VERSION
-chmod +x RunnerAuto-linux-x86_64-Experimental
-./RunnerAuto-linux-x86_64-Experimental
+bash RunnerAuto-1.3.8-Linux-r25-x86_64.run
 ```
+
+Não é necessário WSL, Wine, Rust, Cargo, `chmod` ou `sudo` no computador de destino. O arquivo `.run` contém o executável, o ícone e a licença; verifica o SHA-256 interno e instala a entrada do menu e o atalho da área de trabalho. Também é possível usar o executável Linux diretamente, mas ele não cria atalhos nem registra o aplicativo no menu.
 
 The public build uses Ubuntu 24.04 and targets x86_64 GNU/Linux. It checks the ELF architecture and that the maximum required glibc symbol version does not exceed 2.39. The initial user build completed successfully (release mode); graphical operation and projects have not been certified. Other dynamically loaded graphics libraries and compatible drivers are still required.
 
 Expected candidates: Ubuntu 24.04/26.04, Linux Mint 22.x, Debian 13, recent Fedora, updated Bazzite, Arch and CachyOS. SteamOS compatibility depends on its version and installed libraries. Ubuntu 22.04, Mint 21.x and Debian 12 have older glibc versions and are not supported by the initial 2.39 build. ARM64 is not supported. Do not replace the system glibc manually. Bazzite should be tested in desktop mode without modifying its immutable base. AppImage and Flatpak are not provided by this release process.
 
-Maintainers: `bash build_linux.sh --publish` on Ubuntu 24.04 tests and rebuilds with Rust path remapping, checks ELF and glibc, and scans for common private paths/tokens before replacing `dist/linux/RunnerAuto-linux-x86_64-Experimental`. The separate Windows publisher calls this mode through the explicit Ubuntu-24.04 WSL distribution, builds the same commit as the Windows assets and includes Linux in SHA256SUMS.txt. Logs and build outputs stay outside the published source. The privacy scan is not a guarantee against every possible sensitive string or media metadata.
+Maintainers: `bash build_linux.sh --publish` on Ubuntu 24.04 tests and rebuilds with Rust path remapping, checks ELF and glibc, scans for common private paths/tokens, creates the self-extracting `.run` installer and verifies its embedded payload before replacing the Linux build outputs. The Windows publisher calls this mode through the explicit Ubuntu-24.04 WSL distribution and includes both the raw Linux executable and `.run` installer in the release, covered by `SHA256SUMS.txt`. Logs and build outputs stay outside the published source. The privacy scan is not a guarantee against every possible sensitive string or media metadata.
+
+## Linux r4 · Migração do Windows para LarpCity
+
+1. Feche o jogo e exporte o progresso atual para uma pasta separada. Guarde o original do Windows.
+2. Em **Instalados → LarpCity → Salvar → Importar save**, selecione a pasta original `7952987A` que contém `saves` e `storage`. Se aparecer um aviso sobre a ausência de storage, cancele e recupere o perfil completo.
+3. Confira o destino na confirmação. O caminho esperado em uma instalação AMD nova é `Ports/Linux/AMD/LarpCity/data/7952987A`. A migração das instalações antigas exige um registro reconhecido e um destino livre.
+4. O importador substitui slots do mesmo número na mesma conta, mescla storage e preserva arquivos locais sem conflito. Não copia as configurações do Windows. Um backup identificado como sendo de outro projeto continua bloqueado.
+5. Carregue o slot importado. Se o jogo recomeçar, feche sem salvar. Compare a pasta indicada na linha de título que contém storage em `play.log` com o destino confirmado. Confira também a conta ativa.
+
+Consulte a [FAQ do LarpCity](https://github.com/larpcity/larp/blob/main/docs/faq.md) e o [guia de migração](https://cnflarp.net/fixes/save-migration/).
+
+### Outros projetos
+
+Clancy, VODKA, MiniXS, Sherex e Kovak usam pacotes Windows via UMU e Proton em caráter experimental, conforme a GPU. O assistente procura um umu-run funcional ou baixa a versão 1.4.4 com conferência SHA-256. A preparação de cada prefixo requer acesso à internet, Python 3 e espaço para Proton e Steam Runtime. Verifique os logs em `~/.local/share/RunnerAuto/Proton` no ambiente XDG padrão. A criação do prefixo não garante compatibilidade de todos os SDKs do port.

@@ -28,7 +28,9 @@ pub enum Icon {
     ScrollUp,
     ScrollDown,
     Refresh,
+    Undo,
     History,
+    Benchmarks,
     Pin,
     Check,
     /// Tela inicial (casa em traço, sem preenchimento).
@@ -143,6 +145,18 @@ pub(crate) fn paint_icon(p: &egui::Painter, icon: Icon, c: Rect, color: Color32)
             p.add(Shape::closed_line(points, s));
             p.circle_stroke(center, c.width() * 0.145, s);
         }
+        Icon::Undo => {
+            let at = |x:f32,y:f32| c.min + Vec2::new(c.width()*x,c.height()*y);
+            let stroke=Stroke::new(2.0_f32,color);
+            let mut points=vec![at(0.15,0.34),at(0.60,0.34)];
+            for n in 1..=18 {
+                let angle=std::f32::consts::PI*(n as f32/18.-0.5);
+                points.push(at(0.60+0.23*angle.cos(),0.57+0.23*angle.sin()));
+            }
+            points.push(at(0.32,0.8));
+            p.add(Shape::line(points,stroke));
+            p.add(Shape::line(vec![at(0.35,0.14),at(0.15,0.34),at(0.35,0.54)],stroke));
+        }
         Icon::Refresh => {
             let center = c.center();
             let r = c.width() * 0.38;
@@ -159,6 +173,14 @@ pub(crate) fn paint_icon(p: &egui::Painter, icon: Icon, c: Rect, color: Color32)
             let normal = Vec2::new(a_end.cos(), a_end.sin());
             p.line_segment([end, end - tangent * 5.0 + normal * 3.5], s);
             p.line_segment([end, end - tangent * 5.0 - normal * 3.5], s);
+        }
+        Icon::Benchmarks => {
+            let side = c.width().min(c.height());
+            for (index, height) in [0.36, 0.76, 0.55].into_iter().enumerate() {
+                let x = c.center().x + (index as f32 - 1.) * side * 0.29;
+                let bottom = c.center().y + side * 0.38;
+                p.line_segment([Pos2::new(x,bottom), Pos2::new(x,bottom-side*height)], Stroke::new(side*0.15,color));
+            }
         }
         Icon::History => {
             let center = c.center();

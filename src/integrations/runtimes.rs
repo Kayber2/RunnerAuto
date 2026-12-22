@@ -1,12 +1,12 @@
 //! Runtime preparation using pinned upstream installers, never a script from an arbitrary ZIP.
 use super::*;
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "linux", test))]
 const SDK620: &str = include_str!("../../scripts/runtime-prep/vodka-0.7.6.ps1");
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "linux", test))]
 const SDK621: &str = include_str!("../../scripts/runtime-prep/agility-621.ps1");
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "linux", test))]
 fn manifest(
     project: HomeProjectCard,
     gpu: GpuVendor,
@@ -14,6 +14,7 @@ fn manifest(
     use HomeProjectCard::*;
     let nv = gpu == GpuVendor::Nvidia;
     Ok(Some(match project {
+        PengVIn => return Ok(None),
         LarpCity => (SDK620, if nv { "D3D12,FSR,DLSS" } else { "D3D12,FSR" }, 620),
         LarpNeo => (
             SDK620,
@@ -146,7 +147,12 @@ pub(crate) fn prepare(
     root: &Path,
     progress: Option<&std::sync::mpsc::Sender<crate::WorkerEvent>>,
 ) -> Result<()> {
-    #[cfg(any(not(windows), test))]
+    #[cfg(all(target_os = "linux", not(test)))]
+    {
+        let _ = (root, logs);
+        return linux::prepare(project, executable, gpu, progress);
+    }
+    #[cfg(any(all(not(windows), not(target_os = "linux")), test))]
     {
         let _ = (project, executable, gpu, logs, root, progress);
         return Ok(());
@@ -325,7 +331,7 @@ pub(crate) fn prepare(
     }
 }
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "linux", test))]
 fn recommended(gpu: GpuVendor) -> Result<&'static str> {
     match gpu {
         GpuVendor::Nvidia => Ok("D3D12,SDL3,DLSS,Streamline,FSR,XeSS"),
@@ -333,6 +339,178 @@ fn recommended(gpu: GpuVendor) -> Result<&'static str> {
         GpuVendor::Unknown => bail!(
             "RA-RUNTIME-001: GPU nao identificada; selecione o hardware antes de preparar o motor."
         ),
+    }
+}
+
+/// Native installer for the Proton ports. Same pinned URLs and SHA-256 values as
+/// the Windows scripts, which cannot run here (no PowerShell).
+#[cfg(target_os = "linux")]
+mod linux {
+    use super::*;
+    use std::io::Read;
+
+    #[derive(Debug, Default)]
+    pub(super) struct Component {
+        pub folder: String,
+        pub archive: Option<(String, String)>,
+        pub base: String,
+        /// (name, sha256, source)
+        pub files: Vec<(String, String, String)>,
+    }
+
+    pub(super) fn parse(spec: &str, component: &str) -> Result<Component> {
+        let spec = spec.replace('\r', "");
+        let start = format!("    {component} = @{{");
+        let mut vars = Vec::new();
+        for line in spec.lines().filter(|l| l.starts_with('$')) {
+            if let Some((name, value)) = line.split_once(" = '") {
+                vars.push((name.to_owned(), value.trim_end_matches('\'').to_owned()));
+            }
+        }
+        let quoted = |s: &str| s.split('\'').nth(1).unwrap_or_default().to_owned();
+        let mut out = Component::default();
+        let (mut url, mut sha) = (None, None);
+        for line in spec.lines().skip_while(|l| *l != start).skip(1).take_while(|l| *l != "    }") {
+            let line = line.trim();
+            if line.starts_with("Folder = ") {
+                out.folder = quoted(line);
+            } else if line.starts_with("Archive = ") {
+                url = Some(quoted(line));
+            } else if line.starts_with("ArchiveSha256 = ") {
+                sha = Some(quoted(line));
+            } else if let Some(value) = line.strip_prefix("Base = ") {
+                out.base = value.trim_matches(|c| c == '\'' || c == '"').to_owned();
+                for (name, v) in &vars {
+                    out.base = out.base.replace(name.as_str(), v);
+                }
+            } else if line.starts_with("(New-RuntimeFile ") {
+                let f: Vec<&str> = line.split('\'').collect();
+                anyhow::ensure!(f.len() >= 4, "RA-SDK-FILE");
+                let source = f.get(5).copied().unwrap_or(f[1]);
+                out.files.push((f[1].into(), f[3].into(), source.into()));
+            }
+        }
+        out.archive = url.zip(sha);
+        anyhow::ensure!(!out.files.is_empty(), "RA-SDK-MANIFEST · {component}");
+        Ok(out)
+    }
+
+    fn matches(path: &Path, sha: &str) -> bool {
+        path.is_file() && crate::sha256_file(path).is_ok_and(|a| a.eq_ignore_ascii_case(sha))
+    }
+
+    fn download(client: &reqwest::blocking::Client, url: &str, into: &Path) -> Result<()> {
+        let mut file = fs::File::create(into)?;
+        client.get(url).send()?.error_for_status()?.copy_to(&mut file)?;
+        Ok(())
+    }
+
+    pub(super) fn install(folder: &Path, component: &Component) -> Result<()> {
+        let dir = folder.join(&component.folder);
+        crate::sdk_cache::plain_chain(folder, &dir)?;
+        let missing: Vec<_> = component
+            .files
+            .iter()
+            .filter(|(name, sha, _)| !matches(&dir.join(name), sha))
+            .collect();
+        if missing.is_empty() {
+            return Ok(());
+        }
+        let client = reqwest::blocking::Client::builder()
+            .user_agent("RunnerAuto")
+            .timeout(std::time::Duration::from_secs(600))
+            .build()?;
+        fs::create_dir_all(&dir)?;
+        let stage = tempfile::tempdir_in(&dir)?;
+        let mut zip = match &component.archive {
+            Some((url, sha)) => {
+                let path = stage.path().join("archive.part");
+                download(&client, url, &path).with_context(|| url.clone())?;
+                anyhow::ensure!(matches(&path, sha), "RA-SDK-SHA · {url}");
+                Some(zip::ZipArchive::new(fs::File::open(path)?)?)
+            }
+            None => None,
+        };
+        for (name, sha, source) in missing {
+            let part = stage.path().join("file.part");
+            match zip.as_mut() {
+                Some(zip) => {
+                    let mut bytes = Vec::new();
+                    zip.by_name(source)?.read_to_end(&mut bytes)?;
+                    fs::write(&part, bytes)?;
+                }
+                None => {
+                    let url = format!("{}/{source}", component.base);
+                    download(&client, &url, &part).with_context(|| url.clone())?;
+                }
+            }
+            anyhow::ensure!(matches(&part, sha), "RA-SDK-SHA · {name}");
+            let target = dir.join(name);
+            fs::create_dir_all(target.parent().context("RA-SDK-PATH")?)?;
+            fs::rename(&part, target)?;
+        }
+        Ok(())
+    }
+
+    #[cfg_attr(test, allow(dead_code))]
+    pub(super) fn prepare(
+        project: HomeProjectCard,
+        executable: &Path,
+        gpu: GpuVendor,
+        progress: Option<&std::sync::mpsc::Sender<crate::WorkerEvent>>,
+    ) -> Result<()> {
+        if !crate::PROTON_PORTS.contains(&project) {
+            return Ok(());
+        }
+        let Some((script, components, _)) = manifest(project, gpu)? else {
+            return Ok(());
+        };
+        let folder = executable.parent().context("RA-SDK-PATH")?;
+        for name in components.split(',') {
+            let spec = if project == HomeProjectCard::Clancy && name == "XeSS" {
+                SDK620
+            } else {
+                script
+            };
+            let stage = crate::InstallStage::Runtime(name.to_owned());
+            if let Some(tx) = progress {
+                crate::install_step(tx, stage.clone(), false);
+            }
+            parse(spec, name)
+                .and_then(|c| install(folder, &c))
+                .with_context(|| format!("RA-RUNTIME-001 · {name}"))?;
+            if let Some(tx) = progress {
+                crate::install_step(tx, stage, true);
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn every_linux_manifest_parses() -> Result<()> {
+        for project in crate::PROTON_PORTS {
+            let (script, components, _) = manifest(project, GpuVendor::Amd)?.context("manifest")?;
+            for name in components.split(',') {
+                let spec = if project == HomeProjectCard::Clancy && name == "XeSS" { SDK620 } else { script };
+                let c = parse(spec, name)?;
+                assert!(c.archive.is_some() || c.base.starts_with("https://"), "{project:?} {name} {c:?}");
+                assert!(c.files.iter().all(|f| f.1.len() == 64), "{project:?} {name}");
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "downloads from the publishers"]
+    fn downloads_and_verifies() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        for name in ["FSR", "XeSS", "SDL3"] {
+            let c = parse(SDK620, name)?;
+            install(root.path(), &c)?;
+            install(root.path(), &c)?;
+            assert!(component_ready(root.path(), SDK620, name, HomeProjectCard::Vodka)?);
+        }
+        Ok(())
     }
 }
 

@@ -35,9 +35,12 @@ pub const TAB_PAD_X: f32 = 12.0;
 /// Ícone de aba e espaço entre ícone e texto.
 pub const TAB_ICON_SIZE: f32 = 20.0;
 /// Ícone Ko-fi no cabeçalho: um passo acima dos demais utilitários.
-pub const KOFI_HEADER_ICON_SIZE: f32 = 34.0;
+pub const KOFI_HEADER_ICON_SIZE: f32 = 22.0;
 pub const TAB_ICON_GAP: f32 = 10.0;
 /// Interruptor (switch): trilho de 44×24 e área clicável de 28 px de altura.
+/// Altura útil do slider (o puxador circular mede ~altura / 1,25) e espessura do trilho.
+pub const SLIDER_HEIGHT: f32 = 16.0;
+pub const SLIDER_RAIL_HEIGHT: f32 = 4.0;
 pub const SWITCH_WIDTH: f32 = 44.0;
 pub const SWITCH_HEIGHT: f32 = 24.0;
 pub const SWITCH_HIT_HEIGHT: f32 = 28.0;
@@ -95,7 +98,7 @@ pub const SUPPORT_LEGAL_FONT: f32 = 10.5;
 /// Selects: medidas únicas do seletor flutuante global (campo fechado compacto).
 pub const SELECT_WIDTH: f32 = 156.0;
 /// Select do cabeçalho, onde o espaço é menor.
-pub const SELECT_WIDTH_HEADER: f32 = 156.0;
+pub const SELECT_WIDTH_HEADER: f32 = 204.0;
 pub const SELECT_HEIGHT: f32 = 24.0;
 pub const SELECT_FONT: f32 = super::typography::FS_11;
 

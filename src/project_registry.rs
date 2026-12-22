@@ -288,7 +288,8 @@ pub fn discovery_candidates(root: &Path) -> Vec<DiscoveryCandidate> {
     for integration in EXTERNAL_PROJECTS {
         for gpu in integration.supported_gpus {
             let Some(group) = gpu_group(*gpu) else { continue; };
-            let project_root = root.join("Ports").join(group).join(integration.install_folder);
+            for project_root in [root.join("Ports").join(group).join(integration.install_folder),root.join("Ports/Linux").join(group).join(integration.install_folder)] {
+            if project_root.starts_with(root.join("Ports/Linux")) && (!cfg!(target_os="linux") || !crate::PROTON_PORTS.contains(&integration.project)){continue;}
             let Ok(entries) = std::fs::read_dir(&project_root) else { continue; };
             for entry in entries.flatten() {
                 if entry.file_name().to_string_lossy().starts_with(".runnerauto-") { continue; }
@@ -304,7 +305,7 @@ pub fn discovery_candidates(root: &Path) -> Vec<DiscoveryCandidate> {
                 }
             }
         }
-    }
+    }}
     candidates
 }
 
@@ -389,4 +390,9 @@ mod tests {
         assert_eq!(found.len(), EXTERNAL_PROJECTS.len());
         let _ = std::fs::remove_dir_all(root);
     }
+}
+
+pub(crate) fn author(project:HomeProjectCard)->&'static str{
+ if project==HomeProjectCard::PengVIn{return "Equipe PengVIn";}
+ crate::port_manager::port(project).and_then(|p|p.repository.split_once('/')).map(|p|p.0).unwrap_or("—")
 }

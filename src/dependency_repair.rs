@@ -11,13 +11,17 @@ impl RunnerAutoApp {
     ) {
         let project =
             engine.map_or_else(|| port_manager::native_card(record.project), |r| r.project);
-        let supported = cfg!(windows)
+        let proton=cfg!(target_os="linux") && (PROTON_PORTS.contains(&project) || project == HomeProjectCard::LarpCity) && record.platform==TargetOs::Linux;
+        let supported = proton || cfg!(windows)
             && record.platform == TargetOs::Windows
             && record.gpu != GpuVendor::Unknown
             && !engine.is_some_and(|r| r.linked);
+        if !supported {return;}
         let enabled = supported && idle && !self.working && !self.game_workload_active();
         let hint = if self.game_workload_active() {
             self.game_lock_hint()
+        } else if proton {
+            if project == HomeProjectCard::LarpCity { "Proton-GE Latest · Steam Runtime" } else { "Proton-GE Latest · Steam Runtime · DLLs" }
         } else if !supported {
             i18n::installation_text(
                 self.locale,
@@ -64,6 +68,15 @@ impl RunnerAutoApp {
                 );
                 sdk_cache::plain_chain(&base, exe.parent().context("RA-SDK-PATH")?)?;
                 install_step(&tx, InstallStage::CheckVersion, true);
+                #[cfg(target_os="linux")]
+                if proton {
+                    crate::proton::setup::install_latest(&tx)?;
+                    if project == HomeProjectCard::LarpCity {
+                        crate::proton::setup::check_selection(project)?;
+                        return Ok(());
+                    }
+                    crate::proton::prepare(project,&tx)?;
+                }
                 integrations::runtimes::prepare(project, &exe, gpu, &logs, &root, Some(&tx))
             })()
             .map_err(|error| format!("{error:#}"));

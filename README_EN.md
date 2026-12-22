@@ -14,7 +14,7 @@
 >
 > RunnerAuto was originally created by **Kayber**. See the license and credits section for information about forks.
 
-## RunnerAuto 1.3.7
+## RunnerAuto 1.3.8
 
 Home now includes an infinite carousel. The catalog adds [StivenLVDK](https://github.com/Stiven0101/StivenLVDK) by Stiven Melo.
 
@@ -23,11 +23,19 @@ Home now includes an infinite carousel. The catalog adds [StivenLVDK](https://gi
 
 **[PengVIn](https://radicle.network/nodes/iris.radicle.network/rad%3Az2K8fticzSEZb5PF9YDFk2GHY3V3b) 0.3.0** · PengVIn team · [GPL-3.0-or-later](LICENSES/PengVIn.txt) · [Presets](docs/PENGVIN.md)
 
-On Linux, link a local executable from Home or Installed. Edit the preset in RunnerAuto and import the TOML in PengVIn.
+On Linux x86_64, download `RunnerAuto-1.3.8-Linux-r25-x86_64.run` into Downloads. Open a terminal in that folder (use **Open in Terminal** in your file manager) and run:
+
+```bash
+bash RunnerAuto-1.3.8-Linux-r25-x86_64.run
+```
+
+Do not use `sudo` or `chmod`. The installer adds RunnerAuto to the Applications menu and, when a desktop folder is configured, creates a desktop shortcut with the app icon. Launch it from the menu or shortcut. Select PengVIn on Home and confirm the destination. The wizard prepares Radicle and links the executable after the build. Use Profile → Preset editor and click Apply before playing.
+
+Open **Benchmarks** beside **Installed** to view **Performance history** and the **Leaderboard**. Select a project at the top of the page. Monitoring stays in **Hardware**.
 
 The updater respects Windows policy. SHA-256 verification is mandatory when a hash is available. The build guide describes installer checks.
 
-[Privacy](PRIVACY.md#english) · [Security](SECURITY.md) · [Build](docs/BUILD-1.3.4.md)
+[Privacy](PRIVACY.md#english) · [Security](SECURITY.md) · [Linux build guide](docs/BUILD-LINUX.md)
 
 
 On Windows x64, **Monitor performance** and **Show live FPS** are enabled in new settings. Saved choices are preserved. The gear opens the offline PresentMon repair and ETW test, live FPS, RAM and VRAM sampling, recovery and retention settings. After exit, check the last session and per-project history under `Monitor\FPS`. Hardware shows local performance measurements only. [Measurement notes in Portuguese](docs/MONITOR-1.3.4.md).
@@ -57,25 +65,26 @@ RunnerAuto automates repetitive project management tasks. It queries each projec
 | File / platform | Type | Which one? |
 | --- | --- | --- |
 | `RunnerAuto-setup-x64.exe` | Installer | **Recommended** for most players. |
-| `RunnerAuto-linux-x86_64-Experimental` | Native Linux executable | Linux x86_64 (experimental); glibc 2.39 or newer. |
+| `RunnerAuto-1.3.8-Linux-r25-x86_64.run` | Per-user Linux installer | **Recommended** for Linux x86_64; adds an applications-menu entry and desktop shortcut. |
+| `RunnerAuto-linux-x86_64-Experimental` | Native Linux executable | Manual/experimental alternative; glibc 2.39 or newer. |
 
 Download just **one** option. Asset names may change between releases. Distribution of the portable executable is temporarily paused while an antivirus alert is under review. Do not download the automatic **Source code** archive if you only want to play.
 
 #### Linux x86_64 — how to run
 
-Download the Linux asset from Releases when available. Open a terminal in the download directory and run:
+Download `RunnerAuto-1.3.8-Linux-r25-x86_64.run` from **Assets**. Open a terminal in Downloads and run:
 
 ```bash
-getconf GNU_LIBC_VERSION
-chmod +x RunnerAuto-linux-x86_64-Experimental
-./RunnerAuto-linux-x86_64-Experimental
+bash RunnerAuto-1.3.8-Linux-r25-x86_64.run
 ```
+
+Run as your desktop user, without sudo or chmod. The installer places the app in `~/.local/share/runnerauto-app`, adds an Applications-menu entry and creates `RunnerAuto.desktop` in the desktop folder configured by the system. Existing user-created shortcuts are preserved. Add `--verify` to check the embedded payload before installation or `--uninstall` to remove the app files. User settings and saves are preserved.
 
 Expected compatibility (not runtime-tested): Ubuntu 24.04/26.04, Mint 22.x, Debian 13, recent Fedora, updated Bazzite, Arch and CachyOS. Requires a graphical X11/Wayland session and compatible libraries/drivers. Ubuntu 22.04 and Debian 12 do not meet this build’s glibc minimum. SteamOS depends on its version. See the Linux guide. [Linux guide](docs/BUILD-LINUX.md).
 
 ### 2. Install and complete the Wizard
 
-1. On Windows, run the installer. On Linux, follow the commands above.
+1. On Windows, run the installer. On Linux, run the `.run` file with `bash` as shown above.
 2. Open RunnerAuto. On first launch, the two-step welcome wizard helps set up the application and detects the system language.
 3. Select the **original game's root folder**. Use assisted discovery or manually select the folder containing `game_scarlett_master.exe` when required by the integration. Do not select only the executable.
 4. Confirm the wizard options and finish. The default managed directory is `C:\Games\RunnerAuto` (Windows) or `~/Games/RunnerAuto` (Linux), configurable under **Preferences → Installation**. It is separate from the original game folder.
@@ -225,7 +234,7 @@ cargo build --release --locked --bin runnerauto
 | `build_installers_windows.bat` | Build installers using `packager.json`. |
 | `cargo check-SHA-256.bat` | Run compilation, integrity and SHA-256 preference migration checks. |
 
-For Linux x86_64, run `bash build_linux.sh --install-deps` (Ubuntu/Debian) and `bash build_linux.sh`. On Windows 10/11 with WSL2, use `build_linux.bat --install-deps` and `build_linux.bat` with WSL2 and Rust installed inside Linux. The binary is written to `dist/linux/RunnerAuto-linux-x86_64-Experimental`. See the [Linux build guide](docs/BUILD-LINUX.md). Linux support remains experimental, without guaranteed Windows parity.
+For Linux x86_64, run `bash build_linux.sh --install-deps` (Ubuntu/Debian) and `bash build_linux.sh`. On Windows 10/11 with WSL2, use `build_linux.bat --install-deps` and `build_linux.bat` with WSL2 and Rust installed inside Linux. The native executable and `.run` installer are written to `dist/linux/`. See the [Linux build guide](docs/BUILD-LINUX.md). Linux support remains experimental, without guaranteed Windows parity.
 
 ### Organization and integrity
 

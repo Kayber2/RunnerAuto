@@ -193,6 +193,9 @@ impl RunnerAutoApp {
         )
     }
     fn version_about(&self, project: HomeProjectCard) -> &'static str {
+        if self.config.platform==TargetOs::Linux && PROTON_PORTS.contains(&project){
+            return self.tr("Linux · Proton experimental. Instala o GE-Proton mais recente.","Linux · Experimental Proton. Installs the latest GE-Proton.","Linux · Proton experimental. Instala el GE-Proton más reciente.");
+        }
         match project {
             HomeProjectCard::LarpNeo => self.tr(
                 "Edição C++ experimental. Apenas versões de pré-lançamento.",
@@ -309,6 +312,8 @@ impl RunnerAutoApp {
         }
     }
     pub(crate) fn draw_col_version(&mut self, ui: &mut egui::Ui) {
+        #[cfg(target_os="linux")]
+        if self.selected_home_project == HomeProjectCard::PengVIn { self.pengvin_version(ui); return; }
         let pal = self.pal.performance();
         let card = self.selected_home_project;
         let native = card.larp_kind();
@@ -606,7 +611,7 @@ impl RunnerAutoApp {
             link = self.project_links(ui, card, None, Some(&mut toggle_notes));
             if self.show_release_notes {
                 ui.add_space(style::SP_SM);
-                egui::ScrollArea::vertical()
+                let _ = egui::ScrollArea::vertical()
                     .id_salt(("notes", card, selected_tag))
                     .max_height(220.)
                     .auto_shrink([false, true])

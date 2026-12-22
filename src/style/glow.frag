@@ -21,6 +21,7 @@ uniform vec2 u_size;      // tamanho do cartão (px CSS)
 uniform vec2 u_mouse;     // --mouse-x / --mouse-y
 uniform float u_before;   // opacidade final de :before
 uniform float u_after;    // opacidade final de :after (já com o .925)
+uniform float u_localized;
 uniform float u_light;    // --light-size
 uniform float u_radius;   // border-radius do cartão
 uniform float u_ppp;      // pixels físicos por ponto (suavização de borda)
@@ -193,5 +194,6 @@ void main() {
     prem = afterColor(pa, box) * sa + prem * (1.0 - sa);
     alpha = sa + alpha * (1.0 - sa);
 
-    gl_FragColor = vec4(prem, alpha);
+    float falloff = u_localized > 0.5 ? 1.0 - smoothstep(0.0, u_light, length(p - u_mouse)) : 1.0;
+    gl_FragColor = vec4(prem, alpha) * falloff;
 }

@@ -197,7 +197,7 @@ pub fn apply(record: &Installation, caps: GpuCaps, change: QuickChange, locale: 
     if path.is_file() {
         let _ = fs::copy(&path, path.with_extension("ini.bak"));
     }
-    fs::write(&path, ini.to_text()).with_context(|| format!("Não foi possível gravar {}", path.display()))?;
+    crate::integrations::atomic_write(&path,ini.to_text().as_bytes()).with_context(|| format!("Não foi possível gravar {}", path.display()))?;
     Ok(note)
 }
 

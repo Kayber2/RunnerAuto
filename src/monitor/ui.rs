@@ -1,4 +1,6 @@
 use super::*;
+include!("dashboard.rs");
+include!("share.rs");
 use eframe::egui::{Align2, Rect, Vec2};
 const CARD_BORDER: f32 = 0.5;
 
@@ -451,7 +453,7 @@ fn placeholder(ui: &mut egui::Ui, title: Option<&str>, body: &str) {
 }
 
 fn draw_live_strip(ui: &mut egui::Ui, fps: Option<f64>, label: &str) -> Rect {
-    let rect = block(ui, 104.0);
+    let rect = block(ui, 162.0);
     let p = ui.painter();
     p.rect_filled(rect, 14.0, tone(Color32::from_rgb(20, 26, 24), Color32::from_rgb(235,248,244)));
     p.rect_stroke(rect, 14.0, Stroke::new(1.0_f32, Color32::from_rgb(31, 95, 78)));
@@ -483,80 +485,187 @@ fn draw_live_strip(ui: &mut egui::Ui, fps: Option<f64>, label: &str) -> Rect {
     inner
 }
 
-// Keep raw statistics on the original sample buffer. All filtering below is visual only.
-fn draw_sparkline(ui: &egui::Ui, inner: Rect, samples: &VecDeque<(Instant, f64)>) -> Option<(f64, f64)> {
-    let raw = samples.iter().map(|(_, v)| *v).filter(|v| v.is_finite());
-    let range = raw.clone().reduce(f64::min).zip(raw.reduce(f64::max));
+// Keep the original FPS summary. Only the chart uses raw frame intervals.
+fn frame_budget(profile: &serde_json::Value) -> Option<f64> {
+    let limit = &profile["fps_limit"];
+    let fps = limit
+        .as_f64()
+        .or_else(|| limit.as_str()?.trim().parse::<f64>().ok())?;
+    (1.0..=1000.).contains(&fps).then_some(1000. / fps)
+}
+
+fn draw_frametime(
+    ui: &egui::Ui,
+    inner: Rect,
+    samples: &VecDeque<(Instant, f64)>,
+    budget: Option<f64>,
+    reduce_motion: bool,
+) {
     if !ui.is_rect_visible(inner) {
-        return range;
+        return;
+    }
+    let now = Instant::now();
+    // PresentMon dispatches once per second. Play the buffered columns in
+    // timestamp order instead of moving the entire trace on each dispatch.
+    let lag = if reduce_motion { 0. } else { 1.05 };
+    let area = Rect::from_min_max(
+        inner.min + Vec2::new(3., 69.),
+        inner.right_bottom() - Vec2::new(35., 22.),
+    );
+    if area.width() < 30. {
+        return;
     }
     let p = ui.painter();
-    let now = Instant::now();
-    let graph = Rect::from_min_max(
-        inner.min + Vec2::new(5.0, 45.0),
-        inner.right_bottom() - Vec2::new(20.0, 23.0),
+    let violet = tone(PURPLE, Color32::from_rgb(100, 63, 183));
+    let orange = tone(
+        Color32::from_rgb(255, 106, 0),
+        Color32::from_rgb(183, 66, 0),
     );
-    let cap = range.map_or(65.0, |(_, max)| (max as f32 * 1.1).max(65.0));
-    let y = |v: f32| graph.bottom() - graph.height() * (v / cap).clamp(0.0, 1.0);
-    for guide in [30.0, 60.0] {
-        let line = [
-            Pos2::new(graph.left(), y(guide)),
-            Pos2::new(graph.right(), y(guide)),
-        ];
-        p.extend(egui::Shape::dashed_line(
-            &line,
-            Stroke::new(0.7_f32, Color32::from_gray(52)),
-            2.0,
-            4.0,
-        ));
-        p.text(
-            Pos2::new(inner.right(), y(guide)),
-            Align2::RIGHT_CENTER,
-            format!("{guide:.0}"),
-            style::mono(8.0),
-            tone(GRAY, Color32::from_gray(74)),
-        );
+    let mint = tone(GREEN, Color32::from_rgb(0, 110, 85));
+    let gray = tone(GRAY, Color32::from_gray(74));
+    fit(
+        p,
+        inner.min + Vec2::new(2., 55.),
+        Align2::LEFT_CENTER,
+        inner.width() * 0.6,
+        "FRAMETIME · 30 s",
+        style::mono(9.),
+        violet,
+    );
+    let mut data = Vec::with_capacity(samples.len());
+    for &(stamp, ms) in samples {
+        let age = now.saturating_duration_since(stamp).as_secs_f64() - lag;
+        if age <= 30. && ms.is_finite() && ms > 0. {
+            data.push((age, ms));
+        }
     }
-    let Some((first, _)) = samples.front() else {
-        return range;
+    if !reduce_motion && !data.is_empty() {
+        ui.ctx().request_repaint_after(Duration::from_millis(66));
+    }
+    let mut levels: Vec<_> = data.iter().filter(|v| v.0 >= 0.).map(|v| v.1).collect();
+    let typical = if levels.is_empty() {
+        16.667
+    } else {
+        let n = levels.len() / 2;
+        *levels.select_nth_unstable_by(n, f64::total_cmp).1
     };
-    let mut points = Vec::with_capacity(samples.len());
-    let mut ema = None;
-    let age = now.saturating_duration_since(*first).as_secs_f32();
-    for (stamp, v) in samples {
-        if !v.is_finite() {
+    let target = budget.unwrap_or(typical);
+    let high = levels
+        .iter()
+        .copied()
+        .fold(33.333_f64.max(target), f64::max);
+    let scale = high * 1.24;
+    let y = |ms: f64| area.bottom() - area.height() * (ms / scale).min(1.) as f32;
+    let x = |age: f64| area.right() - area.width() * (age / 30.) as f32;
+    let mut labels = Vec::<f32>::new();
+    let mut guides = vec![(16.667, gray), (33.333, gray)];
+    if budget.is_some() {
+        guides.insert(0, (target, mint));
+    }
+    for (ms, color) in guides {
+        let h = y(ms);
+        if labels.iter().any(|prev| (h - *prev).abs() < 10.) {
             continue;
         }
-        let smooth = ema.map_or(*v as f32, |old: f32| old + 0.25 * (*v as f32 - old));
-        let elapsed = now.saturating_duration_since(*stamp).as_secs_f32();
-        let x = age.min(30.0) - elapsed;
-        ema = Some(smooth);
-        if x >= 0.0 {
-            points.push(Pos2::new(graph.left() + graph.width() * x / 30.0, y(smooth)));
-        }
+        labels.push(h);
+        p.extend(egui::Shape::dashed_line(
+            &[Pos2::new(area.left(), h), Pos2::new(area.right(), h)],
+            Stroke::new(
+                0.85_f32,
+                color.gamma_multiply(if color == mint { 0.8 } else { 0.38 }),
+            ),
+            3.,
+            4.,
+        ));
+        fit(
+            p,
+            Pos2::new(inner.right(), h),
+            Align2::RIGHT_CENTER,
+            32.,
+            &format!("{ms:.1}"),
+            style::mono(8.5),
+            color,
+        );
     }
-    if let Some(&end) = points.last() {
-        // Cubic Hermite segments with horizontal endpoint tangents, bounded by the samples.
-        let mut curve = Vec::with_capacity(points.len() * 4);
-        curve.push(points[0]);
-        for pair in points.windows(2) {
-            let [a, b] = [pair[0], pair[1]];
-            for j in 1..=4 {
-                let t = j as f32 / 4.0;
-                curve.push(Pos2::new(
-                    a.x + (b.x - a.x) * t,
-                    a.y + (b.y - a.y) * t * t * (3.0 - 2.0 * t),
-                ));
+    let mut trace = Vec::new();
+    let mut peaks = Vec::new();
+    let mut peak = 0_f64;
+    for (i, &(age, ms)) in data.iter().enumerate() {
+        if age < 0. {
+            if i > 0 {
+                let (prev, val) = data[i - 1];
+                if prev > 0. && prev - age < 1.5 {
+                    trace.push(Pos2::new(
+                        area.right(),
+                        y(val + (ms - val) * prev / (prev - age)),
+                    ));
+                }
             }
+            break;
         }
-        if curve.len() > 1 {
-            p.circle_filled(curve[0], 0.875, tone(GREEN, Color32::from_rgb(0,110,85)));
-            p.add(egui::Shape::line(curve, Stroke::new(1.75_f32, tone(GREEN, Color32::from_rgb(0,110,85)))));
+        let point = Pos2::new(x(age), y(ms));
+        trace.push(point);
+        peak = peak.max(ms);
+        if ms > target * 1.4
+            && (i == 0 || ms > data[i - 1].1)
+            && data
+                .get(i + 1)
+                .is_none_or(|next| next.0 < 0. || ms >= next.1)
+        {
+            peaks.push((point, ms, age));
         }
-        p.circle_filled(end, 6.0, tone(GREEN, Color32::from_rgb(0,110,85)).gamma_multiply(0.20));
-        p.circle_filled(end, 3.0, tone(GREEN, Color32::from_rgb(0,110,85)));
     }
-    range
+    if peak > 0. {
+        fit(
+            p,
+            Pos2::new(inner.right(), inner.top() + 55.),
+            Align2::RIGHT_CENTER,
+            inner.width() * 0.38,
+            &format!("↑ {peak:.1} ms"),
+            style::mono(9.),
+            if peaks.is_empty() { violet } else { orange },
+        );
+    }
+    let mut fill = egui::Mesh::default();
+    for (i, pt) in trace.iter().enumerate() {
+        fill.colored_vertex(*pt, violet.gamma_multiply(0.22));
+        fill.colored_vertex(Pos2::new(pt.x, area.bottom()), violet.gamma_multiply(0.045));
+        if i > 0 {
+            let j = (2 * i) as u32;
+            fill.add_triangle(j - 2, j - 1, j);
+            fill.add_triangle(j, j - 1, j + 1);
+        }
+    }
+    if let Some(&end) = trace.last() {
+        p.add(egui::Shape::mesh(fill));
+        p.add(egui::Shape::line(trace, Stroke::new(1.6_f32, violet)));
+        p.circle_filled(end, 2.4, violet);
+    }
+    peaks.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let mut used = Vec::<f32>::new();
+    for (pt, ms, age) in peaks {
+        if !reduce_motion && age < 0.7 {
+            p.circle_filled(
+                pt,
+                3. + age as f32 * 6.,
+                orange.gamma_multiply(0.3 * (1. - age as f32 / 0.7)),
+            );
+        }
+        p.circle_filled(pt, 2.7, orange);
+        let label_x = pt.x.clamp(area.left() + 14., area.right() - 14.);
+        if used.len() < 3 && used.iter().all(|u| (label_x - u).abs() > 34.) {
+            fit(
+                p,
+                Pos2::new(label_x, pt.y - 7.),
+                Align2::CENTER_CENTER,
+                30.,
+                &format!("{ms:.1}"),
+                style::mono(8.5),
+                orange,
+            );
+            used.push(label_x);
+        }
+    }
 }
 
 fn draw_rank_card(
@@ -710,7 +819,83 @@ struct RankHeader {
     note: Option<&'static str>,
 }
 
-pub(super) struct RankView {
+#[derive(Default)]
+pub(super) struct Benchmarks {
+    dashboard: Dashboard,
+    confirm_reset:bool,
+    reset_result:Option<Result<usize,String>>,
+    project: Option<HomeProjectCard>,
+    ranking: bool,
+    source: Option<(PathBuf, &'static str)>,
+    pending: Option<thread::JoinHandle<Result<ranking::Board>>>,
+    view: Option<RankView>,
+    mode: usize,
+    page: usize,
+}
+impl Benchmarks {
+    pub(super) fn invalidate(&mut self) {
+        self.source = None;
+        self.view = None;
+        self.pending = None;
+    }
+    fn load(&mut self, root: PathBuf, vendor: &'static str, project: &str) {
+        if !self
+            .source
+            .as_ref()
+            .is_some_and(|(r, v)| r == &root && *v == vendor)
+        {
+            self.invalidate();
+            self.source = Some((root.clone(), vendor));
+            match thread::Builder::new()
+                .name("RunnerAuto Benchmarks".into())
+                .spawn(move || ranking::Board::load(&root, vendor))
+            {
+                Ok(job) => self.pending = Some(job),
+                Err(e) => {
+                    self.view = Some(RankView {
+                        board: Err(e.into()),
+                        project: project.into(),
+                        vendor,
+                        tab: self.mode,
+                        page: 0,
+                    })
+                }
+            }
+        }
+        if self.pending.as_ref().is_some_and(|job| job.is_finished()) {
+            let board = self
+                .pending
+                .take()
+                .unwrap()
+                .join()
+                .unwrap_or_else(|_| Err(anyhow::anyhow!("RA-BENCHMARKS-LOAD")));
+            self.view = Some(RankView {
+                board,
+                project: project.into(),
+                vendor,
+                tab: self.mode,
+                page: self.page,
+            });
+        }
+    }
+}
+impl RunnerAutoApp {
+    pub(crate) fn open_benchmarks(&mut self, project: HomeProjectCard) {
+        self.screen = Screen::Benchmarks;
+        let b = &mut self.fps.benchmarks;
+        b.dashboard=Dashboard::default();
+        b.confirm_reset=false;
+        b.reset_result=None;
+        b.project = Some(project);
+        b.ranking = false;
+        b.mode = 0;
+        b.page = 0;
+        b.invalidate();
+        self.fps.file = None;
+    }
+}
+
+struct RankView {
     board: Result<ranking::Board>,
     project: String,
     vendor: &'static str,
@@ -719,112 +904,401 @@ pub(super) struct RankView {
 }
 
 impl RunnerAutoApp {
-    fn ranking_window(&self, ctx: &egui::Context, state: &mut RankView) -> bool {
-        let screen = ctx.screen_rect();
+    fn ranking_contents(&self, body: &mut egui::Ui, state: &mut RankView) {
         let pal = self.pal.performance();
-        style::modal(ctx, &pal, "session-ranking", self.tr("Ranking de desempenho", "Performance leaderboard", "Clasificación de rendimiento"),
-            (screen.width()-80.).clamp(220.,1120.), |body| {
-            let Ok(board) = &state.board else {
-                body.colored_label(pal.warning,self.tr("Não foi possível calcular o ranking global.", "Unable to calculate the global ranking.", "No se pudo calcular el ranking global."));
-                return;
-            };
-            body.spacing_mut().interact_size.y=28.;
-            body.spacing_mut().item_spacing.y=4.;
-            body.spacing_mut().button_padding.y=4.;
-            let start = body.cursor().min.y;
-            body.horizontal_wrapped(|ui| {
-                for (tab, label) in [
-                    self.tr("Top 10 por pontuação","Top 10 by score","Top 10 por puntuación"),
-                    self.tr("Por projeto","By project","Por proyecto"),
-                    self.tr("Piores resultados","Lowest scores","Peores resultados")
-                ].into_iter().enumerate() {
-                    if pill(ui, &pal, label, state.tab == tab, None) && state.tab != tab { state.tab = tab; state.page=0; }
+        let Ok(board) = &state.board else {
+            body.colored_label(
+                pal.warning,
+                self.tr(
+                    "Não foi possível calcular o ranking global.",
+                    "Unable to calculate the global ranking.",
+                    "No se pudo calcular el ranking global.",
+                ),
+            );
+            return;
+        };
+        body.spacing_mut().interact_size.y = 28.;
+        body.spacing_mut().item_spacing.y = 4.;
+        body.spacing_mut().button_padding.y = 4.;
+        body.horizontal_wrapped(|ui| {
+            for (tab, label) in [
+                self.tr(
+                    "Top 10 por pontuação",
+                    "Top 10 by score",
+                    "Top 10 por puntuación",
+                ),
+                self.tr("Por projeto", "By project", "Por proyecto"),
+                self.tr("Piores resultados", "Lowest scores", "Peores resultados"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                if pill(ui, &pal, label, state.tab == tab, None) && state.tab != tab {
+                    state.tab = tab;
+                    state.page = 0;
                 }
-                if state.tab==1 {
-                    let name = HomeProjectCard::ALL.iter().find(|p|p.memory_filter_id()==state.project)
-                        .map(|p|p.label()).unwrap_or("—");
-                    egui::ComboBox::from_id_salt("ranking-project").selected_text(name).show_ui(ui,|ui|{
-                        for p in HomeProjectCard::ALL {
-                            if ui.selectable_value(&mut state.project,p.memory_filter_id().to_owned(),p.label()).changed(){state.page=0;}
-                        }
-                    });
-                }
-            });
-            type Entry<'a> = (Option<usize>, &'a Session, Option<(f64, bool)>);
-            let mut entries: Vec<Entry<'_>> = Vec::new();
-            let mut add = |idx:usize| {
-                let r=&board.rows[idx];
-                entries.push((Some(entries.len()+1),&r.session,Some((r.score,r.used_fallback))));
-            };
-            match state.tab {
-                0 => board.top().iter().copied().for_each(add),
-                1 => {
-                    for (idx,r) in board.rows.iter().enumerate() {
-                        if r.session.project_id==state.project {add(idx);}
-                    }
-                    for row in &board.excluded {
-                        if row.project_id==state.project {entries.push((None,row,None));}
-                    }
-                }
-                _ => board.worst.iter().copied().for_each(add),
             }
-            let entry_count = entries.len();
-            let page_size=if state.tab==1 {10} else {entries.len().max(1)};
-            let pages=entries.len().div_ceil(page_size);
-            let top_score = board.top().first().map(|&i| board.rows[i].score).unwrap_or(0.);
-            body.horizontal_wrapped(|ui| {
-                let description = match state.tab {
-                    0=>self.tr("Melhor sessão de cada projeto","Best session per project","Mejor sesión por proyecto"),
-                    1=>self.tr("Maior pontuação primeiro","Highest score first","Mayor puntuación primero"),
-                    _=>self.tr("Pior sessão de cada projeto, da menor pontuação para a maior","Lowest session per project, lowest score first","Peor sesión por proyecto, de menor a mayor puntuación"),
+        });
+        if state.tab == 0 {
+            if let Some(ranking) = ranking::summary(board, &state.project) {
+                let ui = &mut *body;
+                let subtitle = if ranking.total == 1 {
+                    self.tr(
+                        "1 projeto · melhor sessão",
+                        "1 project · best session",
+                        "1 proyecto · mejor sesión",
+                    )
+                    .to_owned()
+                } else {
+                    self.tr(
+                        "{total} projetos · melhor sessão",
+                        "{total} projects · best session",
+                        "{total} proyectos · mejor sesión",
+                    )
+                    .replace("{total}", &ranking.total.to_string())
                 };
-                let caption = format!("{}  |  {}  |  ≥ 30 s  |  60% FPS + 40% 1% Low",description.to_uppercase(),state.vendor);
-                let width = if pages > 1 && ui.available_width()>580. {ui.available_width()-160.} else {ui.available_width()};
-                let (line,_) = ui.allocate_exact_size(Vec2::new(width,26.),egui::Sense::hover());
-                self::caption(ui.painter(),(line.left_center(),Align2::LEFT_CENTER),width,&caption.to_uppercase(),11.,pal.text_secondary,false);
-                if pages>1 {
-                    if ui.add_enabled(state.page>0,egui::Button::new("‹")).clicked(){state.page-=1;}
-                    ui.label(format!("{} / {pages}",state.page+1));
-                    if ui.add_enabled(state.page+1<pages,egui::Button::new("›")).clicked(){state.page+=1;}
+                let percent = if ranking.top_score > 0.0 {
+                    (ranking.score / ranking.top_score * 100.0).round() as usize
+                } else {
+                    0
+                };
+                let leader_version = ranking.leader.project_version.trim_start_matches('v');
+                let leader_line = format!(
+                    "{} v{} · {} · {:.1} FPS",
+                    ranking.leader.project_name,
+                    leader_version,
+                    self.session_profile(&ranking.leader),
+                    ranking.top_fps_average,
+                );
+
+                let clicked = draw_rank_card(
+                    ui,
+                    &ranking,
+                    self.tr("RANK GLOBAL", "GLOBAL RANK", "RANK GLOBAL"),
+                    &subtitle,
+                    &format!("{:.2} PTS · {}%", ranking.score, percent),
+                    &format!("#1 · {:.2} PTS", ranking.top_score),
+                    &leader_line,
+                    &if ranking.rank == 1 {
+                        self.tr("LÍDER", "LEADER", "LÍDER").to_owned()
+                    } else {
+                        format!("{} / {}", ranking.rank, ranking.total)
+                    },
+                    &format!(
+                        "{:.1} FPS · {}\n{}",
+                        ranking.fps_average,
+                        self.tr(
+                            "Abrir ranking por projeto",
+                            "Open project leaderboard",
+                            "Abrir clasificación por proyecto"
+                        ),
+                        if ranking.used_fallback {
+                            self.tr(
+                                "Pontuação usa somente FPS médio; 1% Low indisponível.",
+                                "Score uses average FPS only; 1% Low unavailable.",
+                                "La puntuación usa solo FPS promedio; 1% Low no disponible.",
+                            )
+                        } else {
+                            self.tr(
+                                "Pontuação: 60% FPS médio + 40% 1% Low.",
+                                "Score: 60% average FPS + 40% 1% Low.",
+                                "Puntuación: 60% FPS promedio + 40% 1% Low.",
+                            )
+                        }
+                    ),
+                );
+
+                if clicked {
+                    state.tab = 1;
+                    state.page = 0;
                 }
-            });
-            body.add_space(14.);
-            let room=(screen.height()-84.-(body.cursor().min.y-start)).max(80.);
-            egui::ScrollArea::vertical().auto_shrink([false,true]).min_scrolled_height(room).max_height(room)
-                .id_salt(("rank-list",state.tab,&state.project,state.page)).show(body,|list|{
-                list.set_width((list.available_width()-2.).max(100.));
-                list.spacing_mut().item_spacing.y = ENTRY_GAP;
-                if entries.is_empty() {
-                    list.label(self.tr("Nenhum resultado nesta seleção.","No results for this selection.","No hay resultados para esta selección."));
+            }
+        }
+        type Entry<'a> = (Option<usize>, &'a Session, Option<(f64, bool)>);
+        let mut entries: Vec<Entry<'_>> = Vec::new();
+        let mut add = |idx: usize| {
+            let r = &board.rows[idx];
+            entries.push((
+                Some(entries.len() + 1),
+                &r.session,
+                Some((r.score, r.used_fallback)),
+            ));
+        };
+        match state.tab {
+            0 => board.top().iter().copied().for_each(add),
+            1 => {
+                for (idx, r) in board.rows.iter().enumerate() {
+                    if r.session.project_id == state.project {
+                        add(idx);
+                    }
                 }
-                for (place,row,score) in entries.into_iter().skip(state.page*page_size).take(page_size) {
-                    let accent=match (state.tab,place) {
-                        (_,None)=>pal.text_secondary,
-                        (2,_)=>pal.warning,
-                        (_,Some(1))=>if pal.dark {Color32::from_rgb(247,199,85)}else{Color32::from_rgb(139,86,0)},
-                        (_,Some(2))=>if pal.dark {Color32::from_rgb(185,205,228)}else{Color32::from_rgb(68,87,110)},
-                        (_,Some(3))=>if pal.dark {Color32::from_rgb(229,153,99)}else{Color32::from_rgb(150,74,24)},
-                        _=>pal.success
+                for row in &board.excluded {
+                    if row.project_id == state.project {
+                        entries.push((None, row, None));
+                    }
+                }
+            }
+            _ => board.worst.iter().copied().for_each(add),
+        }
+        let entry_count = entries.len();
+        let page_size = if state.tab == 1 {
+            10
+        } else {
+            entries.len().max(1)
+        };
+        let pages = entries.len().div_ceil(page_size);
+        state.page = state.page.min(pages.saturating_sub(1));
+        let top_score = board
+            .top()
+            .first()
+            .map(|&i| board.rows[i].score)
+            .unwrap_or(0.);
+        body.horizontal_wrapped(|ui| {
+            let description = match state.tab {
+                0 => self.tr(
+                    "Melhor sessão de cada projeto",
+                    "Best session per project",
+                    "Mejor sesión por proyecto",
+                ),
+                1 => self.tr(
+                    "Maior pontuação primeiro",
+                    "Highest score first",
+                    "Mayor puntuación primero",
+                ),
+                _ => self.tr(
+                    "Pior sessão de cada projeto, da menor pontuação para a maior",
+                    "Lowest session per project, lowest score first",
+                    "Peor sesión por proyecto, de menor a mayor puntuación",
+                ),
+            };
+            let caption = format!(
+                "{}  |  {}  |  ≥ 30 s  |  60% FPS + 40% 1% Low",
+                description.to_uppercase(),
+                state.vendor
+            );
+            let width = if pages > 1 && ui.available_width() > 580. {
+                ui.available_width() - 160.
+            } else {
+                ui.available_width()
+            };
+            let (line, _) = ui.allocate_exact_size(Vec2::new(width, 26.), egui::Sense::hover());
+            self::caption(
+                ui.painter(),
+                (line.left_center(), Align2::LEFT_CENTER),
+                width,
+                &caption.to_uppercase(),
+                11.,
+                pal.text_secondary,
+                false,
+            );
+            if pages > 1 {
+                if ui
+                    .add_enabled(state.page > 0, egui::Button::new("‹"))
+                    .clicked()
+                {
+                    state.page -= 1;
+                }
+                ui.label(format!("{} / {pages}", state.page + 1));
+                if ui
+                    .add_enabled(state.page + 1 < pages, egui::Button::new("›"))
+                    .clicked()
+                {
+                    state.page += 1;
+                }
+            }
+        });
+        body.add_space(14.);
+        body.scope(|list| {
+            list.spacing_mut().item_spacing.y = ENTRY_GAP;
+            if entries.is_empty() {
+                list.label(self.tr(
+                    "Nenhum resultado nesta seleção.",
+                    "No results for this selection.",
+                    "No hay resultados para esta selección.",
+                ));
+            }
+            for (place, row, score) in entries
+                .into_iter()
+                .skip(state.page * page_size)
+                .take(page_size)
+            {
+                let accent = match (state.tab, place) {
+                    (_, None) => pal.text_secondary,
+                    (2, _) => pal.warning,
+                    (_, Some(1)) => {
+                        if pal.dark {
+                            Color32::from_rgb(247, 199, 85)
+                        } else {
+                            Color32::from_rgb(139, 86, 0)
+                        }
+                    }
+                    (_, Some(2)) => {
+                        if pal.dark {
+                            Color32::from_rgb(185, 205, 228)
+                        } else {
+                            Color32::from_rgb(68, 87, 110)
+                        }
+                    }
+                    (_, Some(3)) => {
+                        if pal.dark {
+                            Color32::from_rgb(229, 153, 99)
+                        } else {
+                            Color32::from_rgb(150, 74, 24)
+                        }
+                    }
+                    _ => pal.success,
+                };
+                list.push_id((&row.project_id, &row.session_id), |ui| {
+                    let note = match score {
+                        None => Some(self.tr(
+                            "Fora do ranking · menos de 30 s ou sem FPS válido",
+                            "Unranked · under 30 s or no valid FPS",
+                            "Sin posición · menos de 30 s o sin FPS válidos",
+                        )),
+                        Some((_, true)) => Some(self.tr(
+                            "Somente FPS médio",
+                            "Average FPS only",
+                            "Solo FPS promedio",
+                        )),
+                        _ => None,
                     };
-                    list.push_id((&row.project_id,&row.session_id),|ui|{
-                        let note = match score {
-                            None => Some(self.tr("Fora do ranking · menos de 30 s ou sem FPS válido","Unranked · under 30 s or no valid FPS","Sin posición · menos de 30 s o sin FPS válidos")),
-                            Some((_,true)) => Some(self.tr("Somente FPS médio","Average FPS only","Solo FPS promedio")),
-                            _ => None,
-                        };
-                        let ratio = score.filter(|_| state.tab == 0 && top_score > 0.).map(|(points,_)| points/top_score);
-                        let fps_color = if state.tab == 2 {
-                            place.map(|position| worst_rank_fps_color(&pal, position.saturating_sub(1), entry_count))
-                        } else { None };
-                        self.session_card(ui,row,Some(RankHeader {
-                            result: place.zip(score.map(|v| v.0)), color: accent, ratio, fps_color, note,
-                        }));
-                    });
-                }
-            });
-        })
+                    let ratio = score
+                        .filter(|_| state.tab == 0 && top_score > 0.)
+                        .map(|(points, _)| points / top_score);
+                    let fps_color = if state.tab == 2 {
+                        place.map(|position| {
+                            worst_rank_fps_color(&pal, position.saturating_sub(1), entry_count)
+                        })
+                    } else {
+                        None
+                    };
+                    self.session_card(
+                        ui,
+                        row,
+                        Some(RankHeader {
+                            result: place.zip(score.map(|v| v.0)),
+                            color: accent,
+                            ratio,
+                            fps_color,
+                            note,
+                        }),
+                    );
+                });
+            }
+        });
     }
 
+    fn benchmark_history(&self, ui: &mut egui::Ui, card: HomeProjectCard) {
+        let pal = self.pal.performance();
+        let root = folder(&self.config);
+        let page_id = ui.make_persistent_id((
+            "fps-history-page",
+            card.memory_filter_id(),
+            &root,
+            vendor(self.gpu.vendor),
+        ));
+        let rows = &self.fps.history;
+        ui.spacing_mut().interact_size.y = 26.;
+        ui.spacing_mut().button_padding.y = 4.;
+        ui.spacing_mut().item_spacing.y = ENTRY_GAP;
+        const PAGE_SIZE: usize = 5;
+        let pages = rows.len().div_ceil(PAGE_SIZE);
+        let view_id = page_id.with("ranking");
+        let mut ranking = ui.data(|d| d.get_temp::<bool>(view_id).unwrap_or(false));
+        let mut page = ui
+            .data(|d| d.get_temp::<usize>(page_id).unwrap_or(0))
+            .min(pages.saturating_sub(1));
+        ui.horizontal_wrapped(|ui| {
+            if pill(
+                ui,
+                &pal,
+                self.tr("Comparar versões", "Compare versions", "Comparar versiones"),
+                ranking,
+                None,
+            ) {
+                ranking = !ranking;
+            }
+            if pages > 1 {
+                let size = Vec2::new(ui.max_rect().width().min(270.), 32.);
+                let (bar, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+                ui.painter()
+                    .rect_stroke(bar, 16., Stroke::new(1.0_f32, pal.border_visible));
+                let count = format!("{} / {}", page + 1, pages);
+                for (i, (label, enabled)) in [
+                    (self.tr("Anterior", "Previous", "Anterior"), page > 0),
+                    (count.as_str(), false),
+                    (self.tr("Avançar", "Next", "Siguiente"), page + 1 < pages),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let w = size.x / 3.;
+                    let cell = Rect::from_min_size(
+                        bar.min + Vec2::new(w * i as f32, 0.),
+                        Vec2::new(w, 32.),
+                    );
+                    if i > 0 {
+                        vertical(ui.painter(), cell, pal.border_visible);
+                    }
+                    let mut color = if enabled || i == 1 {
+                        pal.text_primary
+                    } else {
+                        pal.text_primary.gamma_multiply(0.4)
+                    };
+                    if enabled {
+                        let response = ui
+                            .interact(cell, page_id.with(i), egui::Sense::click())
+                            .on_hover_cursor(egui::CursorIcon::PointingHand);
+                        if response.hovered() {
+                            color = pal.success;
+                        }
+                        if response.clicked() {
+                            if i == 0 {
+                                page -= 1;
+                            } else {
+                                page += 1;
+                            }
+                        }
+                    }
+                    fit(
+                        ui.painter(),
+                        cell.center(),
+                        Align2::CENTER_CENTER,
+                        w - 12.,
+                        &label.to_uppercase(),
+                        style::mono(11.),
+                        color,
+                    );
+                }
+            }
+        });
+        ui.data_mut(|d| {
+            d.insert_temp(page_id, page);
+            d.insert_temp(view_id, ranking);
+        });
+
+        ui.add_space(12.);
+        if ranking {
+            if !self.compare_sessions(ui, rows) {
+                ui.small(self.tr(
+                    "Nenhuma versão comparável com a mesma configuração.",
+                    "No comparable versions with matching settings.",
+                    "No hay versiones comparables con la misma configuración.",
+                ));
+            }
+            ui.add_space(6.);
+        }
+        if rows.is_empty() {
+            ui.small(self.tr(
+                "Sem sessões registradas.",
+                "No saved sessions.",
+                "Sin sesiones registradas.",
+            ));
+        }
+        for session in rows.iter().rev().skip(page * PAGE_SIZE).take(PAGE_SIZE) {
+            self.history_card(ui, session);
+        }
+    }
 
     fn compare_sessions(&self, ui: &mut egui::Ui, rows: &[Session]) -> bool {
         let Some(last) = rows.iter().rev().find(|r| r.capture_status == "completed") else {
@@ -1166,7 +1640,7 @@ impl RunnerAutoApp {
     }
 
     pub(crate) fn draw_fps(&mut self, ui: &mut egui::Ui) {
-        self.monitor_frame(ui, cfg!(windows));
+        self.monitor_frame(ui, cfg!(any(windows,target_os="linux")));
     }
 
     pub(crate) fn profile_recap(&mut self, ui: &mut egui::Ui) {
@@ -1320,13 +1794,13 @@ impl RunnerAutoApp {
         let panel_start_y = ui.cursor().min.y;
         let panel_left = ui.max_rect().left();
         let panel_right = ui.max_rect().right();
+        self.fps.drain();
         self.fps.poll(storage::path(
             &root,
             vendor(self.gpu.vendor),
             card.memory_filter_id(),
         ));
         let mut p = self.config.monitor;
-        let mut show_ranking = false;
         Frame::none().fill(pal.surface_raised).stroke(Stroke::new(1.0_f32,pal.border)).rounding(12.).inner_margin(8.).show(ui, |ui| {
         ui.set_width(ui.available_width());
         let header = block(ui, 28.0);
@@ -1414,6 +1888,8 @@ impl RunnerAutoApp {
                         self.fps.notice = Some(Event::Error(e.to_string()));
                     }
                 }
+                #[cfg(target_os="linux")]
+                ui.small(self.tr("MangoHud · Vulkan. Ative antes de jogar. O histórico requer amostras de quadros.","MangoHud · Vulkan. Enable before launching. History requires frame samples.","MangoHud · Vulkan. Activa antes de jugar. El historial requiere muestras de fotogramas."));
                 #[cfg(windows)]
                 if style::button_dense(
                     ui, &pal, self.tr("Instalar / reparar e testar ETW", "Install / repair and test ETW", "Instalar / reparar y probar ETW"),
@@ -1482,6 +1958,8 @@ impl RunnerAutoApp {
                 .to_owned()
             } else if !p.enabled {
                 t("hud.off")
+            } else if cfg!(target_os="linux") {
+                self.tr("Sem quadros. Verifique o MangoHud no ambiente do jogo. No PengVIn, use Reparar dependências.","No frames. Check MangoHud in the game environment. For PengVIn, use Repair dependencies.","Sin cuadros. Revisa MangoHud en el entorno del juego. En PengVIn, usa Reparar dependencias.").into()
             } else {
                 self.tr(
                     "Falha no monitor. Confira os arquivos e as permissões ETW.",
@@ -1505,7 +1983,9 @@ impl RunnerAutoApp {
             let active = live.is_some();
             let session = if let Some((session, current_fps)) = live {
                 let inner = draw_live_strip(ui, *current_fps, self.tr("AO VIVO", "LIVE", "EN VIVO"));
-                let range = draw_sparkline(ui, inner, &self.fps.live_samples);
+                draw_frametime(ui,inner,&self.fps.frametimes,frame_budget(&session.profile),self.config.reduce_motion);
+                let raw=self.fps.live_samples.iter().map(|v|v.1);
+                let range=raw.clone().reduce(f64::min).zip(raw.reduce(f64::max));
                 let (minimum, maximum) = range
                     .map(|(minimum, maximum)| (format!("{minimum:.1}"), format!("{maximum:.1}")))
                     .unwrap_or_else(|| ("—".into(), "—".into()));
@@ -1551,101 +2031,7 @@ impl RunnerAutoApp {
                     0.32,
                 );
                 ui.add_space(4.0);
-                if let Some(session_index) = last_session_index {
-                    let ranking = self.fps.ranking_for_index(&root, session_index);
-                    let session = &self.fps.history[session_index];
-                    let rank_top = ui.cursor().min.y;
-                    match ranking {
-                        Ok(Some(ranking)) => {
-                            let subtitle = if ranking.total == 1 {
-                                self.tr("1 projeto · melhor sessão", "1 project · best session", "1 proyecto · mejor sesión").to_owned()
-                            } else {
-                                self.tr("{total} projetos · melhor sessão", "{total} projects · best session", "{total} proyectos · mejor sesión")
-                                    .replace("{total}", &ranking.total.to_string())
-                            };
-                            let percent = if ranking.top_score > 0.0 {
-                                (ranking.score / ranking.top_score * 100.0).round() as usize
-                            } else {
-                                0
-                            };
-                            let leader_version = ranking.leader.project_version.trim_start_matches('v');
-                            let leader_line = format!(
-                                "{} v{} · {} · {:.1} FPS",
-                                ranking.leader.project_name,
-                                leader_version,
-                                self.session_profile(&ranking.leader),ranking.top_fps_average,
-                            );
-
-                            let clicked = draw_rank_card(
-                                ui,
-                                &ranking,
-                                self.tr("RANK GLOBAL", "GLOBAL RANK", "RANK GLOBAL"),
-                                &subtitle,
-                                &format!("{:.2} PTS · {}%",ranking.score,percent),
-                                &format!("#1 · {:.2} PTS",ranking.top_score),
-                                &leader_line,
-                                &if ranking.rank==1 { self.tr("LÍDER","LEADER","LÍDER").to_owned() } else { format!("{} / {}", ranking.rank, ranking.total) },
-                                &format!(
-                                    "{:.1} FPS · {}\n{}",ranking.fps_average,
-                                    self.tr(
-                                        "Abrir ranking por projeto",
-                                        "Open project leaderboard",
-                                        "Abrir clasificación por proyecto"
-                                    ),
-                                    if ranking.used_fallback {
-                                        self.tr(
-                                            "Pontuação usa somente FPS médio; 1% Low indisponível.",
-                                            "Score uses average FPS only; 1% Low unavailable.",
-                                            "La puntuación usa solo FPS promedio; 1% Low no disponible.",
-                                        )
-                                    } else {
-                                        self.tr(
-                                            "Pontuação: 60% FPS médio + 40% 1% Low.",
-                                            "Score: 60% average FPS + 40% 1% Low.",
-                                            "Puntuación: 60% FPS promedio + 40% 1% Low.",
-                                        )
-                                    }
-                                ),
-                            );
-                            show_ranking |= clicked;
-                        }
-                        Ok(None) => {
-                            ui.label(
-                                RichText::new(self.tr(
-                                    "Sessão não elegível para ranking (mínimo de 30 s).",
-                                    "Session is not eligible for ranking (30-second minimum).",
-                                    "La sesión no cumple el mínimo para el ranking (30 s).",
-                                ))
-                                .font(style::sans(10.0))
-                                .color(pal.text_secondary),
-                            );
-                        }
-                        Err(_) => {
-                            ui.label(
-                                RichText::new(self.tr(
-                                    "Não foi possível calcular o ranking global.",
-                                    "Unable to calculate the global ranking.",
-                                    "No se pudo calcular el ranking global.",
-                                ))
-                                .font(style::sans(10.0))
-                                .color(pal.text_secondary),
-                            );
-                        }
-                    }
-                    ui.add_space((rank_top + SLOT - ui.cursor().min.y).max(0.0));
-                    Some(session)
-                } else {
-                    placeholder(
-                        ui,
-                        Some(self.tr(
-                            "Nenhuma sessão registrada",
-                            "No session recorded",
-                            "No hay sesiones registradas",
-                        )),
-                        &t("hud.empty"),
-                    );
-                    None
-                }
+                self.fps.history.last()
             };
             ui.add_space(3.0);
             draw_metric_grid(
@@ -1690,124 +2076,6 @@ impl RunnerAutoApp {
             );
         }
         });
-        ui.add_space(19.);
-        let history_label = self.tr(
-            "Histórico de desempenho",
-            "Performance history",
-            "Historial de rendimiento",
-        );
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 8.;
-            let unit = (ui.available_width()-8.)/2.7;
-            if pill(ui,&pal,history_label,false,Some(unit*1.7)) {self.fps.history_open=true;}
-            show_ranking |= pill(ui,&pal,self.tr("Ranking","Leaderboard","Clasificación"),false,Some(unit));
-        });
-        if show_ranking {
-            let vendor=vendor(self.gpu.vendor);
-            self.fps.rank_view=Some(RankView{board:ranking::Board::load(&root,vendor),
-                vendor,project:card.memory_filter_id().to_owned(),tab:0,page:0});
-        }
-        if let Some(mut view)=self.fps.rank_view.take() {
-            if !self.ranking_window(ui.ctx(),&mut view) {self.fps.rank_view=Some(view);}
-        }
-        if self.fps.history_open {
-            let title = self.tr(
-                "Histórico de desempenho",
-                "Performance history",
-                "Historial de rendimiento",
-            );
-            let page_id = ui.make_persistent_id((
-                "fps-history-page",
-                card.memory_filter_id(),
-                &root,
-                vendor(self.gpu.vendor),
-            ));
-            let rows = &self.fps.history;
-            let screen = ui.ctx().screen_rect();
-            let modal_width = (screen.width() - 80.).clamp(220., 1120.);
-            let closed = style::modal(
-                ui.ctx(),
-                &pal,
-                "fps_history_modal",
-                title,
-                modal_width,
-                |modal_ui| {
-                    modal_ui.spacing_mut().interact_size.y = 26.;
-                    modal_ui.spacing_mut().button_padding.y = 4.;
-                    modal_ui.spacing_mut().item_spacing.y = ENTRY_GAP;
-                    const PAGE_SIZE: usize = 5;
-                    let pages = rows.len().div_ceil(PAGE_SIZE);
-                    let view_id = page_id.with("ranking");
-                    let mut ranking = modal_ui.data(|d| d.get_temp::<bool>(view_id).unwrap_or(false));
-                    let mut page = modal_ui.data(|d| d.get_temp::<usize>(page_id).unwrap_or(0))
-                        .min(pages.saturating_sub(1));
-                    let toolbar = modal_ui.horizontal_wrapped(|ui| {
-                        if pill(ui, &pal, self.tr("Comparar versões", "Compare versions", "Comparar versiones"), ranking, None) {
-                            ranking = !ranking;
-                        }
-                        if pages > 1 {
-                            let size = Vec2::new(ui.max_rect().width().min(270.), 32.);
-                            let (bar, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-                            ui.painter().rect_stroke(bar,16.,Stroke::new(1.0_f32,pal.border_visible));
-                            let count = format!("{} / {}", page + 1, pages);
-                            for (i, (label, enabled)) in [(self.tr("Anterior", "Previous", "Anterior"), page > 0),
-                                (count.as_str(), false), (self.tr("Avançar", "Next", "Siguiente"), page + 1 < pages)].into_iter().enumerate() {
-                                let w = size.x/3.;
-                                let cell = Rect::from_min_size(bar.min+Vec2::new(w*i as f32,0.),Vec2::new(w,32.));
-                                if i>0 { vertical(ui.painter(),cell,pal.border_visible); }
-                                let mut color = if enabled || i==1 {pal.text_primary} else {pal.text_primary.gamma_multiply(0.4)};
-                                if enabled {
-                                    let response=ui.interact(cell,page_id.with(i),egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
-                                    if response.hovered() {color=pal.success;}
-                                    if response.clicked() { if i==0 {page-=1;} else {page+=1;} }
-                                }
-                                fit(ui.painter(),cell.center(),Align2::CENTER_CENTER,w-12.,&label.to_uppercase(),style::mono(11.),color);
-                            }
-                        }
-                    });
-                    modal_ui.data_mut(|d| {
-                        d.insert_temp(page_id, page);
-                        d.insert_temp(view_id, ranking);
-                    });
-                    // Reserve space for the dialog frame, title and the actual wrapped toolbar.
-                    modal_ui.add_space(22.);
-                    let available = (screen.height() - 114. - toolbar.response.rect.height()).max(80.);
-                    // Avoid a lone header at the foot of a standard history page.
-                    let room = if !ranking && modal_ui.available_width() >= 920. && rows.iter().rev().skip(page * PAGE_SIZE).take(PAGE_SIZE).all(|s| s.profile["modules"].as_array().is_none_or(Vec::is_empty)) {
-                        let stride = ENTRY_HEADER + METRICS_HEIGHT + HISTORY_DETAILS + ENTRY_GAP;
-                        let count = ((available + ENTRY_GAP) / stride).floor();
-                        if count >= 2. { count * stride - ENTRY_GAP } else { available }
-                    } else { available };
-                    egui::ScrollArea::vertical()
-                        .auto_shrink([false, true])
-                        .min_scrolled_height(room)
-                        .max_height(room)
-                        .id_salt(("fps-history", page_id, page, ranking))
-                        .show(modal_ui, |ui| {
-                            ui.set_width((ui.available_width() - 2.).max(100.));
-                            if ranking {
-                                if !self.compare_sessions(ui, rows) {
-                                    ui.small(self.tr(
-                                        "Nenhuma versão comparável com a mesma configuração.",
-                                        "No comparable versions with matching settings.",
-                                        "No hay versiones comparables con la misma configuración.",
-                                    ));
-                                }
-                                ui.add_space(6.);
-                            }
-                            if rows.is_empty() {
-                                ui.small(self.tr("Sem sessões registradas.", "No saved sessions.", "Sin sesiones registradas."));
-                            }
-                            for session in rows.iter().rev().skip(page * PAGE_SIZE).take(PAGE_SIZE) {
-                                self.history_card(ui, session);
-                            }
-                        });
-                },
-            );
-            if closed {
-                self.fps.history_open = false;
-            }
-        }
         let panel_rect = Rect::from_min_max(
             Pos2::new(panel_left, panel_start_y),
             Pos2::new(panel_right, ui.cursor().min.y),
@@ -1834,6 +2102,8 @@ fn controls_render_in_three_locales() {
         },
         false,
     );
+    // PresentMon controls belong to the Windows panel.
+    app.config.platform = TargetOs::Windows;
     app.fps.settings = true;
     assert!(app.config.monitor.enabled && app.config.monitor.live);
     for (locale, needle) in [
@@ -1942,19 +2212,19 @@ fn history_cards_keep_all_metrics_inside_their_dynamic_height() {
                 app.fps.file = Some(storage::path(&folder(&app.config), vendor(app.gpu.vendor),
                     app.selected_home_project.memory_filter_id()));
                 app.fps.history = vec![session.clone(); 7];
-                app.fps.history_open = true;
+                app.fps.loading=false;
                 let (height, expected) = match width as i32 {
                     1280 => (720., 3),
                     1920 => (1080., 5),
                     _ => (468., 2),
                 };
                 let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(width, height));
-                let mut frame = || ctx.run(egui::RawInput {
+                let frame = || ctx.run(egui::RawInput {
                     screen_rect: Some(screen), ..Default::default()
                 }, |ctx| {
-                    egui::CentralPanel::default().show(ctx, |ui| app.monitor_frame(ui, true));
+                    egui::CentralPanel::default().show(ctx, |ui| app.benchmark_history(ui,app.selected_home_project));
                 });
-                // Let the centered window settle after its first sizing pass.
+                // Measure the inline page after fonts settle.
                 frame();
                 frame();
                 let out = frame();
@@ -1978,7 +2248,7 @@ fn history_cards_keep_all_metrics_inside_their_dynamic_height() {
                 for tab in 0..3 {
                     view.tab=tab;
                     let mut frame=|| ctx.run(egui::RawInput {screen_rect:Some(screen),..Default::default()},|ctx|{
-                        app.ranking_window(ctx,&mut view);
+                        egui::CentralPanel::default().show(ctx,|ui|app.ranking_contents(ui,&mut view));
                     });
                     frame();frame();
                     let output=frame();
@@ -2071,21 +2341,6 @@ fn hardware_states_fit_and_share_height() {
             for state in ["empty", "result", "live", "off"] {
                 if state == "result" {
                     app.fps.history.push(session.clone());
-                    app.fps.ranking_cache = Some((
-                        root.clone(),
-                        session.session_id.clone(),
-                        Ok(Some(ranking::Ranking {
-                            rank: 1,
-                            total: 1,
-
-                            score: 50.,
-                            top_score: 50.,
-                            fps_average: 66.1,
-                            top_fps_average: 66.1,
-                            used_fallback: false,
-                            leader: session.clone(),
-                        })),
-                    ));
                 }
                 if state == "live" {
                     app.fps.live = Some((session.clone(), Some(60.0)));
@@ -2098,6 +2353,7 @@ fn hardware_states_fit_and_share_height() {
                         } else {
                             60.0 - 0.5 * (i as f64).sin().abs()
                         };
+                        app.fps.frametimes.push_back((now-Duration::from_millis((60-i)*500),if i%13==0 {31.4} else {10.}));
                         app.fps
                             .live_samples
                             .push_back((now - std::time::Duration::from_millis((60 - i) * 500), v));
@@ -2164,7 +2420,7 @@ fn hardware_states_fit_and_share_height() {
             }
             eprintln!("{locale:?} {width} {heights:?}");
             assert_eq!(heights[0], heights[1]);
-            assert!(heights[3] >= heights[1] && heights[2] < heights[0]);
+            assert!(heights[3] >= heights[1] && heights[2] > heights[0]);
         }
     }
     }
@@ -2172,7 +2428,7 @@ fn hardware_states_fit_and_share_height() {
 
 #[cfg(test)]
 #[test]
-fn home_panels_share_width_and_height_and_history_has_one_entry() {
+fn home_panels_share_geometry_without_benchmark_buttons() {
     for theme in [ThemeMode::Dark, ThemeMode::Light] {
     for locale in [UiLocale::PtBr, UiLocale::En, UiLocale::Es] {
         for width in [1000., 1280., 1920.] {
@@ -2186,6 +2442,8 @@ fn home_panels_share_width_and_height_and_history_has_one_entry() {
                 },
                 false,
             );
+            // PresentMon controls belong to the Windows panel.
+            app.config.platform = TargetOs::Windows;
             app.locale = locale;
             let project = app.selected_home_project;
             app.disk_project = Some(project);
@@ -2256,20 +2514,111 @@ fn home_panels_share_width_and_height_and_history_has_one_entry() {
                     }
                 }
             }
-            assert_eq!(hits.len(), 1);
-            let pos = hits[0];
-            assert!(cards[2].contains(pos));
-            draw(vec![egui::Event::PointerMoved(pos)]);
-            for pressed in [true, false] {
-                draw(vec![egui::Event::PointerButton {
-                    pos,
-                    button: egui::PointerButton::Primary,
-                    pressed,
-                    modifiers: Default::default(),
-                }]);
-            }
-            assert!(app.fps.history_open, "{locale:?} {width}");
+            assert!(hits.is_empty());
+            let rank=app.tr("Ranking","Leaderboard","Clasificación").to_uppercase();
+            assert!(!out.shapes.iter().any(|item|matches!(&item.shape,egui::Shape::Text(t) if t.galley.text().to_uppercase()==rank || t.galley.text().contains("RANK GLOBAL"))));
         }
     }
     }
 }
+#[cfg(test)]
+#[test]
+fn benchmarks_navigation_preserves_sessions() {
+    let d = tempfile::tempdir().unwrap();
+    let ctx = egui::Context::default();
+    let mut app = RunnerAutoApp::new_with_config(
+        &ctx,
+        UserConfig {
+            install_root: d.path().to_owned(),
+            ..Default::default()
+        },
+        false,
+    );
+    app.locale = UiLocale::PtBr;
+    app.gpu.vendor = GpuVendor::Amd;
+    app.selected_home_project = HomeProjectCard::Vodka;
+    app.screen = Screen::Installed;
+    for job in app.fps.jobs.drain(..) {
+        job.join().unwrap();
+    }
+    app.fps.drain();
+    let root = folder(&app.config);
+    let mut session = layout_session();
+    session.project_id = app.selected_home_project.memory_filter_id().into();
+    storage::commit(&root, &session, 100).unwrap();
+    let path = storage::path(&root, "AMD", &session.project_id);
+    let before = std::fs::read(&path).unwrap();
+    let mut frame = |events| {
+        let out = ctx.run(
+            egui::RawInput {
+                events,
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1240., 850.))),
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    ui.horizontal(|ui| app.draw_header_navigation(ui, false));
+                    if app.screen == Screen::Benchmarks {
+                        app.draw_benchmarks(ui);
+                    }
+                });
+            },
+        );
+        out.shapes
+            .iter()
+            .filter_map(|shape| {
+                if let egui::Shape::Text(t) = &shape.shape {
+                    Some((
+                        t.galley.text().to_uppercase(),
+                        t.pos + t.galley.size() * 0.5,
+                    ))
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>()
+    };
+    for (button, expected) in [
+        ("BENCHMARKS", "MELHORES"),
+        ("HISTÓRICO","1% LOW"),
+        ("COMPARAR","SÃO NECESSÁRIAS DUAS SESSÕES."),
+        ("RANKING","66.1"),
+    ] {
+        let labels = frame(vec![]);
+        let pos = labels
+            .iter()
+            .find(|(t, _)| t == button)
+            .unwrap_or_else(|| panic!("{button}: {labels:?}"))
+            .1;
+        for pressed in [true, false] {
+            frame(vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Default::default(),
+                },
+            ]);
+        }
+        let start = Instant::now();
+        loop {
+            let labels = frame(vec![]);
+            if labels.iter().any(|(t, _)| t == expected) {
+                break;
+            }
+            assert!(
+                start.elapsed() < Duration::from_secs(2),
+                "{button}: {labels:?}"
+            );
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+    assert!(app.screen == Screen::Benchmarks && !app.fps.benchmarks.ranking);
+    assert_eq!(before, std::fs::read(path).unwrap());
+}
+
+
+
+
+

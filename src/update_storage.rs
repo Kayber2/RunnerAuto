@@ -118,7 +118,7 @@ fn bundle(p: &Path) -> bool {
         .and_then(|n| n.to_str())
         .and_then(|n| n.strip_prefix("settings.json.bundle-"))
         .and_then(|n| n.strip_suffix(".bak"))
-        .is_some_and(|s| chrono::NaiveDateTime::parse_from_str(s, "%Y%m%d-%H%M%S-%3f").is_ok())
+        .is_some_and(|s| chrono::NaiveDateTime::parse_from_str(s, "%Y%m%d-%H%M%S-%3f").is_ok() || chrono::NaiveDateTime::parse_from_str(s,"%Y%m%d-%H%M%S-%6f").is_ok())
 }
 pub(super) fn prune_config(parent: &Path) {
     let mut files = dirs(parent)

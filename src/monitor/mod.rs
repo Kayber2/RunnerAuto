@@ -1,3 +1,4 @@
+#[cfg(target_os="linux")] mod title;
 use super::*;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -5,6 +6,7 @@ use std::sync::{
 };
 #[cfg_attr(not(any(windows, test)), allow(dead_code))]
 mod metrics;
+#[cfg(target_os="linux")] pub(crate) mod linux;
 mod ranking;
 mod storage;
 mod ui;
@@ -41,6 +43,7 @@ struct Session {
     gpu_vendor: String,
     gpu: Option<String>,
     driver_version: Option<String>,
+    #[serde(default)]
     profile: serde_json::Value,
     process_id: u32,
     capture_source: String,
@@ -56,14 +59,47 @@ fn vendor(v: GpuVendor) -> &'static str {
         GpuVendor::Unknown => "UNKNOWN",
     }
 }
-fn folder(cfg: &UserConfig) -> PathBuf {
+pub(super) fn folder(cfg: &UserConfig) -> PathBuf {
     cfg.install_root.join("Monitor").join("FPS")
+}
+pub(crate) fn history_file(cfg: &UserConfig, gpu: GpuVendor, card: HomeProjectCard) -> PathBuf {
+    storage::path(&folder(cfg), vendor(gpu), card.memory_filter_id())
+}
+/// Highest peak of the saved sessions lasting at least 30 s.
+pub(crate) fn best_fps(file: &Path) -> Option<f64> {
+    best_of(&storage::load(file).ok()?)
+}
+fn best_of(sessions: &[Session]) -> Option<f64> {
+    sessions
+        .iter()
+        .filter(|s| s.duration_seconds >= 30)
+        .filter_map(|s| s.metrics.fps_max)
+        .filter(|v| v.is_finite() && *v > 0.)
+        .max_by(f64::total_cmp)
+}
+#[cfg(test)]
+#[test]
+fn best_fps_needs_a_long_enough_valid_session() {
+    let row = |seconds: u64, fps: Option<f64>| -> Session {
+        let mut s: Session = serde_json::from_value(serde_json::json!({
+            "session_id": "a", "timestamp": "2026-12-01T00:00:00Z", "runnerauto_version": "1.3.7",
+            "project_id": "vodka", "project_name": "VODKA", "project_version": "1", "gpu_vendor": "AMD",
+            "gpu": null, "driver_version": null, "process_id": 1, "capture_source": "t",
+            "capture_status": "completed", "duration_seconds": seconds, "metrics": {}
+        }))
+        .unwrap();
+        s.metrics.fps_max = fps;
+        s
+    };
+    assert_eq!(best_of(&[]), None);
+    assert_eq!(best_of(&[row(29, Some(200.)), row(30, Some(88.)), row(90, Some(0.)), row(90, None)]), Some(88.));
+    assert_eq!(best_fps(Path::new("does-not-exist/vodka.json")), None);
 }
 #[cfg_attr(not(windows), allow(dead_code))]
 enum Event {
     Running(Session),
-    History(PathBuf, Vec<Session>),
-    Live(Session, Option<f64>),
+    History(PathBuf, Result<Vec<Session>>),
+    Live(Session, Option<f64>, VecDeque<(Instant, f64)>),
     Empty,
     Error(String),
     Repair,
@@ -95,14 +131,9 @@ pub(super) struct Monitor {
     rx: Receiver<Event>,
     ctx: egui::Context,
     pub(super) panel_visible: Arc<AtomicBool>,
+    frametimes: VecDeque<(Instant, f64)>,
     live_samples: VecDeque<(Instant, f64)>,
-    ranking_cache: Option<(
-        PathBuf,
-        String,
-        std::result::Result<Option<ranking::Ranking>, String>,
-    )>,
-    history_open: bool,
-    rank_view: Option<ui::RankView>,
+    benchmarks: ui::Benchmarks,
     launch: Option<(u32, Option<XboxMode>)>,
     restart_pending: bool,
     stop: Option<Sender<bool>>,
@@ -110,14 +141,18 @@ pub(super) struct Monitor {
     active: Option<String>,
     live: Option<(Session, Option<f64>)>,
     history: Vec<Session>,
+    history_error: Option<String>,
     file: Option<PathBuf>,
     notice: Option<Event>,
+    pub(super) storage_changed: bool,
+    /// Bumped with the benchmarks, so other caches of the history reload.
+    pub(super) revision: u64,
     settings: bool,
     loading: bool,
 }
 impl Monitor {
     pub(super) fn pauses_carousel(&self) -> bool {
-        self.settings || self.history_open || self.rank_view.is_some() || self.loading || self.active.is_some() || self.jobs.iter().any(|j| !j.is_finished())
+        self.settings || self.loading || self.active.is_some() || self.jobs.iter().any(|j| !j.is_finished())
     }
     pub(super) fn new(ctx: &egui::Context) -> Self {
         let (tx, rx) = mpsc::channel();
@@ -126,10 +161,9 @@ impl Monitor {
             rx,
             ctx: ctx.clone(),
             panel_visible: Arc::new(AtomicBool::new(false)),
+            frametimes: VecDeque::new(),
             live_samples: VecDeque::with_capacity(120),
-            ranking_cache: None,
-            history_open: false,
-            rank_view: None,
+            benchmarks: Default::default(),
             launch: None,
             restart_pending: false,
             stop: None,
@@ -137,8 +171,11 @@ impl Monitor {
             active: None,
             live: None,
             history: vec![],
+            history_error: None,
             file: None,
             notice: None,
+            storage_changed:false,
+            revision: 0,
             settings: false,
             loading: false,
         }
@@ -154,7 +191,7 @@ impl Monitor {
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))
                     .unwrap_or_else(|_| Err(anyhow::anyhow!("PresentMon")));
                 let _ = tx.send(result.unwrap_or_else(|e| Event::Error(format!("{e:#}"))));
-                if panel_visible.load(Ordering::Relaxed) {
+                if panel_visible.load(Ordering::Relaxed) || cfg!(target_os="linux") {
                     ctx.request_repaint();
                 }
             }) {
@@ -168,11 +205,10 @@ impl Monitor {
     pub(super) fn initialize_storage(&mut self, cfg: &UserConfig) {
         let root = folder(cfg);
         match storage::clear_once(&root) {
-            Ok(true) => {} // The old checkpoints were removed with the legacy store.
-            Ok(false) => self.recover(cfg),
+            Ok(_) => self.recover(cfg),
             Err(error) => {
                 let message = format!(
-                    "Não foi possível limpar o histórico antigo em {}: {error:#}",
+                    "Não foi possível preparar o histórico em {}: {error:#}",
                     root.display()
                 );
                 eprintln!("RunnerAuto Monitor: {message}");
@@ -203,6 +239,7 @@ impl Monitor {
         }
         self.active = None;
         self.live = None;
+        self.frametimes.clear();
         self.live_samples.clear();
     }
     pub(super) fn drain(&mut self) {
@@ -216,18 +253,24 @@ impl Monitor {
                 }
                 Event::History(path, rows) => {
                     if self.file.as_ref() == Some(&path) {
-                        self.history = rows;
+                        match rows {
+                            Ok(data) => self.history = data,
+                            Err(error) => self.history_error = Some(format!("{} · {error:#}", path.display())),
+                        }
                         self.loading = false;
                     }
                 }
-                Event::Live(s, f) => {
+                Event::Live(s, f, graph) => {
                     if self.stop.is_some() {
+                        self.notice=None;
+                        self.active=Some(s.project_id.clone());
+                        if !graph.is_empty() { self.frametimes = graph; }
                         let now = Instant::now();
                         if let Some(fps) = f.filter(|value| value.is_finite() && *value >= 0.0) {
                             self.live_samples.push_back((now, fps));
                         }
                         while self.live_samples.front().is_some_and(|(at, _)| {
-                            now.duration_since(*at) > Duration::from_secs(60)
+                            now.duration_since(*at) > Duration::from_secs(30)
                         }) {
                             self.live_samples.pop_front();
                         }
@@ -242,19 +285,19 @@ impl Monitor {
                         self.live = Some((s, current_fps));
                     }
                 }
-                Event::Refresh => {
+                Event::Refresh | Event::Saved => {
+                    self.storage_changed=true;
                     self.file = None;
-                    self.active = None;
-                    self.live = None;
-                    self.live_samples.clear();
-                    self.ranking_cache = None;
-                }
-                Event::Saved => {
-                    self.file = None;
-                    self.active = None;
-                    self.live = None;
-                    self.live_samples.clear();
-                    self.ranking_cache = None;
+                    self.loading = false;
+                    if self.stop.is_none() {
+                        self.active = None;
+                        self.live = None;
+                        self.frametimes.clear();
+                        self.live_samples.clear();
+                        self.notice = None;
+                    }
+                    self.benchmarks.invalidate();
+                    self.revision += 1;
                 }
                 other => {
                     self.active = None;
@@ -265,36 +308,14 @@ impl Monitor {
             }
         }
     }
-    fn ranking_for_index(
-        &mut self,
-        root: &Path,
-        session_index: usize,
-    ) -> Result<Option<ranking::Ranking>> {
-        let Some(session) = self.history.get(session_index) else {
-            return Ok(None);
-        };
-        if let Some((cached_root, session_id, result)) = &self.ranking_cache {
-            if cached_root == root && session_id == &session.session_id {
-                return result
-                    .clone()
-                    .map_err(|message| anyhow::anyhow!(message));
-            }
-        }
-        let session_id = session.session_id.clone();
-        let result = ranking::calculate(root, session)
-            .map_err(|error| format!("{error:#}"));
-        self.ranking_cache = Some((root.to_path_buf(), session_id, result.clone()));
-        result.map_err(|message| anyhow::anyhow!(message))
-    }
-
     fn poll(&mut self, file: PathBuf) {
-        self.drain();
         if self.file.as_ref() != Some(&file) {
             self.history.clear();
+            self.history_error = None;
             self.file = Some(file.clone());
             self.loading = true;
             self.run(move || {
-                let rows = storage::load(&file)?;
+                let rows = storage::load(&file);
                 Ok(Event::History(file, rows))
             });
         }
@@ -403,6 +424,7 @@ impl RunnerAutoApp {
         };
         let (tx, rx) = mpsc::channel();
         self.fps.stop = Some(tx);
+        self.fps.frametimes.clear();
         self.fps.live_samples.clear();
         self.fps.notice = None;
         self.fps.run(move || {
@@ -410,14 +432,21 @@ impl RunnerAutoApp {
                 .and_then(|t| performance_profiles::monitoring_profile(&t, locale, series_s))
                 .unwrap_or_else(|| serde_json::json!({}));
             profile["engine_preset"] = engine.into();
+            profile["platform"]="windows".into();
             #[cfg(target_arch="x86_64")]
             {
-                use std::arch::x86_64::__cpuid;
+                // Rust 1.93 requires unsafe for CPUID. Newer compilers expose it as safe.
+                #[allow(unused_unsafe)]
+                fn cpu_leaf(leaf: u32) -> std::arch::x86_64::CpuidResult {
+                    // SAFETY: every x86-64 processor supports CPUID. Check the extended
+                    // leaf limit below before requesting the processor brand string.
+                    unsafe { std::arch::x86_64::__cpuid(leaf) }
+                }
                 // Extended CPU brand string, queried once per capture.
-                if __cpuid(0x80000000).eax >= 0x80000004 {
+                if cpu_leaf(0x80000000).eax >= 0x80000004 {
                     let mut bytes=Vec::new();
                     for leaf in 0x80000002..=0x80000004 {
-                        let v=__cpuid(leaf);
+                        let v=cpu_leaf(leaf);
                         for word in [v.eax,v.ebx,v.ecx,v.edx] {bytes.extend(word.to_le_bytes());}
                     }
                     profile["cpu"]=String::from_utf8_lossy(&bytes).trim_matches(char::from(0)).trim().into();

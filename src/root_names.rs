@@ -19,6 +19,8 @@ pub(crate) fn capitalize(root: &Path) -> Result<()> {
         let Some(&expected) = NAMES.iter().find(|n| name.eq_ignore_ascii_case(n)) else {
             continue;
         };
+        #[cfg(target_os="linux")]
+        if name=="logs" && root.join("Logs").is_dir() && item.path().join("PengVIn").is_dir(){continue}
         anyhow::ensure!(
             seen.insert(expected) && is_plain_layout_directory(&item.path()),
             "RA-FOLDER-CONFLICT {}",
@@ -92,6 +94,8 @@ pub(crate) fn migrate_roots(config: &mut UserConfig) -> Result<()> {
         for r in &mut config.installations {
             r.path = remap(&root, &r.path);
         }
+        #[cfg(target_os="linux")]
+        if let Err(e)=migrate_linux(&root,&mut config.installations){failure=Some(e);}
         for r in &mut config.external_engine_installations {
             r.path = remap(&root, &r.path);
             r.executable = remap(&root, &r.executable);

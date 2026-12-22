@@ -170,6 +170,7 @@ struct CardParams {
     after_opacity: f32,
     radius: f32,
     light_theme: bool,
+    localized: bool,
 }
 
 /// Shape pronto para ser colocado atrás do conteúdo do cartão. A animação é independente por
@@ -225,6 +226,7 @@ pub fn card_shape(ctx: &Context, rect: Rect, radius: f32) -> Option<Shape> {
         after_opacity: intensity * AFTER_MAX_OPACITY,
         radius,
         light_theme: !ctx.style().visuals.dark_mode,
+        localized: false,
     };
     let callback = egui_glow::CallbackFn::new(move |info, painter| {
         draw(painter, info.pixels_per_point, params);
@@ -285,6 +287,7 @@ struct Resources {
     u_mouse: Option<glow::UniformLocation>,
     u_before: Option<glow::UniformLocation>,
     u_after: Option<glow::UniformLocation>,
+    u_localized: Option<glow::UniformLocation>,
     u_light: Option<glow::UniformLocation>,
     u_radius: Option<glow::UniformLocation>,
     u_ppp: Option<glow::UniformLocation>,
@@ -382,6 +385,7 @@ fn create_resources(gl: &glow::Context) -> Result<Resources, String> {
             u_mouse: gl.get_uniform_location(program, "u_mouse"),
             u_before: gl.get_uniform_location(program, "u_before"),
             u_after: gl.get_uniform_location(program, "u_after"),
+            u_localized: gl.get_uniform_location(program, "u_localized"),
             u_light: gl.get_uniform_location(program, "u_light"),
             u_radius: gl.get_uniform_location(program, "u_radius"),
             u_ppp: gl.get_uniform_location(program, "u_ppp"),
@@ -417,7 +421,8 @@ fn draw(painter: &egui_glow::Painter, pixels_per_point: f32, params: CardParams)
         gl.uniform_2_f32(res.u_mouse.as_ref(), params.mouse[0], params.mouse[1]);
         gl.uniform_1_f32(res.u_before.as_ref(), params.before_opacity);
         gl.uniform_1_f32(res.u_after.as_ref(), params.after_opacity);
-        gl.uniform_1_f32(res.u_light.as_ref(), LIGHT_SIZE);
+        gl.uniform_1_f32(res.u_localized.as_ref(), if params.localized {1.} else {0.});
+        gl.uniform_1_f32(res.u_light.as_ref(), if params.localized {220.} else {LIGHT_SIZE});
         gl.uniform_1_f32(res.u_radius.as_ref(), params.radius);
         gl.uniform_1_f32(res.u_ppp.as_ref(), pixels_per_point);
         gl.uniform_2_f32(res.u_tile.as_ref(), tile[0], tile[1]);
@@ -541,4 +546,18 @@ fn scrolled_editor_rows_receive_glow_in_both_themes() {
         }
         assert!(active);
     }
+}
+
+pub(crate) fn local_card(ui:&Ui,rect:Rect,key:Id,reduced:bool)->Option<Shape>{
+ if !is_enabled(ui.ctx())|| !ui.is_rect_visible(rect){return None;}
+ let ctx=ui.ctx();
+ let hover=ui.rect_contains_pointer(rect.intersect(ui.clip_rect()));
+ let id=key.with("local-light");
+ let at=id.with("mouse");
+ if hover{if let Some(pos)=ctx.pointer_hover_pos(){ctx.data_mut(|d|d.insert_temp(at,local_mouse(rect,pos)));}}
+ let intensity=if reduced{if hover{1.}else{0.}}else{css_ease(ctx.animate_bool_with_time(id,hover,FADE_SECONDS))};
+ if intensity<=0.001{return None;}
+ let params=CardParams{size:[rect.width(),rect.height()],mouse:ctx.data(|d|d.get_temp(at))?,before_opacity:intensity,after_opacity:intensity*AFTER_MAX_OPACITY,radius:20.,light_theme:false,localized:true};
+ let callback=egui_glow::CallbackFn::new(move|info,painter|draw(painter,info.pixels_per_point,params));
+ Some(Shape::Callback(PaintCallback{rect,callback:Arc::new(callback)}))
 }

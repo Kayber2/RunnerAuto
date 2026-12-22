@@ -94,6 +94,11 @@
     "function": "finish_dependency_repair",
     "origin": "Operation.failed localiza a falha do reparo e mantém os detalhes técnicos no diálogo."
   },
+  "858ed9db4e2b0b8843f2c973ed385864f91ee4209fb02cfebd5b875cb110e15e": {
+    "file": "src/preset_reset.rs",
+    "function": "reset_project_presets",
+    "origin": "summary usa self.tr nos três idiomas e substitui apenas as contagens de instalações restauradas e ignoradas."
+  },
   "9a7465f5c20ca739c8ec94d5f2d21cc2a9df59411051d0a424605fffee19fcd7": {
     "file": "src/version_panel.rs",
     "function": "notify_project_updates",

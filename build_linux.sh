@@ -146,3 +146,8 @@ trap 'rm -f -- "$tmp"' EXIT
 install -m 755 -- "$binary" "$tmp"
 mv -f -- "$tmp" "$out/RunnerAuto-linux-x86_64-Experimental"
 printf '\nBuild complete: dist/linux/RunnerAuto-linux-x86_64-Experimental\nLog: dist/linux/build.log\n'
+bash scripts/package-linux.sh
+if [[ "$mode" == --publish ]]; then
+    # Publisher builds must exercise the actual self-extracting installer before release.
+    bash scripts/test-linux-installer.sh
+fi

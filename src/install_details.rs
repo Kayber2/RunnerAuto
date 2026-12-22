@@ -8,7 +8,7 @@ impl RunnerAutoApp {
         key: String,
         body: impl FnOnce(&mut egui::Ui),
     ) -> egui::Response {
-        let pal = self.pal;
+
         let id = egui::Id::new(("installed-details", key));
         let mut state =
             egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, false);
@@ -41,20 +41,20 @@ impl RunnerAutoApp {
             state.openness(ui.ctx())
         };
         let color = if response.hovered() || response.has_focus() {
-            pal.text_display
+            style::installed::GREEN
         } else {
-            pal.text_secondary
+            style::installed::FG
         };
         let painter = ui.painter();
         painter.text(
-            rect.left_center() + egui::vec2(2., 0.),
+            rect.left_center() + egui::vec2(20., 0.),
             egui::Align2::LEFT_CENTER,
-            label.to_uppercase(),
-            style::mono(11.),
+            label,
+            style::sans_medium(16.),
             color,
         );
-        let center = rect.right_center() - egui::vec2(13., 0.);
-        let rot = egui::emath::Rot2::from_angle(amount * std::f32::consts::PI);
+        let center = rect.left_center() + egui::vec2(7., 0.);
+        let rot = egui::emath::Rot2::from_angle((amount-1.) * std::f32::consts::FRAC_PI_2);
         let points =
             [(-5., -2.5), (0., 2.5), (5., -2.5)].map(|(x, y)| center + rot * egui::vec2(x, y));
         painter.add(egui::Shape::line(points.to_vec(), Stroke::new(1.7_f32, color)));

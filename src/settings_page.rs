@@ -368,7 +368,7 @@ fn draw_control(ui: &mut egui::Ui, pal: &Palette, row: &Row, value: &mut String,
     // Toda chave conhecida usa o seletor mesmo quando o valor salvo é antigo/desconhecido:
     // esse valor continua visível até o usuário escolher uma opção válida.
     if row.choices.is_empty() {
-        style::text_input(ui, pal, value, 260.0, t(locale, "vazio", "empty", "vacío"));
+        style::text_input(ui, pal, value, ui.available_width().min(260.), t(locale, "vazio", "empty", "vacío"));
         return;
     }
 
@@ -413,6 +413,11 @@ impl RunnerAutoApp {
     pub fn draw_game_settings(&mut self, ui: &mut egui::Ui) {
         // Uma única rota pública serve tanto os presets nativos quanto os perfis externos.
         // Isso mantém a página CONFIGURAÇÕES DO JOGO como ponto de entrada comum.
+        #[cfg(target_os="linux")]
+        if self.pengvin_active() {
+            self.pengvin_settings(ui);
+            return;
+        }
         if self.external_settings_record.is_some() {
             self.draw_external_project_settings(ui);
             return;
@@ -438,36 +443,14 @@ impl RunnerAutoApp {
         let running = self.game_workload_active() || self.working;
         let (mut back, mut reset) = (false, false);
 
-        ui.horizontal(|ui| {
-            if style::icon_button(ui, &pal, Icon::Back, t(self.locale, "Voltar para Instalados", "Back to Installed", "Volver a Instalados"), true).clicked() {
-                back = true;
-            }
-            ui.label(style::caps_accent(&pal, self.tr("Configurações do jogo", "Game settings", "Configuración del juego")));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.spacing_mut().item_spacing.x = 12.0;
-                if style::button(ui, &pal, self.tr("Restaurar padrões", "Restore defaults", "Restaurar valores predeterminados"), BtnKind::Secondary, Icon::None, !running).clicked() {
-                    reset = true;
-                }
-            });
-        });
-        ui.add_space(style::SP_SM);
-
-        // Nome e metadados compartilham uma linha compacta para evitar uma faixa central vazia.
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(record.project.label()).font(style::sans_medium(20.0)).color(pal.success));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(RichText::new(format!("{} · {}", record.version, record.gpu.label()))
-                    .font(style::mono(10.5)).color(pal.text_secondary));
-            });
-        });
-        ui.add_space(2.0);
+        let slot=inspector::title(ui,&pal,self.locale,record.project.label(),&record.version,record.gpu.label(),&mut back);
         let target=performance_profiles::Target::native(&record,self.caps_for(record.gpu));
         let quality=QUALITY_PRESETS.map(|(preset,v)|(
             format!("{} · {}",group_label("Qualidade",self.locale),i18n::translate_option_value(self.locale,v)),
             quality_preset_supported(&ed,preset),
         ));
         let quality_labels: Vec<String> = quality.iter().map(|(label,_)|label.clone()).collect();
-        let (reload,extra)=self.settings_strip(ui,&target,&quality);
+        let (reload,extra)=self.settings_strip(ui,&target,&quality,Some(slot));
         if reload {
             let mut fresh=SettingsEditor::load(&record,self.locale);
             fresh.filter=ed.filter;
@@ -496,8 +479,7 @@ impl RunnerAutoApp {
             ui.label(RichText::new(&ed.notice).font(style::sans(12.0)).color(pal.text_secondary));
         }
         ui.add_space(style::SP_MD);
-        // Navegação por abas horizontais: uma categoria por vez, com rolagem lateral
-        // para não comprimir os nomes em janelas menores.
+        // A mesma categoria ativa alimenta a coluna e o seletor compacto.
         let group_counts: Vec<usize> = SETTINGS_GROUPS.iter().map(|group| {
             ed.rows.iter()
                 .filter(|row| settings_group(&row.key, &row.section) == *group)
@@ -505,7 +487,9 @@ impl RunnerAutoApp {
         }).collect();
         let groups=SETTINGS_GROUPS.map(|g|group_label(g,self.locale).to_owned());
         let mut tab=SETTINGS_GROUPS.iter().position(|g|*g==ed.active_group).unwrap_or(groups.len());
-        inspector::tabs(ui,&pal,&record.id,&groups,&group_counts,&mut tab,&mut ed.filter,self.locale);
+        let parent=ui;
+        let mut content=inspector::tabs(parent,&pal,&record.id,&groups,&group_counts,&mut tab,&mut ed.filter,self.locale);
+        let ui=&mut content;
         ed.active_group=SETTINGS_GROUPS.get(tab).copied().unwrap_or("").to_owned();
         let changes: Vec<inspector::ChangeItem> = ed.rows.iter().filter_map(|row| {
             if !row.known { return None; }
@@ -538,13 +522,6 @@ impl RunnerAutoApp {
                 && inspector::matches(filter,&[&row.key,&row.label,&row.about]))
             .map(|(index, _)| index).collect();
         let total_matches = indices.len();
-        ui.horizontal(|ui| {
-            ui.label(style::caps_accent(&pal, &format!("{} / {}", group_label(&active_group, self.locale), t(self.locale, "OPÇÕES", "OPTIONS", "OPCIONES"))));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(RichText::new(format!("{:02}", total_matches)).font(style::mono(11.0)).color(pal.text_disabled));
-            });
-        });
-        ui.add_space(style::SP_SM);
         if total_matches == 0 {
             ui.add_space(style::SP_MD);
             ui.label(RichText::new(t(self.locale, "Nenhuma opção corresponde ao filtro nesta categoria.", "No option matches the filter in this category.", "Ninguna opción coincide con el filtro en esta categoría.")).font(style::sans(13.0)).color(pal.text_disabled));
@@ -557,24 +534,12 @@ impl RunnerAutoApp {
             let marked=changed||(!value.is_empty()&&value!="default");
             inspector::card(&pal,marked).show(ui, |card_ui| {
                 card_ui.set_width(card_ui.available_width());
-                let row_width = card_ui.available_width();
-                card_ui.horizontal_top(|ui| {
-                    ui.vertical(|ui| {
-                        ui.set_width(row_width * 0.52);
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 8.0;
-                            if marked {
-                                let (dot, _) = ui.allocate_exact_size(egui::vec2(8.0, 18.0), egui::Sense::hover());
-                                ui.painter().circle_filled(dot.center(), 3.0, pal.success);
-                            }
-                            ui.label(RichText::new(&row.label).font(style::sans_medium(14.0)).color(pal.success));
-                        });
-                        ui.label(RichText::new(&row.key).font(style::mono(11.0)).color(pal.text_disabled));
-                        ui.label(RichText::new(&row.about).font(style::sans(12.0)).color(pal.text_secondary));
-                    });
-                    ui.with_layout(Layout::right_to_left(Align::TOP), |ui| {
-                        ui.add_enabled_ui(!running,|ui|draw_control(ui, &pal, row, value, self.locale));
-                    });
+                inspector::row(card_ui, |ui| {
+                    ui.label(RichText::new(&row.label).font(style::sans_medium(15.)).color(pal.success));
+                    ui.label(RichText::new(&row.key).font(style::mono(11.)).color(pal.text_disabled));
+                    ui.label(RichText::new(&row.about).font(style::sans(12.)).color(pal.text_secondary));
+                }, |ui|{
+                    ui.add_enabled_ui(!running,|ui|draw_control(ui, &pal, row, value, self.locale));
                 });
             });
             ui.add_space(style::SP_SM);
@@ -582,6 +547,8 @@ impl RunnerAutoApp {
         ui.add_space(style::SP_XL);
 
         });
+        parent.advance_cursor_after_rect(ui.min_rect());
+        if style::button_dense(parent,&pal,self.tr("Restaurar padrões","Restore defaults","Restaurar valores predeterminados"),BtnKind::Secondary,Icon::None,!running).clicked(){reset=true;}
         if reset {
             self.reset_settings_dialog = true;
         }
@@ -673,7 +640,7 @@ mod gpu_choice_tests {
                 });
             })
         };
-        for _ in 0..16 {
+        for attempt in 0..16 {
             frame(vec![]);
             let out = frame(vec![]);
             let find = |label: &str| out.shapes.iter().find_map(|s| match &s.shape {
@@ -682,7 +649,8 @@ mod gpu_choice_tests {
                 _ => None,
             });
             let target = find(&high);
-            let pos = target.or_else(|| find("›")).expect("carousel control");
+            let pos = if attempt==0 {find("Preset").or_else(||find("Preajuste"))}
+                else {target.or_else(|| find("›"))}.expect("preset control");
             for pressed in [true, false] {
                 frame(vec![egui::Event::PointerMoved(pos), egui::Event::PointerButton {
                     pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE,

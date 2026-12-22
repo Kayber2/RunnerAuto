@@ -65,6 +65,7 @@ pub fn profile_dir_readonly(record: &Installation) -> PathBuf {
     profile_dir_impl(record, false)
 }
 fn profile_dir_impl(record: &Installation, seed_legacy: bool) -> PathBuf {
+    if record.id.starts_with("pengvin-") {return record.path.join(SAVE_PROFILE)}
     // JAXE recebe JAXE_DATA_DIR=<RunnerAuto>/data/JAXE no lançamento; portanto o perfil
     // 7952987A fica diretamente dentro desse diretório, sem um segundo segmento `data`.
     if let Some(slug) = managed_data_project(record) {
@@ -124,10 +125,12 @@ pub fn settings_ini_path(record: &Installation) -> PathBuf {
 
 pub(super) fn managed_data_project(record: &Installation) -> Option<&'static str> {
     let slug = save_project(record);
+    if cfg!(target_os="linux") && record.platform==TargetOs::Linux && record.id.starts_with("cli-") && slug=="Project-Kovak" {return Some(slug)}
     (record.id.starts_with("cli-") && matches!(slug,"JAXE"|"MiniXS"|"VODKA"|"VODKA-RDNA"|"SHADDER"|"StivenLVDK"|"Clancy"|"RadeonCity")).then_some(slug)
 }
 
 pub(super) fn save_project(record: &Installation) -> &'static str {
+    if record.id.starts_with("pengvin-"){return "PengVIn"}
     project_registry::EXTERNAL_PROJECTS.iter().filter(|port| {
         record.id.strip_prefix("cli-").and_then(|s|s.strip_prefix(&port.install_folder.to_ascii_lowercase())).is_some_and(|s|s.starts_with('-'))
     }).max_by_key(|port| port.install_folder.len()).map(|port|port.install_folder).unwrap_or_else(||record.project.slug())
@@ -188,7 +191,7 @@ pub fn write_marker(record: &Installation) {
         "managed_by": format!("RunnerAuto {}", env!("CARGO_PKG_VERSION")),
     });
     if let Ok(text) = serde_json::to_string_pretty(&marker) {
-        let _ = fs::write(record.path.join("runnerauto.json"), text);
+        let _ = integrations::atomic_write(&record.path.join("runnerauto.json"),text.as_bytes());
     }
 }
 
@@ -217,7 +220,7 @@ pub fn ensure_ids(config: &mut UserConfig) {
 pub fn discover_installations(root: &Path) -> Vec<Installation> {
     let mut found = Vec::new();
     let mut candidate_dirs = Vec::new();
-    for parent in [root.to_path_buf(), root.join("Ports"), root.join("Ports").join("AMD"), root.join("Ports").join("NVIDIA")] {
+    for parent in [root.to_path_buf(), root.join("Ports"), root.join("Ports").join("AMD"), root.join("Ports").join("NVIDIA"),root.join("Ports/Intel"),root.join("Ports/Linux/AMD"),root.join("Ports/Linux/NVIDIA"),root.join("Ports/Linux/Intel"),root.join("Ports/Linux/Unknown")] {
         let Ok(entries) = fs::read_dir(&parent) else { continue; };
         candidate_dirs.extend(entries.flatten().map(|entry| entry.path()));
     }
@@ -346,6 +349,9 @@ pub struct CacheScan {
     pub bytes: u64,
 }
 
+#[cfg(target_os = "linux")]
+pub(super) fn cache_size(path: &Path) -> u64 { dir_size(path) }
+
 fn dir_size(path: &Path) -> u64 {
     WalkDir::new(path)
         .into_iter()
@@ -450,7 +456,8 @@ pub fn clear_cache(paths: &[PathBuf]) -> (u64, usize) {
     let mut freed = 0u64;
     let mut failed = 0usize;
     for dir in paths {
-        let Ok(entries) = fs::read_dir(dir) else { continue };
+        if !is_plain_layout_directory(dir) { failed += 1; continue; }
+        let Ok(entries) = fs::read_dir(dir) else { failed += 1; continue };
         for entry in entries.flatten() {
             let path = entry.path();
             let is_dir = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
@@ -651,8 +658,7 @@ pub fn apply_child_console_visibility(child: &Child, show_console: bool) {
     let _ = (child, show_console);
 }
 
-pub fn launch_project(record: &Installation, mode: XboxMode, log_path: &Path, show_console: bool) -> Result<(Child, String)> {
-    let _ = show_console; // O parâmetro só altera a criação de console no Windows.
+pub fn launch_project(record: &Installation, mode: XboxMode, log_path: &Path, show_console: bool, #[cfg(target_os="linux")] capture: Option<&crate::monitor::linux::Capture>) -> Result<(Child, String)> {
     if !record.path.is_dir() {
         bail!("O diretório da instalação não existe: {}", record.path.display());
     }
@@ -673,11 +679,11 @@ pub fn launch_project(record: &Installation, mode: XboxMode, log_path: &Path, sh
     // O launcher roda a partir da própria pasta: scripts com caminhos relativos dependem disso.
     let work_dir = launcher.parent().unwrap_or(&record.path).to_path_buf();
 
-    let line = format!("{}\r\n", game_dir.to_string_lossy());
+    let line = if record.platform==TargetOs::Linux {format!("{}\n",game_dir.display())}else{format!("{}\r\n", game_dir.to_string_lossy())};
     let line = if record.project == ProjectKind::LarpZero && !line.is_ascii() { format!("\u{feff}{line}") } else { line };
-    fs::write(record.path.join("game-dir.txt"), &line)?;
+    integrations::atomic_write(&record.path.join("game-dir.txt"),line.as_bytes())?;
     if work_dir != record.path {
-        let _ = fs::write(work_dir.join("game-dir.txt"), &line);
+        integrations::atomic_write(&work_dir.join("game-dir.txt"),line.as_bytes())?;
     }
 
     if let Some(parent) = log_path.parent() {
@@ -724,6 +730,12 @@ pub fn launch_project(record: &Installation, mode: XboxMode, log_path: &Path, sh
         use std::os::unix::process::CommandExt;
         let mut command = Command::new("bash");
         clear_profile_environment(&mut command);
+        if let Some(c)=capture {c.configure(&mut command);}
+        if record.project==ProjectKind::LarpCity {
+            crate::proton::configure(&mut command, HomeProjectCard::LarpCity, &log)?;
+            command.env("LARP_DATA_DIR",crate::proton::wine_path(record.path.join("data").as_os_str())?);
+        }
+        crate::wine_console::configure(&mut command, show_console);
         command.arg(&launcher);
         if launcher.ends_with("linux/run.sh") {
             command.arg(game_dir.join("game_scarlett_master.exe"));
@@ -740,6 +752,8 @@ pub fn launch_project(record: &Installation, mode: XboxMode, log_path: &Path, sh
     #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     let child: Child = bail!("Sistema operacional não suportado para iniciar o jogo.");
 
+    #[cfg(target_os = "linux")]
+    crate::wine_console::minimize(child.id(), show_console);
     Ok((child, launcher_name))
 }
 
@@ -798,7 +812,7 @@ pub fn runnerauto_usage_breakdown(root: &Path, installations: &[Installation]) -
         }
     }
     // Recupera uma instalação com runnerauto.json que ainda não esteja no registro local.
-    for parent in [root.to_path_buf(), root.join("Ports"), root.join("Ports").join("AMD"), root.join("Ports").join("NVIDIA")] {
+    for parent in [root.to_path_buf(), root.join("Ports"), root.join("Ports").join("AMD"), root.join("Ports").join("NVIDIA"),root.join("Ports/Intel"),root.join("Ports/Linux/AMD"),root.join("Ports/Linux/NVIDIA"),root.join("Ports/Linux/Intel"),root.join("Ports/Linux/Unknown")] {
         if let Ok(entries) = fs::read_dir(&parent) {
             for entry in entries.flatten() {
                 let path = entry.path();
@@ -1697,6 +1711,7 @@ mod tests {
             assert!(app.save_record(&install.id).is_some());
             assert!(validate_save_import(&install,&out).is_err());
             import_save(&install,&source)?;
+            assert_eq!(session_backup::inventory(&profile)?,session_backup::inventory(&source)?,"first import {card:?}");
             let saved=export_save(&install,&out)?;
             fs::remove_file(profile.join(slot).join("0"))?;
             import_save(&install,Path::new(&saved))?;
@@ -1726,7 +1741,10 @@ mod tests {
             if advanced{assert_eq!(external_quick::read(&profile.join("settings.ini"))?.get("upscaler").as_deref(),Some("fsr"));}
             previous=Some((doc,saved));
             if let LibraryTarget::LarpInstallation(id) = &target { app.open_game_settings(id); }
-            for width in [1440.,1024.,720.]{
+            let original_locale=app.locale;
+            for lang in [UiLocale::PtBr,UiLocale::En,UiLocale::Es] {
+            app.locale=lang;
+            for width in [1920.,1440.,1280.,1152.,1024.,820.,720.,600.,480.,390.,320.]{
                 let mut used=0.;
                 let input=egui::RawInput{screen_rect:Some(egui::Rect::from_min_size(egui::Pos2::ZERO,egui::vec2(width,860.))),..Default::default()};
                 let _=ctx.run(input,|ctx|{egui::CentralPanel::default().show(ctx,|ui|{
@@ -1735,6 +1753,8 @@ mod tests {
                 println!("{card:?} {width} {used}");
                 assert!(used.is_finite()&&used<=width+2.,"{card:?}: {width} {used}");
             }
+            }
+            app.locale=original_locale;
             // Drive the real editor, including the filter and discrete value controls.
             let ctx = egui::Context::default();
             style::install_fonts(&ctx);
@@ -1792,6 +1812,76 @@ mod tests {
             assert!(meta["active"].is_null() && meta["custom"].is_object(), "{card:?}");
         }
         assert_eq!(seen.len(),HomeProjectCard::ALL.len());
+        Ok(())
+    }
+    #[cfg(target_os="linux")]
+    #[test]
+    fn windows_to_bazzite_merges_both_trees_on_first_import()->Result<()>{
+        let tmp=tempfile::tempdir()?;
+        let source=tmp.path().join("Windows Port/data/7952987A");
+        let slot=sample_slot(&source);
+        let uuid=source.join(slot).parent().unwrap().parent().unwrap().to_owned();
+        let selected=uuid.with_file_name(uuid.file_name().unwrap().to_str().unwrap().to_uppercase());
+        fs::rename(&uuid,&selected)?;
+        let mut r=record(tmp.path());
+        r.platform=TargetOs::Linux;
+        r.project=ProjectKind::LarpCity;
+        r.id="larp-linux".into();
+        r.path=tmp.path().join("Ports/Linux/AMD/LarpCity");
+        let live=profile_dir(&r);
+        for dir in [&live,&source]{fs::create_dir_all(dir.join("storage/account"))?;}
+        fs::write(source.join("storage/account/index"),"Windows")?;
+        fs::write(source.join("settings.ini"),"ignore")?;
+        fs::write(live.join("settings.ini"),"Linux")?;
+        fs::write(live.join("storage/account/index"),"original")?;
+        fs::write(live.join("storage/local"),"preserve")?;
+        let other=live.join(slot).parent().unwrap().with_file_name("SARC0004");
+        fs::create_dir_all(&other)?;
+        fs::write(other.join("old"),"stale")?;
+        let original=crate::session_backup::inventory(&live)?;
+        let link=source.join("storage/link");
+        std::os::unix::fs::symlink(tmp.path(),&link)?;
+        assert!(import_save(&r,&selected).is_err());
+        assert_eq!(crate::session_backup::inventory(&live)?,original);
+        fs::remove_file(link)?;
+        import_save(&r,&selected)?;
+        assert_eq!(fs::read_to_string(live.join("storage/account/index"))?,"Windows");
+        assert_eq!(fs::read_to_string(live.join("storage/local"))?,"preserve");
+        assert_eq!(fs::read_to_string(live.join("settings.ini"))?,"Linux");
+        assert!(!other.exists());
+        assert!(live.join(slot).join("0").is_file());
+        let backup=storage_layout::release_dir(&r.install_root,storage_layout::SAVE_BACKUPS,r.gpu,save_project(&r),&r.version);
+        assert_eq!(crate::session_backup::inventory(&fs::read_dir(backup)?.next().unwrap()?.path().join(SAVE_PROFILE))?,original);
+        fs::remove_dir_all(source.join("storage"))?;
+        import_save(&r,&source)?;
+        assert_eq!(fs::read_to_string(live.join("storage/account/index"))?,"Windows");
+        Ok(())
+    }
+    #[cfg(target_os="linux")]
+    #[test]
+    fn linux_first_import_after_restart()->Result<()> {
+        let tmp=tempfile::tempdir()?;
+        let source=tmp.path().join("origem com espaço/7952987A");
+        let slot=sample_slot(&source);
+        let mut r=record(tmp.path());
+        r.platform=TargetOs::Linux;
+        r.project=ProjectKind::LarpCity;
+        for (id,folder) in [("larp-linux","Ports/Linux/AMD/LarpCity"),("pengvin-test","user/PengVIn/saves")]{
+            r.id=id.into();
+            r.path=tmp.path().join(folder);
+            if !id.starts_with("pengvin-"){fs::create_dir_all(&r.path)?;}
+            let saved=serde_json::to_vec(&r)?;
+            validate_save_import(&r,&source)?;
+            import_save(&r,&source)?;
+            let reopened:Installation=serde_json::from_slice(&saved)?;
+            assert_eq!(fs::read(profile_dir(&reopened).join(slot).join("0"))?,fs::read(source.join(slot).join("0"))?);
+            assert!(has_saves(&reopened));
+            let ini=settings_ini_path(&reopened);
+            for mode in ["off","fsr"]{
+                integrations::atomic_write(&ini,format!("[picture]\nupscaler = {mode}\n").as_bytes())?;
+                assert_eq!(external_quick::read(&ini)?.get("upscaler").as_deref(),Some(mode));
+            }
+        }
         Ok(())
     }
     #[test]

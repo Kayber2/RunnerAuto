@@ -51,7 +51,7 @@ fn locate(record: &Installation, source: &Path) -> Result<(PathBuf, PathBuf)> {
             .to_owned()
     } else if account(leaf) {
         source.parent().context(INVALID)?.to_owned()
-    } else if leaf.eq_ignore_ascii_case("saves") {
+    } else if leaf.eq_ignore_ascii_case("saves") && !source.join(SAVE_PROFILE).is_dir() {
         source.to_owned()
     } else if leaf.eq_ignore_ascii_case(SAVE_PROFILE) {
         source.join("saves")
@@ -204,7 +204,10 @@ struct Plan {
 }
 
 fn inspect(record: &Installation, source: &Path) -> Result<Plan> {
-    ensure!(record.path.is_dir(), "{INVALID}");
+    ensure!(
+        record.path.is_dir() || (record.id.starts_with("pengvin-") && !record.path.try_exists()?),
+        "{INVALID}"
+    );
     let (root, prefix) = locate(record, source)?;
     let mut slots = Vec::new();
     let mut versions = Vec::new();
@@ -277,8 +280,127 @@ fn inspect(record: &Installation, source: &Path) -> Result<Plan> {
     })
 }
 
-pub(crate) fn validate_save_import(record: &Installation, source: &Path) -> Result<()> {
-    inspect(record, source).map(|_| ())
+fn is_linux_larp(record: &Installation) -> bool {
+    record.platform == TargetOs::Linux
+        && record.project == ProjectKind::LarpCity
+        && !record.id.starts_with("pengvin-")
+        && !record.id.starts_with("cli-")
+}
+fn larp_storage(record: &Installation, source: &Path) -> Result<Option<PathBuf>> {
+    if !is_linux_larp(record) {
+        return Ok(None);
+    }
+    let (root, _) = locate(record, source)?;
+    let profile = root.parent().context(INVALID)?;
+    if !name(profile)?.eq_ignore_ascii_case(SAVE_PROFILE) {
+        return Ok(None);
+    }
+    let storage = profile.join("storage");
+    match fs::symlink_metadata(&storage) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        result => {
+            result?;
+        }
+    }
+    directory(&storage)?;
+    Ok(fs::read_dir(&storage)?.next().transpose()?.map(|_| storage))
+}
+
+// Copy only regular data into a private tree. Never inherit executable permissions from NTFS.
+fn merge_storage(source: &Path, stage: &Path) -> Result<()> {
+    let mut total = 0u64;
+    for (n, entry) in WalkDir::new(source)
+        .follow_root_links(false)
+        .into_iter()
+        .enumerate()
+    {
+        let entry = entry?;
+        ensure!(n < 16384 && entry.depth() <= 32, "{INVALID}");
+        let path = entry.path();
+        let to = stage.join(path.strip_prefix(source)?);
+        if entry.file_type().is_dir() {
+            directory(path)?;
+            fs::create_dir_all(&to)?;
+            continue;
+        }
+        ensure!(entry.file_type().is_file(), "{INVALID} {}", path.display());
+        let ext = path
+            .extension()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_ascii_lowercase();
+        ensure!(
+            !matches!(
+                ext.as_str(),
+                "exe" | "dll" | "cmd" | "bat" | "desktop" | "sh" | "so" | "ps1" | "lnk"
+            ),
+            "{INVALID} {}",
+            path.display()
+        );
+        let len = entry.metadata()?.len();
+        total = total.checked_add(len).context(INVALID)?;
+        ensure!(total <= 1024 * 1024 * 1024, "{INVALID}");
+        if to.try_exists()? {
+            fs::remove_file(&to)?;
+        }
+        let mut out = File::create_new(&to)?;
+        ensure!(
+            std::io::copy(&mut File::open(path)?.take(len), &mut out)? == len,
+            "{INVALID}"
+        );
+        out.sync_all()?;
+        ensure!(
+            crate::session_backup::digest(path)? == crate::session_backup::digest(&to)?,
+            "RA-SAVE-VERIFY {}",
+            path.display()
+        );
+    }
+    Ok(())
+}
+
+fn slot_target(stage: &Path, slot: &Path, linux: bool) -> Result<PathBuf> {
+    if !linux {
+        return Ok(stage.join(slot));
+    }
+    let parent = slot.parent().context(INVALID)?;
+    let mut dir = stage.to_owned();
+    for part in parent.iter() {
+        let key = part.to_str().context(INVALID)?;
+        let mut found = None;
+        if dir.is_dir() {
+            for entry in fs::read_dir(&dir)? {
+                let e = entry?;
+                if e.file_name().eq_ignore_ascii_case(part) {
+                    ensure!(found.is_none(), "{INVALID}");
+                    found = Some(e.path());
+                }
+            }
+        }
+        dir = found.unwrap_or_else(|| {
+            dir.join(if key.eq_ignore_ascii_case(TITLE) {
+                TITLE
+            } else {
+                key
+            })
+        });
+    }
+    let leaf = name(slot)?;
+    let id = &leaf[..8];
+    let hash = id.bytes().fold(0xcbf29ce484222325u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x100000001b3)
+    });
+    for alt in [id.to_owned(), format!("{id}~{hash:016x}")] {
+        let old = dir.join(alt);
+        if old.is_dir() {
+            fs::remove_dir_all(old)?;
+        }
+    }
+    Ok(dir.join(leaf))
+}
+
+pub(crate) fn validate_save_import(record: &Installation, source: &Path) -> Result<Option<bool>> {
+    inspect(record, source)?;
+    Ok(is_linux_larp(record).then_some(larp_storage(record, source)?.is_some()))
 }
 
 pub(crate) fn import_save(record: &Installation, source: &Path) -> Result<String> {
@@ -288,32 +410,48 @@ pub(crate) fn import_save(record: &Installation, source: &Path) -> Result<String
     directory(&profile)?;
     let live = profile.join("saves");
     let temp = tempfile::tempdir_in(&profile)?;
-    let stage = temp.path().join("next");
+    let stage = temp.path().join("saves");
     fs::create_dir(&stage)?;
-    let previous = temp.path().join("previous");
+    let storage = larp_storage(record, source)?;
     let original = crate::session_backup::inventory(&profile)?;
     let existing = live.try_exists()?;
     if existing {
         directory(&live)?;
         copy_tree_merge(&live, &stage)?;
     }
+    if let Some(src) = &storage {
+        let target = temp.path().join("storage");
+        copy_tree_merge(&profile.join("storage"), &target)?;
+        merge_storage(src, &target)?;
+    }
+    let mut targets = std::collections::HashMap::new();
     for slot in plan.slots {
-        let path = stage.join(slot);
+        let path = slot_target(&stage, &slot, record.platform == TargetOs::Linux)?;
+        targets.insert(slot, path.clone());
         if path.try_exists()? {
             fs::remove_dir_all(path)?;
         }
     }
     for version in plan.versions {
         let from = plan.root.join(&version);
-        let to = stage.join(&version);
+        let to = targets
+            .get(version.parent().context(INVALID)?)
+            .context(INVALID)?
+            .join(name(&version)?);
         fs::create_dir_all(&to)?;
         for file in ["0", "1", "manifest"] {
             let src = from.join(file);
             let len = regular(&src, LIMIT)?;
-            let mut input = File::open(src)?.take(len);
+            let mut input = File::open(&src)?.take(len);
             let mut output = File::create_new(to.join(file))?;
             ensure!(std::io::copy(&mut input, &mut output)? == len, "{INVALID}");
             output.sync_all()?;
+            ensure!(
+                crate::session_backup::digest(&src)?
+                    == crate::session_backup::digest(&to.join(file))?,
+                "RA-SAVE-VERIFY {}",
+                src.display()
+            );
         }
         check_version(&to, &name(to.parent().context(INVALID)?)?[..8])?;
     }
@@ -332,18 +470,64 @@ pub(crate) fn import_save(record: &Installation, source: &Path) -> Result<String
             "RA-SAVE-007"
         );
     }
+    let mut expected = crate::session_backup::inventory(temp.path())?;
+    ensure!(!expected.is_empty(), "{INVALID}");
+    if storage.is_none() {
+        expected.extend(
+            original
+                .iter()
+                .filter(|(p, _)| p.starts_with("storage"))
+                .map(|(p, v)| (p.clone(), v.clone())),
+        );
+    }
+    #[cfg(target_os = "linux")]
+    for item in WalkDir::new(temp.path()).contents_first(true) {
+        File::open(item?.path())?.sync_all()?;
+    }
     ensure!(
         crate::session_backup::inventory(&profile)? == original,
         "RA-SAVE-007"
     );
-    if existing {
-        fs::rename(&live, &previous)?;
-    }
-    if let Err(error) = fs::rename(&stage, &live) {
-        if existing && fs::rename(&previous, &live).is_err() {
-            bail!("RA-SAVE-005 {}: {error}", temp.keep().display());
+    let mut moved = Vec::new();
+    let result = (|| -> Result<()> {
+        for part in SAVE_DIRS {
+            let next = temp.path().join(part);
+            if !next.try_exists()? {
+                continue;
+            }
+            let dest = profile.join(part);
+            let previous = temp.path().join(format!("previous-{part}"));
+            let existed = dest.try_exists()?;
+            if existed {
+                fs::rename(&dest, &previous)?;
+            }
+            moved.push((dest.clone(), next.clone(), existed.then_some(previous)));
+            fs::rename(&next, &dest)?;
         }
-        return Err(error.into());
+        #[cfg(target_os = "linux")]
+        File::open(&profile)?.sync_all()?;
+        ensure!(
+            crate::session_backup::inventory(&profile)? == expected,
+            "RA-SAVE-VERIFY {}",
+            profile.display()
+        );
+        Ok(())
+    })();
+    if let Err(e) = result {
+        let mut failed = false;
+        for (dest, next, prev) in moved.into_iter().rev() {
+            if !next.exists() && fs::rename(&dest, &next).is_err() {
+                failed = true;
+                continue;
+            }
+            if prev.is_some_and(|p| fs::rename(p, &dest).is_err()) {
+                failed = true;
+            }
+        }
+        if failed {
+            bail!("RA-SAVE-005 {}: {e}", temp.keep().display());
+        }
+        return Err(e);
     }
     Ok(profile.display().to_string())
 }

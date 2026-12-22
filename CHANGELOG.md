@@ -1,5 +1,33 @@
 # Histórico de alterações
 
+## [1.3.8] - 2026-12-21
+
+- Linux: o build gera um instalador `.run` por usuário com verificação SHA-256 interna, entrada no menu de aplicativos, ícone e atalho na área de trabalho configurada.
+- Publicador: a release inclui o instalador Linux `.run`, o executável nativo e o checksum conjunto; a validação confirma o nome, o hash, os tamanhos e os assets remotos.
+- CI: teste de integração instala e desinstala em um HOME temporário com espaços e aspas, verifica o menu, o ícone e o atalho, e confirma que configurações alheias são preservadas.
+
+- Benchmarks reúne Ranking, Histórico e Comparar. O filtro por projeto funciona com as sessões gravadas nas diferentes GPUs.
+- O perfil no início da sessão registra as opções disponíveis. Os históricos antigos continuam legíveis e não recebem configurações atuais.
+- A prévia de compartilhamento permite escolher sessão, projeto ou tudo e incluir hardware opcionalmente. Há opções de texto, links, cartão PNG, recorte de área, CSV e JSON.
+- A limpeza de todos os benchmarks exige confirmação. A falta de um marcador de inicialização deixou de apagar o histórico.
+- Instalados reúne busca, pasta global e backup na barra superior. A lista e o painel do projeto têm rolagem independente e se empilham em janelas estreitas.
+- Localizar procura o executável em segundo plano. Se houver mais de uma pasta, o usuário escolhe qual aplicar.
+- O painel diferencia atualização disponível, verificação SHA-256 e projeto ativo. O menu reúne as ações suportadas por cada projeto.
+- O backup JSON inclui configurações portáteis do PengVIn no Linux. Saves continuam com importação e exportação separadas.
+- Brilho do ponteiro com alcance de 220 px na biblioteca e suporte à redução de movimento.
+- Windows e Linux: desinstalação remove os downloads da release/GPU correspondente, com poda de pastas vazias; preserva outras versões, GPUs e vínculos externos.
+- PengVIn: botão Cache abre o modal compartilhado de revisão e limpeza, incluindo o cache XDG nativo, com confirmação e proteção de pastas de dados.
+- PengVIn: FOV e demais campos inteiros identificados pelo esquema são serializados como inteiros; valores integrais de presets anteriores são normalizados antes do lançamento e da exportação.
+- PengVIn: aguarda o nó Radicle, usa até três checkouts separados em caso de falha de clone, conserva o log e oferece nova tentativa de instalação.
+- Linux · PERFIL permite escolher Proton por projeto. PengVIn indica execução nativa.
+- VODKA e LarpCity priorizam GE-Proton da série 11 a partir da revisão 16. Os demais projetos mantêm a preferência automática por GE.
+- Escolhas manuais usam prefixos separados. Instalação, reparo e execução dos motores gerenciados consultam a mesma preferência. Os logs registram PROTONPATH e WINEPREFIX quando definidos pelo RunnerAuto.
+- Linux · O PERFIL do PengVIn agora mostra preset do motor, modo janela, upscaling, modo de upscaling, gerador de quadros, geração de quadros e limite de FPS.
+- O preset gráfico fica apenas no topo. A engrenagem mantém os ajustes detalhados. As opções rápidas usam o mesmo esquema TOML, as dependências e a gravação do editor.
+- Linux · O seletor de preset do PengVIn fica à esquerda de JOGAR e acompanha o PERFIL. Os controles indisponíveis e o botão PARAR usam o padrão dos demais projetos.
+- O log interno abre no canto inferior esquerdo, com tamanho limitado, rolagem e abas minimizáveis que acompanham o progresso dos shaders.
+- PARAR aguarda o encerramento da raiz antes da limpeza dos processos restantes. Uma interrupção voluntária conclui a sessão sem marcar falha. Erros reais de inicialização e de preparação continuam visíveis.
+
 ## [1.3.7] - 2026-12-20
 
 - Carrossel infinito na Home com seleção após o movimento, filtros, atalhos, arrasto, roda e controles segmentados.

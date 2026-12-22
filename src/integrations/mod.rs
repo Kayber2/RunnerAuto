@@ -92,6 +92,7 @@ pub fn launch(
     preset: EnginePreset,
     gpu: GpuVendor,
     show_console: bool,
+    #[cfg(target_os="linux")] capture: Option<&Path>,
 ) -> Result<(Child, PathBuf, String)> {
     if !record.path.is_dir() { bail!("A pasta da instalação não existe: {}", record.path.display()); }
     if !record.executable.is_file() { bail!("O executável do projeto não existe: {}", record.executable.display()); }
@@ -194,7 +195,24 @@ pub fn launch(
     };
     let stdout = log.try_clone()?;
     let stderr = log.try_clone()?;
+    #[cfg(not(target_os="linux"))]
     let mut command = Command::new(&plan.program);
+    #[cfg(target_os="linux")]
+    let mut command = {
+        for arg in &mut plan.args { *arg=crate::proton::wine_path(arg)?; }
+        for (_,value) in &mut plan.environment { *value=crate::proton::wine_path(value)?; }
+        // A unix path makes Proton start the port through its umu.exe shim, which
+        // opens a console window. A Windows path runs it under Wine directly, and
+        // with output redirected to the log no console window is created.
+        let program = if show_console { plan.program.clone() } else { PathBuf::from(crate::proton::wine_path(plan.program.as_os_str())?) };
+        let mut cmd=crate::proton::command(record.project,&program)?;
+        crate::proton::record(&cmd, &log)?;
+        crate::wine_console::configure(&mut cmd, show_console);
+        if let Some(dir)=capture {crate::monitor::linux::configure(&mut cmd,dir);}
+        // Exit code 3 alone says nothing: keep Proton's own log (missing DLLs, crashes).
+        cmd.env("PROTON_LOG","1").env("PROTON_LOG_DIR",&context.logs_dir);
+        cmd
+    };
     configure_launch_args(&mut command, &plan);
     command.current_dir(&plan.working_dir)
         .envs(plan.environment.iter().map(|(key, value)| (key, value)))
@@ -211,6 +229,8 @@ pub fn launch(
     let child = command.spawn().with_context(|| format!("Não foi possível iniciar {} diretamente pelo RunnerAuto.", plan.display_name))?;
     if plan.create_new_console { ops::apply_child_console_visibility(&child, show_console); }
     writeln!(log, "[RunnerAuto] PID iniciado: {}", child.id())?;
+    #[cfg(target_os="linux")]
+    crate::wine_console::minimize(child.id(), show_console);
     Ok((child, log_path, plan.display_name.to_string()))
 }
 
@@ -242,6 +262,24 @@ fn console_name(console: EngineConsoleMode) -> &'static str {
     match console { EngineConsoleMode::SeriesS => "series-s", EngineConsoleMode::SeriesX => "series-x" }
 }
 
+#[cfg(target_os="linux")]
+pub(crate) fn atomic_write(path:&Path,bytes:&[u8])->Result<()> {
+    let parent=path.parent().context("RA-WRITE-PATH")?;
+    fs::create_dir_all(parent)?;
+    if let Ok(meta)=fs::symlink_metadata(path){
+        anyhow::ensure!(meta.is_file(),"RA-WRITE-PATH {}",path.display());
+        if fs::read(path)?==bytes {return Ok(())}
+    }
+    let mut tmp=tempfile::NamedTempFile::new_in(parent)?;
+    tmp.write_all(bytes)?;
+    tmp.as_file().sync_all()?;
+    tmp.persist(path)?;
+    fs::File::open(parent)?.sync_all()?;
+    anyhow::ensure!(fs::read(path)?==bytes,"RA-WRITE-VERIFY {}",path.display());
+    Ok(())
+}
+
+#[cfg(not(target_os="linux"))]
 pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     let parent = path.parent().context("Arquivo sem diretório-pai.")?;
     fs::create_dir_all(parent)?;
