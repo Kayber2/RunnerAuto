@@ -1,20 +1,26 @@
 {
     "schema_version":  1,
-    "tag_name":  "v1.3.7",
-    "published_at":  "2026-12-20T10:34:44Z",
+    "tag_name":  "v1.3.8",
+    "published_at":  "2026-12-22T05:40:13Z",
     "prerelease":  false,
     "assets":  [
                    {
-                       "browser_download_url":  "https://github.com/Kayber2/RunnerAuto/releases/download/v1.3.7/RunnerAuto-setup-x64.exe",
+                       "browser_download_url":  "https://github.com/Kayber2/RunnerAuto/releases/download/v1.3.8/RunnerAuto-setup-x64.exe",
                        "name":  "RunnerAuto-setup-x64.exe",
-                       "digest":  "sha256:7a8f6dbcc9d07d919813445227218dd8fb3585de7bef7a39e537acd05a0656aa",
-                       "size":  20240157
+                       "digest":  "sha256:d77aba5098458a85973c367a43d855819b4fe42a4c0ef1973f913f0e917ecc5f",
+                       "size":  18893606
                    },
                    {
-                       "browser_download_url":  "https://github.com/Kayber2/RunnerAuto/releases/download/v1.3.7/RunnerAuto-linux-x86_64-Experimental",
+                       "browser_download_url":  "https://github.com/Kayber2/RunnerAuto/releases/download/v1.3.8/RunnerAuto-linux-x86_64-Experimental",
                        "name":  "RunnerAuto-linux-x86_64-Experimental",
-                       "digest":  "sha256:4cc61d34e6810c629097c100e29bf4aa163f9f987b264a611edb9569e8724e67",
-                       "size":  43584496
+                       "digest":  "sha256:dfe84da41de26815ecb36b6b14e53e65e8fb8702697d5e30df4ec158d551ca29",
+                       "size":  44253976
+                   },
+                   {
+                       "browser_download_url":  "https://github.com/Kayber2/RunnerAuto/releases/download/v1.3.8/RunnerAuto-1.3.8-Linux-r25-x86_64.run",
+                       "name":  "RunnerAuto-1.3.8-Linux-r25-x86_64.run",
+                       "digest":  "sha256:7355f84fc33673cd5f0ff96e53499e09a8c39d3a8e937af708f6315c4463411f",
+                       "size":  24913815
                    }
                ]
 }
