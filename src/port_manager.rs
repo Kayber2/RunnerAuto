@@ -35,7 +35,7 @@ pub(super) fn port(card: HomeProjectCard) -> Option<Port> {
     Some(Port { adapter: Adapter::External(entry), repository: entry.repository,
         repository_url: entry.repository_url, releases_url: entry.releases_url,
         alternative: entry.alternative_releases_url, mirrors: entry.forgejo_sources,
-        mirror_first: matches!(card, ProjectKovak | Jaxe | MiniXs), mirror_only: card == Jaxe })
+        mirror_first: matches!(card, ProjectKovak | Jaxe | MiniXs | VodkaRdna | VictoryBogdy), mirror_only: matches!(card,Jaxe|VictoryBogdy) })
 }
 
 pub(super) fn native_card(kind: ProjectKind) -> HomeProjectCard {
@@ -115,7 +115,11 @@ impl InstallJob {
                     WorkerEvent::InstallFinished(result.map_err(|error| format!("{error:#}")))
                 }
                 Self::External { project, release, root, gpu, auto_sha256, previous } => {
-                    let bytes = engine_asset(project, &release).map(|a| a.size.saturating_mul(2)).unwrap_or(0)
+                    let bytes = engine_asset(project, &release).map(|a| a.size.saturating_add(match project {
+                        HomeProjectCard::LarpMoreBetter => 401_660_591,
+                        HomeProjectCard::VictoryBogdy => 269_019_577,
+                        _ => a.size,
+                    })).unwrap_or(0)
                         .saturating_add(if project==HomeProjectCard::RadeonCity { new_ports::SHEREX_BYTES } else { 0 });
                     let result = prepare(&root, bytes, &tx, || {
                         download_and_install_engine(project, &release, &root, gpu, previous.as_ref(), auto_sha256, &tx)

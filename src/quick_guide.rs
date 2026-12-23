@@ -230,7 +230,7 @@ impl RunnerAutoApp {
                     ),
                 ),
                 (
-                    self.tr("Jogue", "Play", "Juega"),
+                    self.tr("Jogar", "Play", "Jugar"),
                     self.tr(
                         "Clique em JOGAR no cabeçalho para iniciar o motor.",
                         "Click PLAY in the header to start the engine.",
@@ -275,15 +275,15 @@ impl RunnerAutoApp {
             ]
         };
         let w = ui.available_width();
-        Frame::none()
-            .rounding(18.)
+        style::card_frame(&pal)
+            .rounding(egui::Rounding::same(18.))
             .fill(if pal.dark {
                 Color32::from_rgb(20, 26, 29)
             } else {
                 pal.surface_raised
             })
             .stroke(Stroke::new(1.0_f32, pal.border))
-            .inner_margin(20.)
+            .inner_margin(egui::Margin::same(20.))
             .show(ui, |ui| {
                 ui.set_width(w - 42.);
                 ui.label(

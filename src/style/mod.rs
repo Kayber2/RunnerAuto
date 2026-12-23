@@ -18,6 +18,7 @@
 //! Guia completo, com tabelas de valores: `docs/development/RUNNERAUTO-STYLE.md`.
 
 pub mod svg_icon;
+pub mod mock_icons;
 mod color;
 pub mod glow;
 pub mod flags;

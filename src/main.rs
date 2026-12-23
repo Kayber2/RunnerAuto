@@ -53,7 +53,7 @@ mod linux_hardware;
 mod pengvin_install;
 #[cfg(target_os="linux")] mod pengvin_runtime;
 #[cfg(target_os="linux")] mod proton;
-const PROTON_PORTS: [HomeProjectCard;5]=[HomeProjectCard::Clancy,HomeProjectCard::Vodka,HomeProjectCard::MiniXs,HomeProjectCard::SherexAmd,HomeProjectCard::ProjectKovak];
+const PROTON_PORTS: [HomeProjectCard;7]=[HomeProjectCard::Clancy,HomeProjectCard::Vodka,HomeProjectCard::MiniXs,HomeProjectCard::SherexAmd,HomeProjectCard::ProjectKovak,HomeProjectCard::LarpMoreBetter,HomeProjectCard::VictoryBogdy];
 mod rollback;
 mod storage_layout;
 mod storage_page;
@@ -91,6 +91,7 @@ mod dependency_repair;
 mod xess;
 use runnerauto::kovak_catalog;
 mod new_ports;
+mod direct_ports;
 use runnerauto::shadder_catalog;
 use runnerauto::sherex_catalog;
 use connectivity::{ConnectionMonitor, NetState};
@@ -223,7 +224,7 @@ fn launcher_window_minimized(ctx: &egui::Context) -> bool {
 }
 
 /// Sincroniza a barra de título nativa do Windows com a cor do fade do tema atual.
-/// Tema escuro: #0A0F14 com texto claro. Tema claro: branco com texto escuro.
+/// Tema escuro: #000000 com texto claro. Tema claro: branco com texto escuro.
 /// A aplicação é refeita quando o usuário troca de tema e repetida periodicamente caso
 /// o HWND ainda não esteja disponível ou o Windows recuse a primeira tentativa.
 #[cfg(target_os = "windows")]
@@ -338,6 +339,8 @@ fn apply_native_titlebar_overlay_color(dark: bool) {
             &caption_color as *const u32 as *const c_void,
             value_size,
         ) >= 0;
+        // DWMWA_BORDER_COLOR: sem contorno claro em volta da janela.
+        let _ = DwmSetWindowAttribute(hwnd, 34, &caption_color as *const u32 as *const c_void, value_size);
         if dwm_caption_applied {
             let _ = DwmSetWindowAttribute(
                 hwnd,
@@ -743,6 +746,8 @@ enum HomeProjectCard {
     StivenLvdk,
     ProjectKovak,
     Shadder,
+    LarpMoreBetter,
+    VictoryBogdy,
     #[serde(skip_serializing)]
     LegacyUnsupported,
 }
@@ -766,6 +771,8 @@ impl<'de> Deserialize<'de> for HomeProjectCard {
             "Clancy" => Self::Clancy,
             "ProjectKovak" => Self::ProjectKovak,
             "Shadder" => Self::Shadder,
+            "LarpMoreBetter" => Self::LarpMoreBetter,
+            "VictoryBogdy" => Self::VictoryBogdy,
             _ => Self::LegacyUnsupported,
         })
     }
@@ -777,7 +784,7 @@ impl HomeProjectCard {
     /// Origens alternativas verificadas do runtime, não launchers gráficos.
     fn alternative_releases_url(self) -> Option<&'static str> { port_manager::port(self).and_then(|entry| entry.alternative) }
 
-    const ALL: [Self; 14] = [Self::LarpCity, Self::LarpNeo, Self::LarpAmd, Self::LarpZero, Self::MiniXs, Self::Vodka, Self::VodkaRdna, Self::SherexAmd, Self::Jaxe, Self::ProjectKovak, Self::Shadder, Self::RadeonCity, Self::Clancy, Self::StivenLvdk];
+    const ALL: [Self; 16] = [Self::LarpCity, Self::LarpNeo, Self::LarpAmd, Self::LarpZero, Self::MiniXs, Self::Vodka, Self::VodkaRdna, Self::SherexAmd, Self::Jaxe, Self::ProjectKovak, Self::Shadder, Self::RadeonCity, Self::Clancy, Self::StivenLvdk, Self::LarpMoreBetter, Self::VictoryBogdy];
 
     fn filtered(filter: u8) -> home_carousel::Cards {
         Self::ALL.into_iter().filter(|card| project_gpu_filter_matches(*card, filter)).collect()
@@ -799,6 +806,8 @@ impl HomeProjectCard {
             Self::Clancy => "clancy",
             Self::ProjectKovak => "project_kovak",
             Self::Shadder => "shadder",
+            Self::LarpMoreBetter => "larp_more_better",
+            Self::VictoryBogdy => "victory_bogdy",
             Self::PengVIn => "pengvin",
             Self::LegacyUnsupported => "legacy_unsupported",
         }
@@ -824,6 +833,8 @@ impl HomeProjectCard {
             Self::Clancy => "Clancy",
             Self::ProjectKovak => "Project-Kovak",
             Self::Shadder => "SHADDER",
+            Self::LarpMoreBetter => "Larp More Better",
+            Self::VictoryBogdy => "Victory Bogdy",
             Self::PengVIn => "PengVIn",
             Self::LegacyUnsupported => "Unsupported",
         }
@@ -835,6 +846,8 @@ impl HomeProjectCard {
             Self::LegacyUnsupported => return "",
             Self::LarpAmd => (true,false),
             Self::LarpCity | Self::LarpNeo | Self::LarpZero => (true,true),
+            Self::VictoryBogdy => return i18n::tr(locale,"SOMENTE AMD","AMD ONLY","SOLO AMD"),
+            Self::LarpMoreBetter => return "AMD · NVIDIA · INTEL",
             _ => (project_registry::supports_gpu(self,GpuVendor::Amd),project_registry::supports_gpu(self,GpuVendor::Nvidia)),
         };
         match (amd,nvidia) {
@@ -859,6 +872,8 @@ impl HomeProjectCard {
             Self::VodkaRdna => "RDNA 2+ · AVX2",
             Self::Jaxe => "Radeon RX 6000+",
             Self::ProjectKovak => "AMD experimental",
+            Self::LarpMoreBetter => if cfg!(target_os="linux") { "Linux · GE-Proton experimental" } else { "Windows x64 · GDK" },
+            Self::VictoryBogdy => if cfg!(target_os="linux") { "Linux · GE-Proton experimental · AMD · AVX2" } else { "Windows x64 · AMD · AVX2 / BMI2 / FMA" },
             Self::MiniXs | Self::Shadder => "Windows x64",
             Self::PengVIn => "0.3.0 · TOML",
             Self::LegacyUnsupported => "",
@@ -871,12 +886,12 @@ impl HomeProjectCard {
             Self::LarpNeo => Some(ProjectKind::LarpNeo),
             Self::LarpAmd => Some(ProjectKind::LarpAmd),
             Self::LarpZero => Some(ProjectKind::LarpZero),
-            Self::MiniXs | Self::Vodka | Self::VodkaRdna | Self::SherexAmd | Self::Jaxe | Self::ProjectKovak | Self::StivenLvdk | Self::Clancy | Self::RadeonCity | Self::Shadder | Self::PengVIn | Self::LegacyUnsupported => None,
+            Self::MiniXs | Self::Vodka | Self::VodkaRdna | Self::SherexAmd | Self::Jaxe | Self::ProjectKovak | Self::StivenLvdk | Self::Clancy | Self::RadeonCity | Self::Shadder | Self::LarpMoreBetter | Self::VictoryBogdy | Self::PengVIn | Self::LegacyUnsupported => None,
         }
     }
 
     fn is_external_engine(self) -> bool {
-        matches!(self, Self::MiniXs | Self::Vodka | Self::VodkaRdna | Self::SherexAmd | Self::Jaxe | Self::ProjectKovak | Self::StivenLvdk | Self::Clancy | Self::RadeonCity | Self::Shadder)
+        matches!(self, Self::MiniXs | Self::Vodka | Self::VodkaRdna | Self::SherexAmd | Self::Jaxe | Self::ProjectKovak | Self::StivenLvdk | Self::Clancy | Self::RadeonCity | Self::Shadder | Self::LarpMoreBetter | Self::VictoryBogdy)
     }
 
     fn uses_native_launcher(self) -> bool {
@@ -1019,7 +1034,7 @@ struct ExternalEngineInstallation {
 /// Keep the RDNA manifest consistent with a manual folder selection. An explicit
 /// project folder wins over the global default, including on secondary drives.
 fn sync_managed_game_path(record: &mut ExternalEngineInstallation, global: Option<&Path>) -> Result<()> {
-    if !matches!(record.project, HomeProjectCard::VodkaRdna | HomeProjectCard::StivenLvdk | HomeProjectCard::RadeonCity | HomeProjectCard::Clancy) || record.linked { return Ok(()); }
+    if !matches!(record.project, HomeProjectCard::VodkaRdna | HomeProjectCard::LarpMoreBetter | HomeProjectCard::VictoryBogdy | HomeProjectCard::StivenLvdk | HomeProjectCard::RadeonCity | HomeProjectCard::Clancy) || record.linked { return Ok(()); }
     let Some(folder) = record.game_dir.as_deref().and_then(setup_wizard::validate)
         .or_else(|| global.and_then(setup_wizard::validate))
         .or_else(|| record.game_executable.as_deref().and_then(setup_wizard::validate))
@@ -1036,7 +1051,7 @@ fn sync_managed_game_path(record: &mut ExternalEngineInstallation, global: Optio
 
 /// Resolve the same game directory for UI and launch, including older installations.
 fn resolve_engine_game_dir(record: &ExternalEngineInstallation, global: Option<&Path>) -> Option<PathBuf> {
-    if matches!(record.project, HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity) {
+    if matches!(record.project, HomeProjectCard::LarpMoreBetter | HomeProjectCard::VictoryBogdy | HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity) {
         return record.game_dir.as_deref().and_then(setup_wizard::validate)
             .or_else(||record.game_executable.as_deref().filter(|p|new_ports::game_file(p)).and_then(setup_wizard::validate))
             .or_else(||global.and_then(setup_wizard::validate));
@@ -1340,6 +1355,8 @@ struct UserConfig {
     show_port_cmd_windows: bool,
     #[serde(default)]
     #[cfg_attr(target_os="linux",serde(rename="linux_console_default_r15"))]
+    // Earlier Windows releases persisted true even without user interaction.
+    #[cfg_attr(windows, serde(rename="windows_console_default_fix4"))]
     console_default_applied: bool,
     /// Set by the app reset: the setup wizard cannot be skipped until a game folder is chosen.
     #[serde(default)]
@@ -1408,6 +1425,10 @@ struct UserConfig {
     #[serde(default)]
     stiven_console: EngineConsoleMode,
     #[serde(default)]
+    victory_console: EngineConsoleMode,
+    #[serde(default)]
+    lmb_console: EngineConsoleMode,
+    #[serde(default)]
     kovak_console: EngineConsoleMode,
     #[serde(default)]
     shadder_console: EngineConsoleMode,
@@ -1424,6 +1445,8 @@ impl UserConfig {
             HomeProjectCard::RadeonCity => self.radeon_city_console,
             HomeProjectCard::Clancy => self.clancy_console,
             HomeProjectCard::StivenLvdk => self.stiven_console,
+            HomeProjectCard::VictoryBogdy => self.victory_console,
+            HomeProjectCard::LarpMoreBetter => self.lmb_console,
             HomeProjectCard::ProjectKovak => self.kovak_console,
             HomeProjectCard::Shadder => self.shadder_console,
             _ => EngineConsoleMode::default(),
@@ -1439,6 +1462,8 @@ impl UserConfig {
             HomeProjectCard::RadeonCity => self.radeon_city_console = console,
             HomeProjectCard::Clancy => self.clancy_console = console,
             HomeProjectCard::StivenLvdk => self.stiven_console = console,
+            HomeProjectCard::VictoryBogdy => self.victory_console = console,
+            HomeProjectCard::LarpMoreBetter => self.lmb_console = console,
             HomeProjectCard::ProjectKovak => self.kovak_console = console,
             HomeProjectCard::Shadder => self.shadder_console = console,
             _ => {}
@@ -1497,6 +1522,8 @@ impl Default for UserConfig {
             radeon_city_console: EngineConsoleMode::default(),
             clancy_console: EngineConsoleMode::default(),
             stiven_console: EngineConsoleMode::default(),
+            victory_console: EngineConsoleMode::default(),
+            lmb_console: EngineConsoleMode::default(),
             kovak_console: EngineConsoleMode::default(),
             shadder_console: EngineConsoleMode::default(),
         }
@@ -2203,7 +2230,7 @@ fn decode_background_image(path: &Path, base_rgb: [u8; 3]) -> Result<egui::Color
 }
 
 /// Cor base no tema escuro. A paleta clara usa #EEEEEE como superfície da janela.
-const BACKGROUND_BASE_RGB: [u8; 3] = [10, 15, 20];
+const BACKGROUND_BASE_RGB: [u8; 3] = [0, 0, 0];
 const LIGHT_FADE_RGB: [u8; 3] = [255, 255, 255];
 /// Fundo sólido usado para compor pixels transparentes e a janela sem imagem.
 fn background_base_rgb(dark: bool) -> [u8; 3] {
@@ -2271,7 +2298,7 @@ fn make_aurora_overlay(width: usize, height: usize) -> egui::ColorImage {
 
 // ═══════════════════════ AJUSTES DO FADE DE FUNDO (0.0 a 1.0 = 0% a 100%) ════════════════════
 // Tradução do CSS `linear-gradient(to bottom, cor 0%, cor 40%, transparent 100%)`.
-// A cor é definida dinamicamente pelo tema: #0A0F14 no escuro e branco no claro.
+// A cor é definida dinamicamente pelo tema: #000000 no escuro e branco no claro.
 /// Opacidade do fade no patamar (1.0 = cobre totalmente a imagem). Menor = mais transparente.
 const FADE_TOP_OPACITY: f32 = 1.0;
 const FADE_BOTTOM_OPACITY: f32 = 1.0;
@@ -2582,6 +2609,8 @@ struct RunnerAutoApp {
     stiven_releases: Vec<GithubRelease>,
     kovak_releases: Vec<GithubRelease>,
     shadder_releases: Vec<GithubRelease>,
+    larp_more_better_releases: Vec<GithubRelease>,
+    victory_bogdy_releases: Vec<GithubRelease>,
     engine_release_errors: HashMap<HomeProjectCard, String>,
     catalog_release_errors: HashMap<ProjectKind, String>,
     engine_releases_loaded: HashSet<HomeProjectCard>,
@@ -2988,6 +3017,8 @@ impl RunnerAutoApp {
             stiven_releases: Vec::new(),
             kovak_releases: Vec::new(),
             shadder_releases: Vec::new(),
+            larp_more_better_releases: Vec::new(),
+            victory_bogdy_releases: Vec::new(),
             engine_release_errors: HashMap::new(),
             catalog_release_errors: HashMap::new(),
             engine_releases_loaded: HashSet::new(),
@@ -3411,6 +3442,8 @@ impl RunnerAutoApp {
             HomeProjectCard::StivenLvdk => &self.stiven_releases,
             HomeProjectCard::ProjectKovak => &self.kovak_releases,
             HomeProjectCard::Shadder => &self.shadder_releases,
+            HomeProjectCard::LarpMoreBetter => &self.larp_more_better_releases,
+            HomeProjectCard::VictoryBogdy => &self.victory_bogdy_releases,
             _ => return &[],
         };
         list.as_slice()
@@ -3864,7 +3897,7 @@ impl RunnerAutoApp {
         let mut ready = self.config.external_engine_installations.iter().filter(|record| {
             record.executable.is_file() && self.external_engine_installation(record.project).is_some_and(|selected| selected.path == record.path) && match record.project {
                 HomeProjectCard::Jaxe => record.game_executable.as_ref().is_some_and(|game| game.is_file()),
-                HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity | HomeProjectCard::MiniXs | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd => record.game_dir.as_ref().is_some_and(|dir| dir.join("game_scarlett_master.exe").is_file()),
+                HomeProjectCard::LarpMoreBetter | HomeProjectCard::VictoryBogdy | HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity | HomeProjectCard::MiniXs | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd => record.game_dir.as_ref().is_some_and(|dir| dir.join("game_scarlett_master.exe").is_file()),
                 _ => false,
             }
         });
@@ -4052,7 +4085,8 @@ impl RunnerAutoApp {
         self.config.active_engine_path = Some(record.path.clone());
         self.config.active_id = None;
         save_config(&self.config);
-        self.status = i18n::ui_message(self.locale, "Starting {project} directly without an external launcher.", &[("project", project.label())]);
+        let start_message = i18n::ui_message(self.locale, "Starting {project} directly without an external launcher.", &[("project", project.label())]);
+        self.status = start_message.clone();
         let tx = self.tx.clone();
         #[cfg(target_os="linux")]
         let capture_path = {
@@ -4061,8 +4095,8 @@ impl RunnerAutoApp {
         };
         let mut install = external_engine_as_installation(&record, &root);
         install.gpu = gpu;
-        self.save_session = Some(install.clone());
-        let backup = self.config.backup_interval().is_some();
+        self.save_session = integration.supports_save_management.then(|| install.clone());
+        let backup = integration.supports_save_management && self.config.backup_interval().is_some();
         let previous = std::mem::take(&mut self.save_jobs);
         self.save_jobs.push(thread::spawn(move || {
             for job in previous { let _ = job.join(); }
@@ -4415,6 +4449,8 @@ impl RunnerAutoApp {
                                 HomeProjectCard::StivenLvdk => self.stiven_releases = releases,
                                 HomeProjectCard::ProjectKovak => self.kovak_releases = releases,
                                 HomeProjectCard::Shadder => self.shadder_releases = releases,
+                                HomeProjectCard::LarpMoreBetter => self.larp_more_better_releases = releases,
+                                HomeProjectCard::VictoryBogdy => self.victory_bogdy_releases = releases,
                                 _ => {}
                             }
                             self.notify_project_updates(Some(card));
@@ -4441,7 +4477,7 @@ impl RunnerAutoApp {
                                 !(item.project == record.project && external_engine_record_gpu(item) == record_gpu)
                             });
                             let mut record = record.clone();
-                            if matches!(record.project, HomeProjectCard::VodkaRdna | HomeProjectCard::StivenLvdk | HomeProjectCard::RadeonCity | HomeProjectCard::Clancy) {
+                            if matches!(record.project, HomeProjectCard::VodkaRdna | HomeProjectCard::LarpMoreBetter | HomeProjectCard::VictoryBogdy | HomeProjectCard::StivenLvdk | HomeProjectCard::RadeonCity | HomeProjectCard::Clancy) {
                                 if let Err(err) = sync_managed_game_path(&mut record, self.config.game_root_dir.as_deref()) {
                                     self.error_dialog = Some(format!("RA-ENGINE-GAME-002\n{err:#}"));
                                 }
@@ -4460,7 +4496,7 @@ impl RunnerAutoApp {
                             }
                             self.config.external_engine_installations.push(record.clone());
                             dedupe_external_engine_installations(&mut self.config.external_engine_installations, Some(&record.path));
-                            if matches!(record.project, HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity | HomeProjectCard::MiniXs | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe) {
+                            if matches!(record.project, HomeProjectCard::LarpMoreBetter | HomeProjectCard::VictoryBogdy | HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity | HomeProjectCard::MiniXs | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd | HomeProjectCard::Jaxe) {
                                 self.config.active_engine_path = Some(record.path.clone());
                                 self.config.active_id = None;
                                 self.selected_home_project = record.project;
@@ -4515,7 +4551,8 @@ impl RunnerAutoApp {
                             self.pipeline_log_offsets.clear();
                             self.pipeline_completion_notified = false;
                             self.pipeline_check_at = Instant::now();
-                            self.status = i18n::ui_message(self.locale, "{project} started directly via {runtime}.", &[("project", project.label()), ("runtime", &runtime_name)]);
+                            let success = i18n::ui_message(self.locale, "{project} started directly via {runtime}.", &[("project", project.label()), ("runtime", &runtime_name)]);
+                            self.status = success;
                             self.notifications.push(NotificationKind::Success, i18n::ui_message(self.locale, "{project} started directly via {runtime}.", &[("project", project.label()), ("runtime", &runtime_name)]));
                             self.minimize_after_game_launch = self.config.minimize_on_game_start;
                             self.retry_action = None;
@@ -4548,6 +4585,8 @@ impl RunnerAutoApp {
                                 HomeProjectCard::Jaxe => ("RA-JAXE-PLAY-002", "O JAXE CLI não conseguiu iniciar o executável informado. Confira se a GPU AMD é RX 6000+, se a release está atualizada e consulte o log de inicialização."),
                                 HomeProjectCard::ProjectKovak => ("RA-KOVAK-PLAY-004", "Não foi possível iniciar kovak.exe diretamente. Confira a integridade do pacote e os arquivos companions do runtime."),
                                 HomeProjectCard::Shadder => ("RA-SHADDER-PLAY-004", "Não foi possível iniciar SHADDER (v10/v11). Confira os arquivos do runtime da release oficial."),
+                                HomeProjectCard::LarpMoreBetter => ("RA-LMB-PLAY-001", hint.as_str()),
+                                HomeProjectCard::VictoryBogdy => ("RA-VICTORY-PLAY-001", hint.as_str()),
                                 _ => ("RA-MINIXS-PLAY-002", "O MiniXS CLI não conseguiu iniciar o jogo. Confira a Pasta do Game, os runtimes e o log de inicialização."),
                             };
                             self.error_dialog = Some(format!("{}\n{}\n\n{}", code, detail, error));
@@ -4965,7 +5004,7 @@ impl RunnerAutoApp {
             (Screen::Home, self.tr("Início", "Home", "Inicio"), Icon::Home),
             (Screen::Installed, i18n::installation_text(self.locale, "navigation.installed"), Icon::Gamepad),
             (Screen::Benchmarks, i18n::installation_text(self.locale, "navigation.benchmarks"), Icon::Benchmarks),
-            (Screen::Settings, self.tr("Preferências", "Preferences", "Preferencias"), Icon::Appearance),
+            (Screen::Settings, self.tr("Preferências", "Preferences", "Preferencias"), Icon::Gear),
         ] {
             let active = self.screen == screen || (screen == Screen::Installed && self.screen == Screen::GameSettings);
             let tab = if compact {
@@ -5045,9 +5084,8 @@ impl RunnerAutoApp {
         } else {
             self.active_installation_index().and_then(|i| self.config.installations.get(i)).cloned()
         };
-        let managed_external = matches!(selected_external_project, Some(HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity | HomeProjectCard::MiniXs | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd));
-        let jaxe_selected = selected_external_project == Some(HomeProjectCard::Jaxe);
-        let direct_exe_engine_selected = jaxe_selected;
+        let managed_external = matches!(selected_external_project, Some(HomeProjectCard::LarpMoreBetter | HomeProjectCard::VictoryBogdy | HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity | HomeProjectCard::MiniXs | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd));
+        let direct_exe_engine_selected = selected_external_project == Some(HomeProjectCard::Jaxe);
         let launch_supported = selected_external_project
             .map(HomeProjectCard::has_play_integration)
             .unwrap_or_else(|| self.screen != Screen::Home || self.selected_home_project.has_play_integration());
@@ -5076,7 +5114,7 @@ impl RunnerAutoApp {
         let play_kind = if ready { BtnKind::Success } else { BtnKind::Primary };
         let play_enabled = installed && !self.working && launch_supported && selected_external_project.map_or(true, |project| self.external_engine_supported(project));
         let play_response = style::header_play(ui, &pal, self.tr("Jogar", "Play Game", "Jugar"), play_kind, Icon::Play, play_enabled);
-        style::glow::button_border(ui, &play_response, play_response.rect.height() * 0.5, pal.success);
+        if play_enabled { style::glow::button_border(ui, &play_response, play_response.rect.height() * 0.5, pal.success); }
         if play_response.on_hover_text(if !launch_supported {
                 self.tr("A integração de execução do VODKA ainda não está disponível. O botão permanecerá desabilitado.", "VODKA launch integration is not available yet. The button will remain disabled.", "La integración de inicio de VODKA aún no está disponible. El botón permanecerá deshabilitado.")
             } else if managed_external && !ready {
@@ -5086,17 +5124,11 @@ impl RunnerAutoApp {
             } else if selected_external_project == Some(HomeProjectCard::SherexAmd) {
                 self.tr("Executa JOGAR-sem-launcher.cmd com a Pasta do Game configurada.", "Runs JOGAR-sem-launcher.cmd with the configured game folder.", "Ejecuta JOGAR-sem-launcher.cmd con la carpeta del juego configurada.")
             } else if direct_exe_engine_selected && selected_external_record.as_ref().and_then(|r| r.game_executable.as_ref()).is_none() {
-                if jaxe_selected {
                     self.tr("Configure o executável do jogo em Instalados para iniciar diretamente pelo JAXE CLI.", "Set the game executable in Installed to launch directly through JAXE CLI.", "Configura el ejecutable del juego en Instalados para iniciar directamente con JAXE CLI.")
-                } else {
-                    self.tr("Configure o executável do jogo em Instalados para iniciar pelo CLI JAXE.", "Set the game executable in Installed to launch through the JAXE CLI.", "Configura el ejecutable del juego en Instalados para iniciar con CLI JAXE.")
-                }
+
             } else if direct_exe_engine_selected {
-                if jaxe_selected {
                     self.tr("Inicia o executável do jogo pelo JAXE CLI, sem abrir o launcher gráfico.", "Starts the game executable through JAXE CLI without opening the graphical launcher.", "Inicia el ejecutable del juego mediante JAXE CLI sin abrir el launcher gráfico.")
-                } else {
-                    self.tr("Inicia o executável do jogo pelo CLI JAXE sem abrir uma janela de launcher.", "Starts the game executable through the JAXE CLI without opening a launcher window.", "Inicia el ejecutable del juego mediante CLI JAXE sin abrir una ventana de launcher.")
-                }
+
             } else if external_engine_selected && !managed_external {
                 self.tr("A integração de execução deste motor ainda não está disponível.", "Launch integration for this engine is not available yet.", "La integración de ejecución de este motor aún no está disponible.")
             } else {
@@ -5110,7 +5142,8 @@ impl RunnerAutoApp {
             // The external launch adapter resolves by project and detected GPU. Never edit
             // a different installation than the one the adapter would actually start.
             let same = self.external_engine_installation(record.project).is_some_and(|r| r.path == record.path);
-            if same && self.external_engine_supported(record.project) {
+            if same && self.external_engine_supported(record.project)
+            {
                 performance_profiles::Target::external(&self.config.install_root, record, self.caps_for(external_engine_record_gpu(record).unwrap_or(self.gpu.vendor))).ok()
             } else { None }
         } else {
@@ -5126,7 +5159,14 @@ impl RunnerAutoApp {
             self.start_kofi_open();
         }
         let label = self.notification_button_label();
-        if style::icon_button_sized(ui, &pal, Icon::Bell, &label, true, style::TAB_ICON_SIZE).clicked() {
+        let bell = style::icon_button_sized(ui, &pal, Icon::Bell, &label, true, style::TAB_ICON_SIZE);
+        if let Some((kind, update)) = self.notifications.badge() {
+            use notifications::NotificationKind as K;
+            let color = match kind { K::Error => pal.accent, K::Warning => pal.warning, _ if update => pal.link, _ => pal.success };
+            let at = bell.rect.center() + egui::vec2(8.0, -8.0);
+            ui.painter().circle(at, 4.5, color, egui::Stroke::new(2.0_f32, pal.bg));
+        }
+        if bell.clicked() {
             self.show_notifications = !self.show_notifications;
             self.notifications.mark_read();
         }
@@ -5192,7 +5232,7 @@ impl RunnerAutoApp {
 
     /// Botão Jogar + seletor de modo de desempenho.
     fn play_controls_width(&self, _ui: &mut egui::Ui) -> f32 {
-        style::SELECT_WIDTH_HEADER + 8. + 122.
+        style::SELECT_WIDTH_HEADER + 8. + 130.
     }
 
     fn measure_brand_text(ui: &mut egui::Ui, text: &str, size: f32) -> f32 {
@@ -5275,21 +5315,54 @@ impl RunnerAutoApp {
     }
 
     /// Wide cover for the installed panel: the textless motif, whole and centred.
-    fn hero_art(&mut self, ui: &egui::Ui, rect: egui::Rect, card: HomeProjectCard, light: f32) {
-        let id = egui::Id::new(("installed-hero-art", card));
+    fn hero_art(&mut self, ui: &egui::Ui, rect: egui::Rect, card: HomeProjectCard) {
+        let pal = self.pal;
+        let id = egui::Id::new(("installed-hero-art", card, pal.dark));
         let texture = ui.data(|d| d.get_temp::<egui::TextureHandle>(id)).unwrap_or_else(|| {
-            let art = new_ports::hero_art_image(card);
-            let texture = ui.ctx().load_texture(format!("hero-{card:?}"), art, egui::TextureOptions::LINEAR);
+            let mut art = new_ports::hero_art_image(card);
+            // The source artwork has a dark matte. Keep the established dark-theme
+            // blend, but never convert artwork brightness to alpha in the light theme:
+            // doing so fades metallic details and turns the highlights nearly white.
+            if pal.dark {
+                for pixel in &mut art.pixels {
+                    let [r, g, b, a] = pixel.to_srgba_unmultiplied();
+                    let peak = r.max(g).max(b) as f32;
+                    let opacity = ((peak - 18.) / 76.).clamp(0., 1.);
+                    *pixel = egui::Color32::from_rgba_unmultiplied(r, g, b, (a as f32 * opacity) as u8);
+                }
+            }
+            let texture = ui.ctx().load_texture(format!("hero-{card:?}-{}", pal.dark), art, egui::TextureOptions::LINEAR);
             ui.data_mut(|d| d.insert_temp(id, texture.clone()));
             texture
         });
         let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
-        let tint = egui::Color32::from_gray((255.0 * light) as u8);
-        let fill = egui::Color32::from_rgb(13, 17, 16).gamma_multiply(light);
-        painter.rect_filled(rect, 0.0, egui::Color32::from_rgb(fill.r(), fill.g(), fill.b()));
-        let size = texture.size_vec2() * (rect.height() / texture.size_vec2().y);
-        let art = egui::Rect::from_center_size(rect.center(), size);
+        painter.rect_filled(rect, 0., pal.surface);
+        let size = texture.size_vec2();
+
+        // In the light theme, give each original, unmodified artwork a compact
+        // dark display stage. The rest of the details panel and all its text remain
+        // on the normal light surface, preserving the existing text contrast.
+        let light_stage = !pal.dark;
+        let scale = if light_stage {
+            ((rect.height() - 22.).max(1.) / size.y).min(rect.width() * 0.56 / size.x)
+        } else {
+            (rect.height() / size.y).min(rect.width() * 0.56 / size.x)
+        };
+        let art = egui::Rect::from_center_size(
+            egui::pos2(rect.right() - rect.width() * 0.27, rect.center().y),
+            size * scale,
+        );
+        if light_stage {
+            let stage = art.expand(9.).intersect(rect);
+            painter.rect_filled(stage, egui::Rounding::same(13.), egui::Color32::from_rgb(13, 18, 16));
+            painter.rect_stroke(
+                stage,
+                egui::Rounding::same(13.),
+                egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(48, 63, 54)),
+            );
+        }
         let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
+        let tint = if pal.dark { egui::Color32::from_gray(220) } else { egui::Color32::WHITE };
         painter.image(texture.id(), art, uv, tint);
     }
 
@@ -5513,8 +5586,8 @@ impl RunnerAutoApp {
             HomeProjectCard::PengVIn => (Color32::from_rgb(190,21,52), Color32::WHITE),
             HomeProjectCard::LarpCity => (Color32::from_rgb(85, 48, 196), Color32::WHITE),
             HomeProjectCard::LarpZero | HomeProjectCard::LarpNeo | HomeProjectCard::Vodka => (Color32::from_rgb(232, 147, 10), dark_ink),
-            HomeProjectCard::LarpAmd | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd => (Color32::from_rgb(37, 196, 90), dark_ink),
-            HomeProjectCard::MiniXs => (Color32::from_rgb(10, 124, 204), Color32::WHITE),
+            HomeProjectCard::LarpAmd | HomeProjectCard::VodkaRdna | HomeProjectCard::SherexAmd | HomeProjectCard::LarpMoreBetter => (Color32::from_rgb(37, 196, 90), dark_ink),
+            HomeProjectCard::MiniXs | HomeProjectCard::VictoryBogdy => (Color32::from_rgb(10, 124, 204), Color32::WHITE),
             HomeProjectCard::Jaxe => (Color32::from_rgb(205, 70, 45), Color32::WHITE),
             HomeProjectCard::RadeonCity => (Color32::from_rgb(170, 45, 45), Color32::WHITE),
             HomeProjectCard::StivenLvdk => (style::STIVEN_PINK, dark_ink),
@@ -6417,6 +6490,9 @@ impl RunnerAutoApp {
     }
 
     fn draw_home(&mut self, ui: &mut egui::Ui) {
+        // Home cards are a mixture of CardFrame and manually painted carousel cards.
+        // Register the page as a glow group so Multi Card Glow Hover receives pointer state.
+        style::glow::update_group(ui.ctx(), ui.clip_rect(), ui.layer_id());
         #[cfg(target_os="linux")]
         if self.config.platform == TargetOs::Linux && !self.filtered_home_projects().contains(&self.selected_home_project) {
             self.select_home_project(HomeProjectCard::PengVIn);
@@ -6650,7 +6726,7 @@ impl RunnerAutoApp {
                         kind: "engine-config".to_string(), settings: self.config.vodka_preset,
                     })?,
                     HomeProjectCard::ProjectKovak | HomeProjectCard::Shadder => self.capture_native_preset(record)?,
-                    HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => new_ports::capture(&self.config.install_root, record, self.config.engine_console(record.project))?,
+                    HomeProjectCard::LarpMoreBetter | HomeProjectCard::VictoryBogdy | HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => new_ports::capture(&self.config.install_root, record, self.config.engine_console(record.project))?,
                     HomeProjectCard::VodkaRdna => serde_json::to_value(rdna_preset::Portable::capture(
                         &external_quick::settings_path(&self.config.install_root,record,GpuVendor::Amd)?,
                         self.config.vodka_rdna_preset, record.path.join("nr/vodka_nr.dll").is_file())?)?,
@@ -6749,7 +6825,7 @@ impl RunnerAutoApp {
                 }
                 match record.project {
                     HomeProjectCard::ProjectKovak | HomeProjectCard::Shadder => { self.validate_native_preset(record, &document.payload)?; }
-                    HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => {
+                    HomeProjectCard::LarpMoreBetter | HomeProjectCard::VictoryBogdy | HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => {
                         new_ports::decode(record.project, document.payload.clone())?.validate_gpu(record.project, self.caps_for(external_engine_record_gpu(record).unwrap_or(self.gpu.vendor)))?;
                     }
                     HomeProjectCard::VodkaRdna => {
@@ -6861,7 +6937,7 @@ impl RunnerAutoApp {
                         self.config.vodka_preset = payload.settings;
                     }
                     HomeProjectCard::ProjectKovak | HomeProjectCard::Shadder => { self.apply_native_preset(&record, &document.payload, persist_config.then_some(save_config_checked))?; }
-                    HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => {
+                    HomeProjectCard::LarpMoreBetter | HomeProjectCard::VictoryBogdy | HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => {
                         let mode = new_ports::apply(&self.config.install_root, &record, document.payload.clone())?;
                         self.config.set_engine_console(record.project, mode);
                     }
@@ -7205,7 +7281,7 @@ impl RunnerAutoApp {
                             entry.name
                         );
                     }
-                    if preset.payload.get("advanced").is_some()||matches!(entry.id.as_str(),"Stiven0101/StivenLVDK"|"ka1qux/clancy-larp"|"motatech2009/radeoncity")||preset.payload["kind"]=="vodka-rdna" {
+                    if preset.payload.get("advanced").is_some()||matches!(entry.id.as_str(),"larp-more-better/larp-more-better"|"rad:zAcnoYcDAjaT2pVwiEwrtdHZ2DRk"|"Stiven0101/StivenLVDK"|"ka1qux/clancy-larp"|"motatech2009/radeoncity")||preset.payload["kind"]=="vodka-rdna" {
                         operations.push((target.clone(),preset));
                         continue;
                     }
@@ -7258,7 +7334,7 @@ impl RunnerAutoApp {
                         self.validate_native_preset(record,data)?
                     }else if matches!(record.project,HomeProjectCard::ProjectKovak|HomeProjectCard::Shadder){
                         self.validate_native_preset(record,&document.payload)?
-                    }else if matches!(record.project,HomeProjectCard::SherexAmd|HomeProjectCard::StivenLvdk | HomeProjectCard::RadeonCity|HomeProjectCard::Clancy|HomeProjectCard::VodkaRdna){
+                    }else if matches!(record.project,HomeProjectCard::SherexAmd|HomeProjectCard::LarpMoreBetter | HomeProjectCard::VictoryBogdy | HomeProjectCard::StivenLvdk | HomeProjectCard::RadeonCity|HomeProjectCard::Clancy|HomeProjectCard::VodkaRdna){
                         external_quick::settings_path(&self.config.install_root,record,self.gpu.vendor)?
                     }else{continue;};
                     let sidecar=match record.project {
@@ -7394,7 +7470,7 @@ impl RunnerAutoApp {
         let Some(record) = self.external_settings_record.clone() else { return };
         let Some(target) = self.external_editor_target(ui, slot, &record, &path) else { return };
         let pal = self.pal;
-        let project = match engine { "StivenLVDK"=>HomeProjectCard::StivenLvdk, "Clancy" => HomeProjectCard::Clancy, "Radeon City" => HomeProjectCard::RadeonCity, "JAXE" => HomeProjectCard::Jaxe, "MiniXS" => HomeProjectCard::MiniXs, "KOVAK" => HomeProjectCard::ProjectKovak, "SHADDER" => HomeProjectCard::Shadder, _ => HomeProjectCard::SherexAmd };
+        let project = match engine { "Larp More Better"=>HomeProjectCard::LarpMoreBetter, "Victory Bogdy"=>HomeProjectCard::VictoryBogdy, "StivenLVDK"=>HomeProjectCard::StivenLvdk, "Clancy" => HomeProjectCard::Clancy, "Radeon City" => HomeProjectCard::RadeonCity, "JAXE" => HomeProjectCard::Jaxe, "MiniXS" => HomeProjectCard::MiniXs, "KOVAK" => HomeProjectCard::ProjectKovak, "SHADDER" => HomeProjectCard::Shadder, _ => HomeProjectCard::SherexAmd };
         let gpu = self.external_settings_record.as_ref().and_then(external_engine_record_gpu).unwrap_or(self.gpu.vendor);
         let caps = self.caps_for(gpu);
         let groups: Vec<String> = native_catalog::GROUPS.iter().map(|name| self.tr_source(name)).collect();
@@ -7698,14 +7774,14 @@ impl RunnerAutoApp {
                     self.draw_minixs_native_settings(ui, slot, &record);
                 } else {
                     let entries = match record.project {
-                        HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => new_ports::entries(record.project),
+                        HomeProjectCard::LarpMoreBetter | HomeProjectCard::VictoryBogdy | HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => new_ports::entries(record.project),
                         HomeProjectCard::ProjectKovak => kovak_catalog::entries(),
                         HomeProjectCard::Shadder => shadder_catalog::entries(),
                         HomeProjectCard::SherexAmd => sherex_catalog::entries(),
                         _ => Vec::new(),
                     };
                     match external_quick::settings_path(&self.config.install_root, &record, self.gpu.vendor) {
-                        Ok(path) => self.draw_shared_native_settings(ui, slot, match record.project { HomeProjectCard::StivenLvdk=>"StivenLVDK", HomeProjectCard::Clancy => "Clancy", HomeProjectCard::RadeonCity => "Radeon City", HomeProjectCard::ProjectKovak => "KOVAK", HomeProjectCard::Shadder => "SHADDER", _ => "Sherex AMD" }, path, entries),
+                        Ok(path) => self.draw_shared_native_settings(ui, slot, match record.project { HomeProjectCard::LarpMoreBetter=>"Larp More Better", HomeProjectCard::VictoryBogdy=>"Victory Bogdy", HomeProjectCard::StivenLvdk=>"StivenLVDK", HomeProjectCard::Clancy => "Clancy", HomeProjectCard::RadeonCity => "Radeon City", HomeProjectCard::ProjectKovak => "KOVAK", HomeProjectCard::Shadder => "SHADDER", _ => "Sherex AMD" }, path, entries),
                         Err(error) => { ui.label(format!("{error:#}")); }
                     }
                 }
@@ -8440,7 +8516,7 @@ impl RunnerAutoApp {
                 Margin::same(style::SP_LG)
             };
             if this.preferences_tab == PreferencesTab::About {
-                Frame::none()
+                style::card_frame(&pal)
                     .fill(pal.about_background())
                     .stroke(Stroke::new(style::STROKE_HAIRLINE, pal.border))
                     .rounding(Rounding::same(style::RADIUS_CARD))
@@ -10604,6 +10680,12 @@ fn about_legal_card(
 }
 
 impl eframe::App for RunnerAutoApp {
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        // Native client gutters must match the theme, even before the first panel is painted.
+        let c = self.pal.bg;
+        [c.r() as f32 / 255., c.g() as f32 / 255., c.b() as f32 / 255., 1.]
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         #[cfg(target_os="linux")]
         self.poll_pengvin(ctx);
@@ -11089,7 +11171,7 @@ impl eframe::App for RunnerAutoApp {
         if self.screen!=Screen::Installed {self.library_selected.clear();}
         let content_margin = if self.screen==Screen::Installed {0.}else if self.screen == Screen::Home { style::HOME_GALLERY_PAGE_MARGIN } else { horizontal_margin };
         egui::CentralPanel::default()
-            .frame(if matches!(self.screen,Screen::Installed|Screen::Benchmarks) {Frame::none().fill(style::installed::BG)}else{Frame { fill: panel_fill, inner_margin: Margin { left: content_margin, right: 4.0, top: 8.0, bottom: 0.0 }, ..Default::default() }})
+            .frame(if matches!(self.screen,Screen::Installed|Screen::Benchmarks) {Frame::none().fill(style::installed::BG())}else{Frame { fill: panel_fill, inner_margin: Margin { left: content_margin, right: 4.0, top: 8.0, bottom: 0.0 }, ..Default::default() }})
             .show(ctx, |ui| {
                 if guide { ui.disable(); }
                 let render_content = |ui: &mut egui::Ui, this: &mut RunnerAutoApp| {
@@ -11310,12 +11392,22 @@ fn cpu_supports_avx2() -> bool {
     { false }
 }
 
+fn cpu_supports_bmi2_fma() -> bool {
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    { std::is_x86_feature_detected!("bmi2") && std::is_x86_feature_detected!("fma") }
+    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+    { false }
+}
+
 fn external_engine_is_compatible(project: HomeProjectCard, platform: TargetOs, gpu: GpuVendor, avx2: bool) -> bool {
     if (platform == TargetOs::Linux && !PROTON_PORTS.contains(&project)) || !project_registry::supports_gpu(project, gpu) {
         return false;
     }
-    // O VODKA depende de AVX2; os demais projetos não recebem essa restrição adicional.
     if matches!(project, HomeProjectCard::Vodka | HomeProjectCard::VodkaRdna) && !avx2 {
+        return false;
+    }
+    // Both upstream runtimes document AVX2; Victory Bogdy also requires BMI2 and FMA.
+    if matches!(project, HomeProjectCard::LarpMoreBetter | HomeProjectCard::VictoryBogdy) && (!avx2 || !cpu_supports_bmi2_fma()) {
         return false;
     }
     true
@@ -11418,7 +11510,7 @@ fn normalize_external_engine_installation(record: &mut ExternalEngineInstallatio
 
     // Prefere o runtime de execução direta do registro. Isso migra manifests antigos
     // que apontavam para kovak-launcher.exe / Shadder.exe sem iniciar esses arquivos.
-    let executable = if record.project==HomeProjectCard::StivenLvdk {
+    let executable = if matches!(record.project,HomeProjectCard::LarpMoreBetter|HomeProjectCard::VictoryBogdy){direct_ports::runtime(record.project,&install_path).ok()} else if record.project==HomeProjectCard::StivenLvdk {
         Some(integrations::stiven::core(&install_path,gpu))
     } else { WalkDir::new(&install_path).max_depth(12).into_iter().filter_map(|item| item.ok())
         .find(|item| item.file_type().is_file()
@@ -11447,6 +11539,7 @@ fn external_engine_installation_files_exist(record: &ExternalEngineInstallation)
     // Executável deve pertencer à pasta da instalação, não ser um caminho externo reaproveitado.
     if !record.executable.starts_with(&record.path) { return false; }
     match record.project {
+        HomeProjectCard::LarpMoreBetter|HomeProjectCard::VictoryBogdy => direct_ports::program(record.project).is_some_and(|p|record.path.join(p)==record.executable),
         HomeProjectCard::StivenLvdk => record.gpu.is_some_and(|gpu| integrations::stiven::core(&record.path,gpu)==record.executable),
         HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => new_ports::layout(record.project,&record.path).is_ok_and(|path| path == record.executable),
         HomeProjectCard::ProjectKovak => record.executable.file_name()
@@ -11728,6 +11821,27 @@ fn install_step(tx: &Sender<WorkerEvent>, stage: InstallStage, done: bool) {
     let _ = tx.send(WorkerEvent::InstallStep(stage, done));
 }
 
+/// Hashes publicados pelos próprios upstreams para os artefatos integrados nesta versão.
+/// O pin evita aceitar um launcher substituído mesmo quando a API não entrega digest.
+fn pinned_upstream_asset_sha256(project: HomeProjectCard, tag: &str, asset_name: &str) -> Option<&'static str> {
+    let normalized_name = asset_name.to_ascii_lowercase();
+    match (project, tag, normalized_name.as_str()) {
+        (HomeProjectCard::LarpMoreBetter, "v0.8.1", "larpmorebetter-0.8.1.zip") =>
+            Some("4366518eda1362ad040477a591da75699098dbb70355e000490974cc29d7c724"),
+        (HomeProjectCard::VictoryBogdy, "v3.1.0", direct_ports::VICTORY) =>
+            Some(direct_ports::HASH),
+        _ => None,
+    }
+}
+
+fn validate_pe_executable(path: &Path, label: &str) -> Result<()> {
+    let mut file = File::open(path).with_context(|| format!("Não foi possível abrir {label}."))?;
+    let mut signature = [0u8; 2];
+    file.read_exact(&mut signature).with_context(|| format!("{label} está vazio ou truncado."))?;
+    anyhow::ensure!(&signature == b"MZ", "{label} não possui assinatura PE/Windows válida.");
+    Ok(())
+}
+
 fn install_external_engine_package(project: HomeProjectCard, source: &Path, root: &Path, gpu: GpuVendor, release: Option<&str>, tx: &Sender<WorkerEvent>) -> Result<ExternalEngineInstallation> {
     use std::io::Read;
 
@@ -11737,14 +11851,16 @@ fn install_external_engine_package(project: HomeProjectCard, source: &Path, root
     #[cfg(target_os="linux")]
     if PROTON_PORTS.contains(&project) {storage_layout::linux_group(root,external_engine_gpu_group(project,gpu)?)?;}
     let install_parent = external_engine_install_parent(root, project, gpu)?;
-    fs::create_dir_all(&install_parent)?;
+    let direct = matches!(project,HomeProjectCard::LarpMoreBetter | HomeProjectCard::VictoryBogdy);
+    let group_parent=if direct {install_parent.parent().context("RA-PORT")?} else {install_parent.as_path()};
+    fs::create_dir_all(group_parent)?;
     #[cfg(all(target_os="linux",not(test)))]
     {
         proton::setup::install_latest(tx)?;
         proton::prepare(project,tx)?;
     }
     let installed_at = Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
-    let destination = tempfile::Builder::new().prefix(".runnerauto-stage-").tempdir_in(&install_parent)?.keep();
+    let destination = tempfile::Builder::new().prefix(".runnerauto-stage-").tempdir_in(group_parent)?.keep();
     let pending = PendingEngineDirectory::new(destination.clone());
 
     install_step(tx, InstallStage::EngineFiles, false);
@@ -11848,6 +11964,14 @@ fn install_external_engine_package(project: HomeProjectCard, source: &Path, root
             if &signature != b"MZ" { bail!("SHADDER (v10/v11) não possui assinatura PE/Windows válida."); }
             runtime
         }
+        HomeProjectCard::LarpMoreBetter | HomeProjectCard::VictoryBogdy => {
+            let name=source.file_name().and_then(|s|s.to_str()).context("RA-PORT")?;
+            let tag=if project==HomeProjectCard::VictoryBogdy {"v3.1.0"}else{"v0.8.1"};
+            let pin=pinned_upstream_asset_sha256(project,tag,name).context("RA-PORT-PACKAGE")?;
+            anyhow::ensure!(sha256_file(source)?==pin,"RA-INTEGRITY-FAILED · {name}");
+            extract_zip_safe(source,&destination)?;
+            direct_ports::runtime(project,&destination)?
+        }
         _ => bail!("Projeto inválido para instalação standalone."),
     };
 
@@ -11865,6 +11989,17 @@ fn install_external_engine_package(project: HomeProjectCard, source: &Path, root
     install_step(tx, InstallStage::EngineFiles, true);
     #[cfg(not(test))]
     integrations::runtimes::prepare(project, &executable, gpu, &storage_layout::engine_dir(root, "logs", &record, gpu), root, Some(tx))?;
+    if !direct { pending.commit(); return Ok(record); }
+    let relative=record.executable.strip_prefix(&destination)?.to_owned();
+    let mut record=record;
+    record.path=install_parent.join(destination.file_name().context("RA-PORT")?);
+    record.executable=record.path.join(relative);
+    let created=!install_parent.exists();
+    fs::create_dir_all(&install_parent)?;
+    if let Err(error)=fs::rename(&destination,&record.path){
+        if created {let _=fs::remove_dir(&install_parent);}
+        return Err(error.into());
+    }
     pending.commit();
     Ok(record)
 }
@@ -11974,6 +12109,12 @@ fn uninstall_external_engine_installation(record: &ExternalEngineInstallation, r
 }
 
 fn engine_release_supported_for_gpu(project: HomeProjectCard, gpu: GpuVendor, release: &GithubRelease) -> bool {
+    if project == HomeProjectCard::LarpMoreBetter {
+        return gpu != GpuVendor::Unknown && !release.prerelease && release.tag_name == "v0.8.1";
+    }
+    if project == HomeProjectCard::VictoryBogdy {
+        return gpu == GpuVendor::Amd && !release.prerelease && release.tag_name == "v3.1.0";
+    }
     if project==HomeProjectCard::StivenLvdk {
         return project_registry::supports_gpu(project,gpu) && release_version_triplet(&release.tag_name).is_some_and(|v|v>=(3,9,0));
     }
@@ -12103,7 +12244,7 @@ fn download_and_install_engine(
     }
     let target = folder.join(&asset.name);
     install_step(tx, InstallStage::Download, false);
-    if let Err(primary_error) = download_asset(&asset, &target, tx) {
+    if project==HomeProjectCard::VictoryBogdy { direct_ports::download(&target,tx)?; } else if let Err(primary_error) = download_asset(&asset, &target, tx) {
         if primary_error.to_string().starts_with("RA-INTEGRITY-FAILED") || declared_sha256(&asset).is_err(){return Err(primary_error)}
         let client = release_client()?;
         let mut errors = vec![format!("{}: {primary_error:#}", asset.browser_download_url)];
@@ -12130,7 +12271,7 @@ fn download_and_install_engine(
     install_step(tx, InstallStage::Download, true);
     let mut checksum_sources = release.assets.clone();
     checksum_sources.extend(effective_release.assets.iter().cloned());
-    let verified_sha256 = match verify_release_asset_sha256(&asset, &checksum_sources, &target, &folder, auto_sha256, tx) {
+    let mut verified_sha256 = match verify_release_asset_sha256(&asset, &checksum_sources, &target, &folder, auto_sha256, tx) {
         Ok(hash) => hash,
         Err(error) => {
             // Um pacote com hash divergente não deve permanecer como download utilizável.
@@ -12138,7 +12279,21 @@ fn download_and_install_engine(
             return Err(error);
         }
     };
+    if let Some(pinned) = pinned_upstream_asset_sha256(project, &effective_release.tag_name, &asset.name) {
+        let actual = sha256_file(&target)?;
+        if actual != pinned {
+            let _ = fs::remove_file(&target);
+            bail!("RA-INTEGRITY-FAILED\nO SHA-256 do artefato publicado não corresponde ao hash fixado pelo RunnerAuto.\nPacote: {}\nSHA-256 oficial: {}\nSHA-256 calculado: {}", asset.name, pinned, actual);
+        }
+        if let Some(api_hash) = verified_sha256.as_ref() {
+            anyhow::ensure!(api_hash == &actual, "RA-SHA256-CONFLICT · {}", asset.name);
+        }
+        verified_sha256 = Some(actual);
+        let _ = tx.send(WorkerEvent::ChecksumNotice("SHA-256 verified for {file}.", asset.name.to_owned(), String::new(), false));
+    }
     if verified_sha256.is_some() { install_step(tx, InstallStage::Integrity, true); }
+    let parent = external_engine_install_parent(root,project,gpu)?;
+    let _cleanup = direct_ports::EmptyParent::new(&parent);
     let mut record = install_external_engine_package(project, &target, root, gpu, Some(&effective_release.tag_name), tx)?;
     let pending = PendingEngineDirectory::new(record.path.clone());
     if project == HomeProjectCard::MiniXs { ensure_minixs_runtime(&record, tx)?; }
@@ -12228,14 +12383,14 @@ fn migrate_legacy_port_layout(
     migrate_engine_container_children(&legacy_engines, &ports_root, detected_gpu, &mut remaps)?;
 
     // Migra o layout anterior ports/<motor>/<versão> para ports/<GPU>/<motor>/<versão>.
-    for engine_root in [ports_root.join("MiniXS"), ports_root.join("VODKA"), ports_root.join("VODKA-RDNA"), ports_root.join("Sherex-AMD"), ports_root.join("JAXE"), ports_root.join("Project-Kovak"), ports_root.join("SHADDER")] {
+    for engine_root in [ports_root.join("MiniXS"), ports_root.join("VODKA"), ports_root.join("VODKA-RDNA"), ports_root.join("Sherex-AMD"), ports_root.join("JAXE"), ports_root.join("Project-Kovak"), ports_root.join("SHADDER"), ports_root.join("LarpMoreBetter"), ports_root.join("Victory-Bogdy")] {
         migrate_one_engine_container(&engine_root, &ports_root, detected_gpu, &mut remaps)?;
     }
 
     // Organiza downloads CLI antigos que ainda não possuíam a categoria de GPU.
     let old_download_ports = root.join("Download").join("ports");
     if old_download_ports.is_dir() {
-        for (slug, project) in [("MiniXS", HomeProjectCard::MiniXs), ("VODKA", HomeProjectCard::Vodka), ("VODKA-RDNA", HomeProjectCard::VodkaRdna), ("Sherex-AMD", HomeProjectCard::SherexAmd), ("JAXE", HomeProjectCard::Jaxe), ("Project-Kovak", HomeProjectCard::ProjectKovak), ("SHADDER", HomeProjectCard::Shadder)] {
+        for (slug, project) in [("MiniXS", HomeProjectCard::MiniXs), ("VODKA", HomeProjectCard::Vodka), ("VODKA-RDNA", HomeProjectCard::VodkaRdna), ("Sherex-AMD", HomeProjectCard::SherexAmd), ("JAXE", HomeProjectCard::Jaxe), ("Project-Kovak", HomeProjectCard::ProjectKovak), ("SHADDER", HomeProjectCard::Shadder), ("LarpMoreBetter", HomeProjectCard::LarpMoreBetter), ("Victory-Bogdy", HomeProjectCard::VictoryBogdy)] {
             let old = old_download_ports.join(slug);
             if !old.is_dir() { continue; }
             let gpu = match project {
@@ -12625,11 +12780,13 @@ fn load_config() -> UserConfig {
             });
             // Do not write defaults or a recovered backup automatically: preserve evidence
             // of the original failure for manual recovery.
-            let Some(config) = recovered else { return UserConfig::default(); };
+            let Some(mut config) = recovered else { return UserConfig::default(); };
+            apply_console_default(&mut config);
             eprintln!("RunnerAuto: configuração recuperada de backup; arquivo principal preservado.");
             return config;
         }
     };
+    let migrated_console = !config.console_default_applied;
     apply_console_default(&mut config);
     let previous_count = config.external_engine_installations.len();
     let stale_paths: HashSet<PathBuf> = config.external_engine_installations.iter()
@@ -12639,7 +12796,7 @@ fn load_config() -> UserConfig {
     if config.active_engine_path.as_ref().map(|path| stale_paths.contains(path)).unwrap_or(false) {
         config.active_engine_path = None;
     }
-    if config.external_engine_installations.len() != previous_count {
+    if migrated_console || config.external_engine_installations.len() != previous_count {
         save_config(&config);
     }
     config
@@ -12678,7 +12835,7 @@ fn factory_config_keeps_projects_and_forces_the_wizard() {
     assert_eq!(new.pengvin.executable, old.pengvin.executable);
 }
 
-fn console_default() -> bool { !cfg!(target_os="linux") }
+fn console_default() -> bool { false }
 
 fn apply_console_default(config: &mut UserConfig) {
     if !config.console_default_applied {
@@ -12890,7 +13047,8 @@ fn fetch_repo_catalog(repo: &str, eligible: &impl Fn(&GithubRelease) -> bool, mi
     if mirror_first && !mirror_only { endpoints.push((&github_url, true)); }
     for (endpoint, github) in endpoints {
         match fetch_paginated_releases(&client, endpoint, github) {
-            Ok((releases, warning)) => {
+            Ok((mut releases, warning)) => {
+                if repo=="victory-bogdy/victory-bogdy" {direct_ports::catalog(&mut releases);}
                 merge_release_catalog(&mut all, releases, eligible);
                 if let Some(warning) = warning { errors.push(warning); }
             }
@@ -12913,8 +13071,19 @@ fn fetch_repo_catalog(repo: &str, eligible: &impl Fn(&GithubRelease) -> bool, mi
     Ok(all)
 }
 
+fn package_client_builder() -> reqwest::blocking::ClientBuilder {
+    let builder=Client::builder().https_only(true);
+    // Integration tests may run behind a proxy trusted by the CI system.
+    #[cfg(test)]
+    if let Some(path)=std::env::var_os("RUNNERAUTO_TEST_CA_BUNDLE") {
+        let certs=reqwest::Certificate::from_pem_bundle(&fs::read(path).expect("CI trust store")).expect("PEM");
+        return certs.into_iter().fold(builder, |builder,cert|builder.add_root_certificate(cert));
+    }
+    builder
+}
+
 fn release_client() -> Result<Client> {
-    Ok(Client::builder().https_only(true).connect_timeout(Duration::from_secs(15))
+    Ok(package_client_builder().connect_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(45)).user_agent(USER_AGENT).build()?)
 }
 
@@ -13515,7 +13684,7 @@ mod release_compatibility_tests {
     #[test]
     fn platform_console_default_and_auto_minimize() {
         let config = UserConfig::default();
-        assert_eq!(config.show_port_cmd_windows, console_default());
+        assert!(!config.show_port_cmd_windows);
         assert!(config.minimize_on_game_start);
         assert!(!config.minimize_to_tray);
     }
@@ -13592,6 +13761,20 @@ mod release_compatibility_tests {
 
         let city = test_release("LarpCity", "v1.3.1", "", "larp-v1.3.1-amd-windows-amd-FULL.zip");
         assert!(asset_is_compatible(ProjectKind::LarpCity, &city, &city.assets[0], TargetOs::Windows, GpuVendor::Amd));
+
+        let mut lmb = test_release("Larp More Better", "v0.8.1", "", "LarpMoreBetter-0.8.1.zip");
+        lmb.prerelease=false;
+        assert!(engine_asset(HomeProjectCard::LarpMoreBetter, &lmb).is_some());
+        assert!(engine_release_supported_for_gpu(HomeProjectCard::LarpMoreBetter, GpuVendor::Intel, &lmb));
+        let mut lmb_old = lmb.clone(); lmb_old.tag_name = "v0.8.0".into();
+        assert!(!engine_release_supported_for_gpu(HomeProjectCard::LarpMoreBetter, GpuVendor::Amd, &lmb_old));
+
+        let mut victory = test_release("Victory Bogdy", "v3.1.0", "", direct_ports::VICTORY);
+        victory.prerelease=false;
+        assert!(engine_asset(HomeProjectCard::VictoryBogdy, &victory).is_some());
+        assert!(engine_release_supported_for_gpu(HomeProjectCard::VictoryBogdy, GpuVendor::Amd, &victory));
+        assert!(!engine_release_supported_for_gpu(HomeProjectCard::VictoryBogdy, GpuVendor::Nvidia, &victory));
+        assert!(!engine_release_supported_for_gpu(HomeProjectCard::VictoryBogdy, GpuVendor::Amd, &test_release("Victory", "launcher-v2.3.0", "", "VIctory-Bogdy-Launcher.exe")));
     }
 
     #[test]
@@ -13683,7 +13866,7 @@ mod release_compatibility_tests {
         let wide_card = 215.0;
         let five_cards_width = wide_card * 5.0 + 12.0 * 4.0;
         assert_eq!(RunnerAutoApp::project_gallery_columns_for_width(five_cards_width, wide_card, 12.0), 5);
-        assert_eq!(HomeProjectCard::ALL.len(), 14);
+        assert_eq!(HomeProjectCard::ALL.len(), 16);
         assert!(HomeProjectCard::ALL.contains(&HomeProjectCard::LarpAmd));
         assert!(HomeProjectCard::ALL.contains(&HomeProjectCard::MiniXs));
         assert!(HomeProjectCard::ALL.contains(&HomeProjectCard::Vodka));
@@ -13703,6 +13886,8 @@ mod release_compatibility_tests {
         assert_eq!(HomeProjectCard::MiniXs.releases_url(), "https://git.gtahub.st/github/Androtim--MiniVI/releases");
         assert_eq!(HomeProjectCard::Vodka.releases_url(), "https://github.com/skuza-oss/vodka/releases");
         assert_eq!(HomeProjectCard::Vodka.repository_url(), "https://github.com/skuza-oss/vodka");
+        assert_eq!(HomeProjectCard::VodkaRdna.repository_url(), "https://git.gtahub.st/github/VGLALALA--vodka-rdna");
+        assert_eq!(HomeProjectCard::VodkaRdna.releases_url(), "https://git.gtahub.st/github/VGLALALA--vodka-rdna/releases");
         assert_eq!(HomeProjectCard::Vodka.repository(), "skuza-oss/vodka");
         assert_eq!(HomeProjectCard::ProjectKovak.repository(), "wagnur/Project-Kovak");
         assert!(HomeProjectCard::MiniXs.is_external_engine());
@@ -13879,9 +14064,9 @@ mod release_compatibility_tests {
 
     #[test]
     fn home_grid_breakpoints_collapse_from_three_to_one_column() {
-        assert_eq!(style::home_columns_for_width(1000.0), 3);
-        assert_eq!(style::home_columns_for_width(999.0), 2);
-        assert_eq!(style::home_columns_for_width(900.0), 2);
+        assert_eq!(style::home_columns_for_width(900.0), 3);
+        assert_eq!(style::home_columns_for_width(999.0), 3);
+        assert_eq!(style::home_columns_for_width(899.0), 2);
         assert_eq!(style::home_columns_for_width(640.0), 2);
         assert_eq!(style::home_columns_for_width(639.0), 1);
         assert_eq!(style::home_columns_for_width(320.0), 1);
@@ -14145,7 +14330,7 @@ mod release_compatibility_tests {
         assert_eq!(style::home_columns_for_width(0.0), 1);
         assert_eq!(style::home_columns_for_width(639.9), 1);
         assert_eq!(style::home_columns_for_width(640.0), 2);
-        assert_eq!(style::home_columns_for_width(999.9), 2);
+        assert_eq!(style::home_columns_for_width(899.9), 2);
         assert_eq!(style::home_columns_for_width(1000.0), 3);
     }
 
@@ -14543,9 +14728,16 @@ fn download_asset(asset: &GithubAsset, target: &Path, tx: &Sender<WorkerEvent>) 
     download_limited(asset,target,tx,MAX_ARCHIVE_BYTES)
 }
 fn download_limited(asset: &GithubAsset, target: &Path, tx: &Sender<WorkerEvent>,limit:u64) -> Result<()> {
+    download_with_progress(asset,target,tx,limit,None)
+}
+fn download_with_progress(asset:&GithubAsset,target:&Path,tx:&Sender<WorkerEvent>,limit:u64,part:Option<(u64,u64)>)->Result<()> {
+    let progress=|done,total| match part {
+        Some((offset,full))=>WorkerEvent::Progress(offset+done,full),
+        None=>WorkerEvent::Progress(done,total),
+    };
     let digest=declared_sha256(asset)?;
     anyhow::ensure!(asset.size<=limit,"RA-ASSET-SIZE");
-    let client = Client::builder().https_only(true).timeout(Duration::from_secs(600)).user_agent(USER_AGENT).build()?;
+    let client = package_client_builder().timeout(Duration::from_secs(600)).user_agent(USER_AGENT).build()?;
     let mut response = None;
     let mut last_error = None;
     for attempt in 0..3 {
@@ -14592,7 +14784,7 @@ fn download_limited(asset: &GithubAsset, target: &Path, tx: &Sender<WorkerEvent>
             file.write_all(&buffer[..count])?;
             if total > 0 && (done - last_sent).saturating_mul(200) >= total {
                 last_sent = done;
-                let _ = tx.send(WorkerEvent::Progress(done, total));
+                let _ = tx.send(progress(done, total));
             }
         }
         if expected.is_some_and(|length| length != done) || (asset.size != 0 && asset.size != done) || done == 0 {
@@ -14613,7 +14805,7 @@ fn download_limited(asset: &GithubAsset, target: &Path, tx: &Sender<WorkerEvent>
         Ok(done) => done,
         Err(error) => { let _ = fs::remove_file(&partial); return Err(error); }
     };
-    let _ = tx.send(WorkerEvent::Progress(done, total.max(done)));
+    let _ = tx.send(progress(done, total.max(done)));
 
     Ok(())
 }
@@ -16218,8 +16410,8 @@ mod home_layout_probe {
         }
         for width in [320., 380., 480.] {
             let vodka = fields(HomeProjectCard::Vodka, width);
-            assert_eq!(vodka.len(), 8, "{vodka:?}");
-            assert_eq!(fields(HomeProjectCard::PengVIn, width), vodka[..7]);
+            assert_eq!(vodka.len(), 10, "{vodka:?}");
+            assert_eq!(fields(HomeProjectCard::PengVIn, width), vodka[..8]);
         }
     }
 
@@ -16562,9 +16754,9 @@ mod background_tests {
 
     #[test]
     fn fade_and_native_titlebar_follow_the_active_theme() {
-        assert_eq!(fade_rgb(true), [10, 15, 20], "tema escuro usa o overlay escuro");
+        assert_eq!(fade_rgb(true), [0, 0, 0], "tema escuro usa o overlay escuro");
         assert_eq!(fade_rgb(false), [255, 255, 255], "tema claro usa overlay branco");
-        assert_eq!(background_base_rgb(true), [10, 15, 20]);
+        assert_eq!(background_base_rgb(true), [0, 0, 0]);
         assert_eq!(background_base_rgb(false), [238, 238, 238]);
     }
 
@@ -16720,9 +16912,13 @@ fn responsive_header_layout() {
                         "width={w} available={available:?} used={used:?}");
                 });
             });
-            if width == 1320 {
+            // At 1320 px the responsive header may intentionally switch to icon-only
+            // navigation to keep the logo, utilities and play controls within the row.
+            // Verify the visible text tab at a width where the full navigation is selected.
+            // Compact tabs retain the same translated label through WidgetInfo and hover text.
+            if width == 1920 {
                 let home = app.tr("Início", "Home", "Inicio").to_uppercase();
-                assert!(out.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Text(t) if t.galley.text()==home)), "missing tab {home}");
+                assert!(out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == home)), "missing full navigation tab {home}");
             }
         }
     }

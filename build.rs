@@ -41,6 +41,18 @@ fn validate_localization() {
 }
 
 fn main() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
+        println!("cargo:rerun-if-changed=src/monitor/pengvin_layer.c");
+        println!("cargo:rerun-if-changed=vendor/vulkan/include");
+        println!("cargo:rerun-if-env-changed=CC");
+        let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+        let status = std::process::Command::new(std::env::var_os("CC").unwrap_or_else(|| "cc".into()))
+            .args(["-shared", "-fPIC", "-O2", "-std=gnu11", "-fvisibility=hidden",
+                   "-Ivendor/vulkan/include", "-pthread", "-Wl,-z,defs", "src/monitor/pengvin_layer.c", "-o"])
+            .arg(out.join("librunnerauto_present.so"))
+            .status().expect("Linux C compiler");
+        assert!(status.success(), "PengVIn Vulkan layer build failed");
+    }
     validate_localization();
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=assets/icons/runnerauto.ico");

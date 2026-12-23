@@ -10,7 +10,7 @@ impl PortAdapter for JaxeAdapter {
             working_dir: c.record.executable.parent().unwrap_or(&c.record.path).to_path_buf(),
             environment: vec![env_pair("JAXE_GAME_DIR", c.game_dir), env_pair("JAXE_DATA_DIR", c.data_dir), env_pair("JAXE_CACHE_DIR", c.cache_dir)],
             clear_environment: vec![],
-            stdin_text: None, log_name: "runnerauto-jaxe-launch.log", display_name: "JAXE CLI", create_new_console: true,
+            stdin_text: None, log_name: "runnerauto-jaxe-launch.log", display_name: "JAXE CLI",
         })
     }
 }

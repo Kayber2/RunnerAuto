@@ -10,35 +10,33 @@
     "en-US",
     "es-ES"
   ],
-  "long_description_occurrences": 517,
+  "long_description_occurrences": 561,
   "long_description_unique": 181,
   "long_descriptions_with_exact_translation": {
     "en-US": 181,
     "es-ES": 181,
     "pt-BR": 181
   },
-  "metadata_label_occurrences": 402,
+  "metadata_label_occurrences": 446,
   "metadata_unique_labels": 149,
   "modular_catalog_entry_count": {
-    "en-US": 1931,
-    "es-ES": 1931,
-    "pt-BR": 1931
+    "en-US": 2216,
+    "es-ES": 2216,
+    "pt-BR": 2216
   },
   "modular_catalog_missing": {
-    "en-US": 65,
-    "es-ES": 65,
-    "pt-BR": 65
+    "en-US": 0,
+    "es-ES": 0,
+    "pt-BR": 0
   },
   "notifications_checked": 65,
-  "raw_notification_candidate_lines": [
-    62
-  ],
-  "raw_notification_candidates": 1,
-  "source_translation_conflicts": 225,
+  "raw_notification_candidate_lines": [],
+  "raw_notification_candidates": 0,
+  "source_translation_conflicts": 0,
   "tr_catalog_missing": {
-    "en-US": 65,
-    "es-ES": 65,
-    "pt-BR": 65
+    "en-US": 0,
+    "es-ES": 0,
+    "pt-BR": 0
   },
-  "tr_source_key_count": 821
+  "tr_source_key_count": 950
 }

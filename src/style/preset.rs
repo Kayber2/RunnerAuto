@@ -261,7 +261,7 @@ pub(crate) fn menu<T: Clone + PartialEq>(
                 p.text(
                     pos2(left, inner.top() + 15.),
                     Align2::LEFT_CENTER,
-                    t("PRESET GRÁFICO", "GRAPHICS PRESET", "PREAJUSTE GRÁFICO"),
+                    t("PRESET GRÁFICO", "GRAPHICS PRESET", "PRESET GRÁFICO"),
                     mono(10.),
                     muted,
                 );

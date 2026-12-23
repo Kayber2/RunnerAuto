@@ -75,3 +75,11 @@ imagem personalizada. O conteúdo mantém 32 px de margem horizontal e vertical:
 esquerda, xícara de 72 px e botão Ko-fi à direita, com aviso legal separado por um divisor no rodapé.
 As dimensões específicas ficam centralizadas como `SUPPORT_*` em `src/style/metrics.rs`; em janelas
 estreitas, a composição passa para uma única coluna sem comprimir o botão.
+
+
+## Créditos de efeitos
+
+- **Multi Card Glow Hover**: conceito e efeito original por Simey (`@simeydotme`), no
+  [perfil de Simey no CodePen](https://codepen.io/simeydotme) (original: [pen gOZRrwb](https://codepen.io/simeydotme/pen/gOZRrwb)). O RunnerAuto contém uma adaptação própria
+  em Rust/OpenGL (`src/style/glow.rs` e `src/style/glow.frag`); este crédito identifica a inspiração
+  original e não atribui a autoria do CodePen ao projeto RunnerAuto.

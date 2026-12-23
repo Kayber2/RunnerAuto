@@ -157,14 +157,14 @@ impl RunnerAutoApp {
         [
             self.tr("Resolução", "Resolution", "Resolución"),
             self.tr("Preset do motor", "Engine preset", "Preset del motor"),
-            self.tr("Preset gráfico", "Graphics preset", "Preajuste gráfico"),
+            self.tr("Preset gráfico", "Graphics preset", "Preset gráfico"),
             self.tr("Modo janela", "Window mode", "Modo de ventana"),
             self.tr("Upscaling", "Upscaling", "Reescalado"),
             self.tr("Modo de upscaling", "Upscaling mode", "Modo de reescalado"),
             self.tr(
                 "Gerador de quadros",
                 "Frame generator",
-                "Generador de fotogramas",
+                "Generador de cuadros",
             ),
             self.tr(
                 "Geração de quadros",
@@ -205,7 +205,7 @@ impl RunnerAutoApp {
                     "Ventana sin bordes",
                 )
                 .into(),
-            (_, "off") => self.tr("Desativado", "Off", "Desactivado").into(),
+            (_, "off") => self.tr("Desligado", "Off", "Desactivado").into(),
             (_, "xess") => "XeSS".into(),
             (_, "fsr" | "dlss" | "taa") => v.to_uppercase(),
             _ => v,
@@ -240,7 +240,7 @@ impl RunnerAutoApp {
             let board = state.view.as_ref().map(|v| v.board.as_ref());
             let rows = board.and_then(Result::ok).map(runs).unwrap_or_default();
             let canvas = ui.available_rect_before_wrap();
-            ui.painter().rect_filled(canvas, 0., kit::BG);
+            ui.painter().rect_filled(canvas, 0., kit::BG());
             let pad = (canvas.width() * 0.025).clamp(14., 40.);
             let bounds = Rect::from_center_size(
                 canvas.center(),
@@ -255,7 +255,7 @@ impl RunnerAutoApp {
             }
             let ui = &mut page;
             ui.spacing_mut().item_spacing = vec2(8., 8.);
-            ui.visuals_mut().override_text_color = Some(kit::FG);
+            ui.visuals_mut().override_text_color = Some(kit::FG());
             let mut projects = std::collections::BTreeMap::new();
             for r in &rows {
                 projects.insert(r.s.project_id.clone(), r.s.project_name.clone());
@@ -281,12 +281,12 @@ impl RunnerAutoApp {
                                 RichText::new("BENCHMARKS")
                                     .font(style::sans_medium(23.))
                                     .extra_letter_spacing(1.)
-                                    .color(kit::GREEN),
+                                    .color(kit::GREEN()),
                             );
                             ui.label(
                                 RichText::new(rows.len().to_string())
                                     .font(style::doto(28.))
-                                    .color(kit::FG),
+                                    .color(kit::FG()),
                             );
                             for (i, label) in [
                                 self.tr("Ranking", "Ranking", "Clasificación"),
@@ -316,7 +316,7 @@ impl RunnerAutoApp {
                                     egui::Label::new(
                                         RichText::new(gpu_text)
                                             .font(style::sans_medium(13.))
-                                            .color(kit::GREEN),
+                                            .color(kit::GREEN()),
                                     )
                                     .sense(Sense::click()),
                                 )
@@ -334,7 +334,7 @@ impl RunnerAutoApp {
                                 206.,
                             );
                             share = design::share_button(ui, send, !rows.is_empty());
-                            if kit::pill(ui, clear, Icon::None, "", kit::RED, !busy, false)
+                            if kit::pill(ui, clear, Icon::None, "", kit::RED(), !busy, false)
                                 .clicked()
                                 && !busy
                             {
@@ -345,9 +345,9 @@ impl RunnerAutoApp {
                     .response
                     .rect;
                 ui.painter()
-                    .set(bg, egui::Shape::rect_filled(top, 20., kit::PANEL));
+                    .set(bg, egui::Shape::rect_filled(top, 20., kit::PANEL()));
                 ui.painter()
-                    .rect_stroke(top, 20., Stroke::new(1_f32, kit::EDGE));
+                    .rect_stroke(top, 20., Stroke::new(1_f32, kit::EDGE()));
                 if let Some(light) = style::glow::local_card(
                     ui,
                     top,
@@ -357,7 +357,7 @@ impl RunnerAutoApp {
                     ui.painter().set(
                         bg,
                         egui::Shape::Vec(vec![
-                            egui::Shape::rect_filled(top, 20., kit::PANEL),
+                            egui::Shape::rect_filled(top, 20., kit::PANEL()),
                             light,
                         ]),
                     );
@@ -374,7 +374,7 @@ impl RunnerAutoApp {
                     .collect();
                 if !d.message.is_empty() {
                     ui.horizontal_wrapped(|ui| {
-                        txt(ui, &d.message, 14., kit::WARN);
+                        txt(ui, &d.message, 14., kit::WARN());
                         if ui.button("×").clicked() {
                             d.message.clear();
                         }
@@ -387,7 +387,7 @@ impl RunnerAutoApp {
                     }
                     Some(Err(e)) => {
                         ui.colored_label(
-                            kit::RED,
+                            kit::RED(),
                             self.tr(
                                 "Falha ao ler o histórico de desempenho.",
                                 "Could not read performance history.",
@@ -408,7 +408,7 @@ impl RunnerAutoApp {
                                 "No hay sesiones registradas.",
                             ),
                             17.,
-                            kit::SUB,
+                            kit::SUB(),
                         );
                     }
                     _ => match d.tab {
@@ -504,10 +504,10 @@ impl RunnerAutoApp {
         ui.horizontal_wrapped(|ui| {
             ui.set_row_height(style::CONTROL_HEIGHT);
             for (i, t) in [
-                self.tr("Melhores", "Best", "Mejores"),
+                self.tr("Melhor", "Best", "Mejor"),
                 self.tr("Recentes", "Recent", "Recientes"),
-                self.tr("Mais estáveis", "Most stable", "Más estables"),
-                self.tr("Piores", "Worst", "Peores"),
+                self.tr("Mais estável", "Most stable", "Más estable"),
+                self.tr("Pior", "Worst", "Peor"),
             ]
             .iter()
             .enumerate()
@@ -524,7 +524,7 @@ impl RunnerAutoApp {
             );
             let need = ui
                 .painter()
-                .layout_no_wrap(f.into(), style::sans(13.), kit::SUB)
+                .layout_no_wrap(f.into(), style::sans(13.), kit::SUB())
                 .size()
                 .x;
             let avail = ui.available_size_before_wrap().x;
@@ -541,7 +541,7 @@ impl RunnerAutoApp {
                 width,
                 f,
                 style::sans(13.),
-                kit::SUB,
+                kit::SUB(),
             );
         });
         let order = ranked(rows, d.order);
@@ -554,7 +554,7 @@ impl RunnerAutoApp {
                     "Se requieren 30 s y FPS medios válidos. Consulta el historial.",
                 ),
                 15.,
-                kit::SUB,
+                kit::SUB(),
             );
             return;
         }
@@ -600,14 +600,14 @@ impl RunnerAutoApp {
             Align2::LEFT_CENTER,
             l,
             style::sans(12.),
-            kit::SUB,
+            kit::SUB(),
         );
         list.painter().text(
             legend.right_center(),
             Align2::RIGHT_CENTER,
             r,
             style::sans(12.),
-            kit::SUB,
+            kit::SUB(),
         );
         if !order.iter().any(|r| r.id() == d.selected) {
             d.selected = order[0].id();
@@ -636,7 +636,7 @@ impl RunnerAutoApp {
                     kit::shell(ui, rect, active, self.config.reduce_motion, b.id);
                     if b.has_focus() {
                         ui.painter()
-                            .rect_stroke(rect.shrink(3.), 17., Stroke::new(2_f32, kit::FG));
+                            .rect_stroke(rect.shrink(3.), 17., Stroke::new(2_f32, kit::FG()));
                     }
                     let p = ui.painter();
                     let color = design::rank(d.order, i, order.len());
@@ -679,9 +679,9 @@ impl RunnerAutoApp {
                         preset = self.missing_bench().into();
                     }
                     for (text, y, font, c) in [
-                        (&name, 23., style::sans_medium(16.), kit::FG),
-                        (&info, 45., style::sans(13.), kit::SUB),
-                        (&preset, 66., style::sans(13.), kit::SUB),
+                        (&name, 23., style::sans_medium(16.), kit::FG()),
+                        (&info, 45., style::sans(13.), kit::SUB()),
+                        (&preset, 66., style::sans(13.), kit::SUB()),
                     ] {
                         fit(
                             p,
@@ -736,7 +736,7 @@ impl RunnerAutoApp {
             w * 0.65,
             &format!("{} {}", s.project_name, s.project_version),
             style::sans_medium(30.),
-            kit::FG,
+            kit::FG(),
         );
         fit(
             p,
@@ -760,13 +760,13 @@ impl RunnerAutoApp {
                 self.session_status(s)
             ),
             style::sans(13.),
-            kit::SUB,
+            kit::SUB(),
         );
         design::block(ui, |ui| {
             let diag = self.diagnosis(r);
             ui.label(RichText::new(diag).font(style::sans_medium(20.)).color(
                 if r.ratio().is_some_and(|v| v < STUTTER_RATIO) {
-                    kit::RED
+                    kit::RED()
                 } else {
                     color
                 },
@@ -787,7 +787,7 @@ impl RunnerAutoApp {
                         self.tr("pontos", "points", "puntos")
                     ),
                     14.,
-                    kit::SUB,
+                    kit::SUB(),
                 );
             } else {
                 txt(
@@ -798,7 +798,7 @@ impl RunnerAutoApp {
                         "Primera sesión de este proyecto.",
                     ),
                     14.,
-                    kit::SUB,
+                    kit::SUB(),
                 );
             }
             if r.ratio().is_none() {
@@ -810,13 +810,13 @@ impl RunnerAutoApp {
                         "Tirones: — · Solo se usa la media para puntuar.",
                     ),
                     13.,
-                    kit::SUB,
+                    kit::SUB(),
                 );
             }
         });
         let cards = [
             (
-                self.tr("FPS médio", "Average FPS", "FPS medios"),
+                self.tr("FPS médio", "Average FPS", "FPS promedio"),
                 number_fmt(s.metrics.fps_average, 1),
                 format!(
                     "{} {}",
@@ -844,9 +844,9 @@ impl RunnerAutoApp {
                 for (ui, (title, v, sub)) in cols.iter_mut().zip(group) {
                     design::block(ui, |ui| {
                         ui.spacing_mut().item_spacing.y = 3.;
-                        txt(ui, *title, 14., kit::FG);
+                        txt(ui, *title, 14., kit::FG());
                         ui.label(RichText::new(v).font(style::doto(28.)).color(color));
-                        txt(ui, sub, 12., kit::SUB);
+                        txt(ui, sub, 12., kit::SUB());
                     });
                 }
             });
@@ -858,7 +858,7 @@ impl RunnerAutoApp {
                 "Ajustes utilizados",
             ))
             .font(style::sans_medium(17.))
-            .color(kit::FG),
+            .color(kit::FG()),
         );
         ui.spacing_mut().item_spacing.x = 22.;
         let fields = self.setting_names();
@@ -893,7 +893,7 @@ impl RunnerAutoApp {
                         line.width() * 0.52,
                         fields[idx],
                         style::sans(13.),
-                        kit::SUB,
+                        kit::SUB(),
                     );
                     fit(
                         p,
@@ -902,11 +902,11 @@ impl RunnerAutoApp {
                         line.width() * 0.46,
                         &value,
                         style::sans_medium(13.),
-                        kit::FG,
+                        kit::FG(),
                     );
                     p.line_segment(
                         [line.left_bottom(), line.right_bottom()],
-                        Stroke::new(1_f32, kit::EDGE),
+                        Stroke::new(1_f32, kit::EDGE()),
                     );
                     if value.chars().count() > 22 {
                         b.on_hover_text(format!("{} · {value}", fields[idx]));
@@ -928,133 +928,152 @@ impl RunnerAutoApp {
         .collect::<Vec<_>>()
         .join(" · ");
         ui.add(
-            egui::Label::new(RichText::new(&line).font(style::sans(13.)).color(kit::SUB))
+            egui::Label::new(RichText::new(&line).font(style::sans(13.)).color(kit::SUB()))
                 .truncate(),
         )
         .on_hover_text(line);
     }
     fn history_page(&self, ui: &mut Ui, d: &mut Dashboard, rows: &[Run]) {
-        ScrollArea::both()
-            .id_salt("timeline")
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                let peak = rows
-                    .iter()
-                    .filter_map(|r| r.s.metrics.fps_average)
-                    .fold(1_f64, f64::max);
-                let projects: std::collections::BTreeSet<_> =
-                    rows.iter().map(|r| &r.s.project_id).collect();
-                let step = (ui.available_width() / rows.len().max(1) as f32).clamp(120., 210.);
-                ui.horizontal(|ui| {
+        // Chart and list share selection and ordering, but not horizontal scroll.
+        // All rows remain available below the bounded recent-session chart.
+        if !rows.iter().any(|r| r.id() == d.selected) {
+            d.selected = rows.last().map(|r| r.id()).unwrap_or_default();
+        }
+        ScrollArea::vertical().id_salt("timeline").auto_shrink([false, false]).show(ui, |ui| {
+            let width = ui.available_width();
+            let visible = ((width / 91.).floor() as usize).clamp(1, 12).min(rows.len());
+            let recent = &rows[rows.len() - visible..];
+            ui.horizontal_wrapped(|ui| {
+                txt(ui, self.tr("Sessões recentes", "Recent sessions", "Sesiones recientes"), 18., kit::FG());
+                txt(ui, format!("{visible}/{} · {}", rows.len(), self.tr("FPS médio", "Average FPS", "FPS promedio")), 12., kit::SUB());
+            });
+            if !recent.is_empty() {
+                let peak = recent.iter().filter_map(|r| r.metrics()[0].filter(|v| v.is_finite() && *v > 0.)).fold(1_f64, f64::max);
+                ui.scope(|ui| {
                     ui.spacing_mut().item_spacing.x = 0.;
-                    for &r in rows {
-                        let (b, res) = ui.allocate_exact_size(vec2(step, 210.), Sense::click());
-                        if res.clicked() {
-                            d.selected = r.id();
-                        }
-                        res.widget_info(|| {
-                            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, r.title())
-                        });
-                        if res.has_focus() || d.selected == r.id() {
-                            ui.painter().rect_stroke(
-                                b.shrink(1.),
-                                12.,
-                                Stroke::new(1_f32, kit::GREEN),
-                            );
-                        }
-                        let color = design::series(
-                            projects
-                                .iter()
-                                .position(|id| **id == r.s.project_id)
-                                .unwrap_or_default(),
-                        );
-                        let base = b.center_bottom() - vec2(0., 36.);
-                        let h =
-                            (r.metrics()[0].unwrap_or_default() / peak).clamp(0., 1.) as f32 * 139.;
-                        ui.painter().rect_filled(
-                            Rect::from_min_max(base - vec2(28., h), base + vec2(28., 0.)),
-                            6.,
-                            color,
-                        );
-                        ui.painter().text(
-                            base - vec2(0., h + 6.),
-                            Align2::CENTER_BOTTOM,
-                            number_fmt(r.metrics()[0], 1),
-                            style::doto(20.),
-                            color,
-                        );
-                        fit(
-                            ui.painter(),
-                            base + vec2(0., 14.),
-                            Align2::CENTER_CENTER,
-                            step - 8.,
-                            &r.s.project_name,
-                            style::sans(14.),
-                            kit::FG,
-                        );
-                        res.on_hover_text(r.title());
-                    }
-                });
-                ui.separator();
-                egui::Grid::new("history-table")
-                    .spacing(vec2(18., 6.))
-                    .striped(true)
-                    .show(ui, |ui| {
-                        let labels = self.setting_names();
-                        for t in [
-                            self.tr("Sessão", "Session", "Sesión"),
-                            self.tr("Data", "Date", "Fecha"),
-                            "FPS",
-                            "1% low",
-                            self.tr("Pontos", "Score", "Puntos"),
-                            labels[0],
-                            labels[2],
-                            labels[4],
-                            "",
-                        ] {
-                            txt(ui, t, 14., kit::GREEN);
-                        }
-                        ui.end_row();
-                        for &r in rows.iter().rev() {
-                            let title = format!("{} {}", r.s.project_name, r.s.project_version);
-                            if ui.selectable_label(d.selected == r.id(), title).clicked() {
-                                d.selected = r.id();
+                    let step = (ui.available_width() / visible as f32).floor();
+                    ui.horizontal(|ui| {
+                        for (i, &r) in recent.iter().enumerate() {
+                            let (rect, response) = ui.allocate_exact_size(vec2(step, 155.), Sense::click());
+                            let selected = d.selected == r.id();
+                            if response.clicked() { d.selected = r.id(); }
+                            let p = ui.painter().with_clip_rect(ui.clip_rect().intersect(rect));
+                            if selected || response.hovered() {
+                                p.rect(rect.shrink(2.), 10., kit::SELECT(), Stroke::new(1_f32, if selected { kit::GREEN() } else { kit::EDGE() }));
                             }
-                            txt(ui, r.date(), 13., kit::SUB);
-                            for v in [
-                                number_fmt(r.metrics()[0], 1),
-                                number_fmt(r.metrics()[1], 1),
-                                number_fmt(r.score, 2),
-                            ] {
-                                ui.label(RichText::new(v).font(style::doto(18.)).color(kit::FG));
+                            let color = if selected { kit::GREEN() } else { kit::SUB() };
+                            let base = rect.center_bottom() - vec2(0., 43.);
+                            p.line_segment([rect.left_bottom() - vec2(-5., 43.), rect.right_bottom() - vec2(5., 43.)], Stroke::new(1_f32, kit::EDGE()));
+                            if let Some(fps) = r.metrics()[0].filter(|v| v.is_finite() && *v > 0.) {
+                                let h = (fps / peak).clamp(0., 1.) as f32 * 80.;
+                                let half = (step * 0.25).min(23.);
+                                // Segmented bars emphasize measured performance without inventing values.
+                                let mut drawn = 0.;
+                                while drawn < h {
+                                    let segment = (h - drawn).min(5.);
+                                    p.rect_filled(Rect::from_min_max(base - vec2(half, drawn + segment), base + vec2(half, -drawn)), 1., color);
+                                    drawn += 8.;
+                                }
+                                p.text(base - vec2(0., h + 4.), Align2::CENTER_BOTTOM, number_fmt(Some(fps), 1), style::mono(14.), color);
+                            } else {
+                                p.text(base - vec2(0., 8.), Align2::CENTER_BOTTOM, "—", style::mono(14.), kit::SUB());
                             }
-                            for k in ["resolution", "graphics_preset", "upscaling"] {
-                                txt(ui, self.val(r, k), 14., kit::FG);
-                            }
-                            if kit::button(
-                                ui,
-                                self.tr("Comparar", "Compare", "Comparar"),
-                                rows.len() > 1,
-                            ) {
-                                d.a = r.id();
-                                d.selected = r.id();
-                                d.b = rows.iter().rev().find(|s| s.id() != d.a).unwrap().id();
-                                d.tab = 2;
-                            }
-                            ui.end_row();
+                            fit(&p, base + vec2(0., 14.), Align2::CENTER_CENTER, step - 8., &r.s.project_name, style::sans_medium(13.), kit::FG());
+                            let date = r.s.timestamp.with_timezone(&chrono::Local).format("%d/%m %H:%M").to_string();
+                            fit(&p, base + vec2(0., 31.), Align2::CENTER_CENTER, step - 6., &date, style::mono(10.), kit::SUB());
+                            response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, selected, r.title()));
+                            response.on_hover_text(format!("#{} · {} · {} FPS", rows.len() - visible + i + 1, r.title(), number_fmt(r.metrics()[0], 1)));
                         }
                     });
-                txt(
-                    ui,
-                    self.tr(
-                        "Sem pontos para sessões com menos de 30 s ou sem média válida.",
-                        "Sessions under 30 s or without a valid average have no score.",
-                        "Sin puntos para sesiones de menos de 30 s o sin media válida.",
-                    ),
-                    14.,
-                    kit::SUB,
-                );
+                });
+            }
+            ui.add_space(12.);
+            ui.horizontal_wrapped(|ui| {
+                txt(ui, self.tr("Histórico de sessões", "Session history", "Historial de sesiones"), 18., kit::FG());
+                txt(ui, self.tr("Mais recentes primeiro", "Newest first", "Más recientes primero"), 12., kit::SUB());
             });
+            let labels = self.setting_names();
+            let cols = [self.tr("Sessão", "Session", "Sesión"), self.tr("Data / GPU", "Date / GPU", "Fecha / GPU"), "FPS", "1% low", self.tr("Pontos", "Score", "Puntos"), labels[0], labels[2], labels[4]];
+            // On wide windows the label and data columns share the same geometry.
+            // Narrow windows use stacked records, not an overflowing table.
+            let wide = width >= 940.;
+            let widths = [0.19, 0.16, 0.075, 0.075, 0.08, 0.105, 0.12, 0.095, 0.10];
+            if wide {
+                let (rect, _) = ui.allocate_exact_size(vec2(width, 26.), Sense::hover());
+                let mut x = rect.left();
+                for (label, fraction) in cols.iter().zip(widths) {
+                    fit(ui.painter(), pos2(x + 8., rect.center().y), Align2::LEFT_CENTER, width * fraction - 14., label, style::mono(12.), kit::SUB());
+                    x += width * fraction;
+                }
+            }
+            for &r in rows.iter().rev() {
+                ui.push_id(r.id(), |ui| {
+                    let selected = d.selected == r.id();
+                    let compare = self.tr("Comparar", "Compare", "Comparar");
+                    let choose_comparison = |d: &mut Dashboard| {
+                        d.a = r.id();
+                        d.selected = r.id();
+                        // Prefer another session of the same project before falling back to another.
+                        if let Some(other) = rows.iter().rev().find(|s| s.id() != d.a && s.s.project_id == r.s.project_id)
+                            .or_else(|| rows.iter().rev().find(|s| s.id() != d.a)) {
+                            d.b = other.id();
+                            d.tab = 2;
+                        }
+                    };
+                    if wide {
+                        let (rect, hit) = ui.allocate_exact_size(vec2(width, 60.), Sense::hover());
+                        let p = ui.painter();
+                        p.rect_filled(rect, 9., if selected { kit::SELECT() } else { kit::PANEL() });
+                        p.rect_stroke(rect, 9., Stroke::new(1_f32, if selected { kit::GREEN() } else { kit::EDGE() }));
+                        let body_width = width * 0.90;
+                        let body = Rect::from_min_size(rect.min, vec2(body_width, rect.height()));
+                        let res = ui.interact(body, hit.id.with("select"), Sense::click());
+                        if res.clicked() { d.selected = r.id(); }
+                        let mut x = rect.left() + 8.;
+                        let cell = |x: f32, i: usize, dy: f32, value: &str, font, color| {
+                            fit(p, pos2(x, rect.center().y + dy), Align2::LEFT_CENTER, width * widths[i] - 15., value, font, color);
+                        };
+                        cell(x, 0, -9., &r.s.project_name, style::sans_medium(15.), kit::FG());
+                        cell(x, 0, 9., &r.s.project_version, style::mono(11.), kit::SUB());
+                        x += width * widths[0];
+                        cell(x, 1, -9., &r.date(), style::mono(11.), kit::FG());
+                        cell(x, 1, 9., &r.s.gpu_vendor, style::mono(11.), kit::SUB());
+                        x += width * widths[1];
+                        for (i, value) in [number_fmt(r.metrics()[0], 1), number_fmt(r.metrics()[1], 1), number_fmt(r.score, 2), self.val(r, "resolution"), self.val(r, "graphics_preset"), self.val(r, "upscaling")].iter().enumerate() {
+                            cell(x, i + 2, 0., value, if i < 3 { style::mono(15.) } else { style::sans(13.) }, if i == 0 { kit::GREEN() } else { kit::FG() });
+                            x += width * widths[i + 2];
+                        }
+                        res.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, selected, r.title()));
+                        res.on_hover_text(format!("{} · {} · {} · {}", r.title(), self.val(r, "resolution"), self.val(r, "graphics_preset"), self.val(r, "upscaling")));
+                        let area = Rect::from_min_size(pos2(rect.left() + body_width, rect.top()), vec2(width - body_width - 3., rect.height()));
+                        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area).layout(egui::Layout::centered_and_justified(egui::Direction::LeftToRight)));
+                        if style::button_full(&mut child, &self.pal, compare, BtnKind::Secondary, Icon::None, rows.len() > 1).clicked() {
+                            choose_comparison(d);
+                        }
+                    } else {
+                        Frame::none().fill(if selected { kit::SELECT() } else { kit::PANEL() }).stroke(Stroke::new(1_f32, if selected { kit::GREEN() } else { kit::EDGE() })).rounding(10.).inner_margin(12.).show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            if ui.selectable_label(selected, RichText::new(format!("{} · {}", r.s.project_name, r.s.project_version)).font(style::sans_medium(15.))).clicked() { d.selected = r.id(); }
+                            txt(ui, format!("{} · {}", r.date(), r.s.gpu_vendor), 12., kit::SUB());
+                            ui.horizontal_wrapped(|ui| {
+                                for (name, value) in [("FPS", number_fmt(r.metrics()[0], 1)), ("1% low", number_fmt(r.metrics()[1], 1)), (cols[4], number_fmt(r.score, 2))] {
+                                    ui.vertical(|ui| {
+                                        txt(ui, name, 12., kit::SUB());
+                                        txt(ui, value, 18., kit::FG());
+                                    });
+                                }
+                            });
+                            for (label, key) in [(cols[5], "resolution"), (cols[6], "graphics_preset"), (cols[7], "upscaling")] {
+                                txt(ui, format!("{label}: {}", self.val(r, key)), 13., kit::SUB());
+                            }
+                            if kit::button(ui, compare, rows.len() > 1) { choose_comparison(d); }
+                        });
+                    }
+                });
+            }
+            ui.add_space(8.);
+            txt(ui, self.tr("Sem pontos para sessões com menos de 30 s ou sem média válida.", "Sessions under 30 s or without a valid average have no score.", "Sin puntos para sesiones de menos de 30 s o sin media válida."), 12., kit::SUB());
+        });
     }
     fn compare_page(&self, ui: &mut Ui, d: &mut Dashboard, rows: &[Run]) {
         if rows.len() < 2 {
@@ -1066,7 +1085,7 @@ impl RunnerAutoApp {
                     "Se necesitan dos sesiones.",
                 ),
                 16.,
-                kit::SUB,
+                kit::SUB(),
             );
             return;
         }
@@ -1086,67 +1105,49 @@ impl RunnerAutoApp {
                     .enumerate()
                     .map(|(i, r)| format!("#{} · {}", i + 1, r.title()))
                     .collect::<Vec<_>>();
-                let w = if ui.available_width() < 680. {
-                    ui.available_width() - 25.
-                } else {
-                    (ui.available_width() - 68.) * 0.5
+                let full = ui.available_width();
+                let columns = if full >= 760. { 2 } else { 1 };
+                let selector = |ui: &mut Ui, id: &str, index: &mut usize, title: &str| {
+                    Frame::none().fill(kit::PANEL()).stroke(Stroke::new(1_f32, kit::EDGE())).rounding(12.).inner_margin(12.).show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        txt(ui, title, 16., kit::FG());
+                        design::select(ui, id, title, &names, index, ui.available_width());
+                        let r = rows[*index];
+                        txt(ui, format!("{} · {} · {}", r.s.project_name, r.s.project_version, r.s.gpu_vendor), 14., kit::GREEN());
+                        txt(ui, r.date(), 12., kit::SUB());
+                    });
                 };
-                ui.horizontal_wrapped(|ui| {
-                    ui.set_row_height(style::CONTROL_HEIGHT);
-                    for (id, i) in [("A", &mut a), ("B", &mut b)] {
-                        txt(ui, id, 16., kit::GREEN);
-                        design::select(ui, id, id, &names, i, w);
-                    }
-                });
-                let versions = rows.iter().enumerate().rev().find(|(_, r)| {
-                    r.s.project_id == rows[a].s.project_id
-                        && r.s.project_version != rows[a].s.project_version
-                });
+                let title_a = self.tr("A · Sessão de referência", "A · Baseline session", "A · Sesión de referencia");
+                let title_b = self.tr("B · Sessão comparada", "B · Comparison session", "B · Sesión comparada");
+                if columns == 2 {
+                    ui.columns(2, |cols| {
+                        selector(&mut cols[0], "compare-a", &mut a, title_a);
+                        selector(&mut cols[1], "compare-b", &mut b, title_b);
+                    });
+                } else {
+                    selector(ui, "compare-a", &mut a, title_a);
+                    selector(ui, "compare-b", &mut b, title_b);
+                }
+                // Outra versão do projeto de A; sem outra versão, outra sessão do mesmo projeto.
+                let project = &rows[a].s.project_id;
+                let same = |other_version: bool| rows.iter().enumerate().rev().find(|(i, r)| {
+                    *i != a && &r.s.project_id == project
+                        && (!other_version || r.s.project_version != rows[a].s.project_version)
+                }).map(|(i, _)| i);
+                let other = same(true).or_else(|| same(false));
                 let best = ranked(rows, 0);
                 let mut seen = std::collections::HashSet::new();
-                let winners = best
-                    .iter()
-                    .filter(|r| seen.insert(&r.s.project_id))
-                    .collect::<Vec<_>>();
+                let winners = best.iter().filter(|r| seen.insert(&r.s.project_id)).collect::<Vec<_>>();
                 ui.horizontal_wrapped(|ui| {
-                    if kit::button(
-                        ui,
-                        self.tr(
-                            "Versões do mesmo projeto",
-                            "Versions of the same project",
-                            "Versiones del mismo proyecto",
-                        ),
-                        versions.is_some(),
-                    ) {
-                        b = versions.unwrap().0;
+                    if kit::button(ui, self.tr("Mesmo projeto", "Same project", "Mismo proyecto"), other.is_some()) {
+                        b = other.unwrap();
                     }
-                    if kit::button(
-                        ui,
-                        self.tr(
-                            "Melhor de cada projeto",
-                            "Best per project",
-                            "Mejor de cada proyecto",
-                        ),
-                        winners.len() > 1,
-                    ) {
-                        let first = winners
-                            .iter()
-                            .find(|r| r.s.project_id == rows[a].s.project_id)
-                            .unwrap_or(&winners[0]);
-                        let other = winners
-                            .iter()
-                            .find(|r| {
-                                r.s.project_id == rows[b].s.project_id
-                                    && r.s.project_id != first.s.project_id
-                            })
-                            .or_else(|| {
-                                winners
-                                    .iter()
-                                    .find(|r| r.s.project_id != first.s.project_id)
-                            })
-                            .unwrap();
-                        a = rows.iter().position(|r| r.id() == first.id()).unwrap();
-                        b = rows.iter().position(|r| r.id() == other.id()).unwrap();
+                    if kit::button(ui, self.tr("Os 2 melhores projetos", "Top 2 projects", "Los 2 mejores proyectos"), winners.len() > 1) {
+                        a = rows.iter().position(|r| r.id() == winners[0].id()).unwrap_or(a);
+                        b = rows.iter().position(|r| r.id() == winners[1].id()).unwrap_or(b);
+                    }
+                    if kit::button(ui, self.tr("Trocar A e B", "Swap A and B", "Intercambiar A y B"), a != b) {
+                        std::mem::swap(&mut a, &mut b);
                     }
                 });
                 let (a, b) = (rows[a], rows[b]);
@@ -1162,7 +1163,7 @@ impl RunnerAutoApp {
                             "Elige sesiones distintas.",
                         ),
                         15.,
-                        kit::WARN,
+                        kit::WARN(),
                     );
                     return;
                 }
@@ -1180,124 +1181,116 @@ impl RunnerAutoApp {
                         .collect::<Vec<_>>()
                 };
                 let (ha, hb) = (a.hw(), b.hw());
-                for (label, (changed, missing)) in [
-                    (
-                        self.tr("Configurações", "Settings", "Ajustes"),
-                        difference(&raw(a), &raw(b)),
-                    ),
-                    ("Hardware", difference(&ha[..4], &hb[..4])),
-                    (
-                        self.tr("Driver", "Driver", "Controlador"),
-                        difference(&ha[4..], &hb[4..]),
-                    ),
-                ] {
-                    if changed || missing {
-                        txt(
-                            ui,
-                            format!(
-                                "{label} · {} {}",
-                                if changed {
-                                    self.tr(
-                                        "Valores diferentes",
-                                        "Different values",
-                                        "Valores distintos",
-                                    )
-                                } else {
-                                    ""
-                                },
-                                if missing {
-                                    self.tr(
-                                        "Dados incompletos",
-                                        "Incomplete data",
-                                        "Datos incompletos",
-                                    )
-                                } else {
-                                    ""
-                                }
-                            ),
-                            14.,
-                            kit::WARN,
-                        );
+                let settings = difference(&raw(a), &raw(b));
+                let hardware = difference(&ha, &hb);
+                // Count only metrics that exist in both sessions. Missing is not a tie.
+                let (mut wins_a, mut wins_b, mut ties, mut measured) = (0, 0, 0, 0);
+                for (x, y) in a.metrics().into_iter().zip(b.metrics()) {
+                    if let (Some(x), Some(y)) = (x, y) {
+                        measured += 1;
+                        if y - x > 0.005 { wins_b += 1 } else if x - y > 0.005 { wins_a += 1 } else { ties += 1; }
                     }
                 }
-                ScrollArea::horizontal()
-                    .id_salt("compare-table-scroll")
-                    .show(ui, |ui| {
-                        egui::Grid::new("compare-table")
-                            .striped(true)
-                            .spacing(vec2(30., 12.))
-                            .show(ui, |ui| {
-                                for t in ["", "A", "B", "Δ B − A"] {
-                                    txt(ui, t, 16., kit::GREEN);
-                                }
-                                ui.end_row();
-                                for (idx, title) in [
-                                    self.tr("FPS médio", "Average FPS", "FPS medios"),
-                                    "1% low",
-                                    self.tr("Máximo", "Maximum", "Máximo"),
-                                    self.tr("Pontos", "Score", "Puntos"),
-                                ]
-                                .iter()
-                                .enumerate()
-                                {
-                                    let (x, y) = (a.metrics()[idx], b.metrics()[idx]);
-                                    txt(ui, *title, 15., kit::FG);
-                                    for n in [number_fmt(x, 2), number_fmt(y, 2), delta(x, y)] {
-                                        ui.label(
-                                            RichText::new(n)
-                                                .font(style::doto(22.))
-                                                .color(kit::GREEN),
-                                        );
+                ui.add_space(12.);
+                let verdict = if measured == 0 {
+                    self.tr("Sem métricas em comum", "No common metrics", "Sin métricas en común").to_string()
+                } else if wins_a == wins_b {
+                    self.tr("Sem vantagem geral", "No overall advantage", "Sin ventaja general").to_string()
+                } else {
+                    let (name, n) = if wins_b > wins_a { ("B", wins_b) } else { ("A", wins_a) };
+                    format!("{name} {} {n}/{measured} {}", self.tr("vence em", "wins", "gana en"), self.tr("métricas comparáveis", "comparable metrics", "métricas comparables"))
+                };
+                txt(ui, verdict, 22., if measured > 0 && wins_a != wins_b { kit::GREEN() } else { kit::FG() });
+                txt(ui, format!("A: {wins_a} · B: {wins_b} · {}: {ties} · {}: {measured}/4", self.tr("Empates", "Ties", "Empates"), self.tr("Comparáveis", "Comparable", "Comparables")), 13., kit::SUB());
+                if settings.0 || hardware.0 {
+                    txt(ui, self.tr("Configurações ou hardware diferentes: a diferença não vem só da versão.", "Settings or hardware differ: the gap is not from the version alone.", "Ajustes o hardware distintos: la diferencia no viene solo de la versión."), 13., kit::WARN());
+                }
+                if settings.1 || hardware.1 || measured < 4 {
+                    txt(ui, self.tr("Alguns dados não foram registrados.", "Some data was not recorded.", "Algunos datos no se registraron."), 13., kit::SUB());
+                }
+                ui.add_space(12.);
+                txt(ui, self.tr("Desempenho · B em relação a A", "Performance · B relative to A", "Rendimiento · B respecto a A"), 18., kit::FG());
+                let titles = [self.tr("FPS médio", "Average FPS", "FPS promedio"), "1% low", self.tr("Máximo", "Maximum", "Máximo"), self.tr("Pontos", "Score", "Puntos")];
+                let ncols = if full >= 960. { 4 } else if full >= 480. { 2 } else { 1 };
+                for start in (0..4).step_by(ncols) {
+                    ui.columns(ncols, |cols| {
+                        for (j, col) in cols.iter_mut().enumerate() {
+                            let idx = start + j;
+                            let (x, y) = (a.metrics()[idx], b.metrics()[idx]);
+                            let diff = x.zip(y).map(|(x, y)| y - x);
+                            let color = match diff { Some(v) if v > 0.005 => kit::GREEN(), Some(v) if v < -0.005 => kit::RED(), _ => kit::SUB() };
+                            let percent = x.zip(diff).filter(|(x, _)| *x > 0.).map(|(x, v)| format!(" ({:+.1}%)", v / x * 100.)).unwrap_or_default();
+                            Frame::none().fill(kit::PANEL()).stroke(Stroke::new(1_f32, kit::EDGE())).rounding(12.).inner_margin(12.).show(col, |ui| {
+                                ui.set_width(ui.available_width());
+                                txt(ui, titles[idx], 13., kit::SUB());
+                                txt(ui, format!("{}{}", delta(x, y), percent), 19., color);
+                                let peak = x.unwrap_or(0.).max(y.unwrap_or(0.)).max(0.0001);
+                                for (name, value, ink) in [("A", x, kit::SUB()), ("B", y, kit::GREEN())] {
+                                    ui.horizontal(|ui| {
+                                        txt(ui, name, 12., kit::SUB());
+                                        txt(ui, number_fmt(value, 2), 17., kit::FG());
+                                    });
+                                    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 7.), Sense::hover());
+                                    ui.painter().rect_filled(r, 3., kit::EDGE());
+                                    if let Some(v) = value.filter(|v| v.is_finite() && *v >= 0.) {
+                                        let end = r.left() + r.width() * (v / peak).clamp(0., 1.) as f32;
+                                        ui.painter().rect_filled(Rect::from_min_max(r.min, pos2(end, r.bottom())), 3., ink);
                                     }
-                                    ui.end_row();
-                                }
-                                for i in 0..count + 5 {
-                                    let (k, x, y) = if i < count {
-                                        (
-                                            fields[i],
-                                            self.val(a, SETTINGS[i]),
-                                            self.val(b, SETTINGS[i]),
-                                        )
-                                    } else {
-                                        let j = i - count;
-                                        (
-                                            [
-                                                "CPU",
-                                                "GPU",
-                                                "VRAM",
-                                                "RAM",
-                                                self.tr("Driver", "Driver", "Controlador"),
-                                            ][j],
-                                            ha[j]
-                                                .clone()
-                                                .unwrap_or_else(|| self.missing_bench().into()),
-                                            hb[j]
-                                                .clone()
-                                                .unwrap_or_else(|| self.missing_bench().into()),
-                                        )
-                                    };
-                                    let eq = x == y;
-                                    let absent =
-                                        x == self.missing_bench() || y == self.missing_bench();
-                                    txt(ui, k, 14., kit::SUB);
-                                    txt(ui, x, 14., kit::FG);
-                                    txt(ui, y, 14., kit::FG);
-                                    txt(
-                                        ui,
-                                        if absent {
-                                            "—"
-                                        } else if eq {
-                                            "="
-                                        } else {
-                                            "≠"
-                                        },
-                                        16.,
-                                        if eq { kit::SUB } else { kit::WARN },
-                                    );
-                                    ui.end_row();
                                 }
                             });
+                        }
                     });
+                    ui.add_space(4.);
+                }
+                ui.add_space(14.);
+                // Separate technical parameters from hardware; color only differences.
+                for (start, end, heading) in [
+                    (0, count, self.tr("Configurações do jogo", "Game settings", "Configuración del juego")),
+                    (count, count + 5, "Hardware"),
+                ] {
+                    txt(ui, heading, 18., kit::FG());
+                    let desktop = full >= 700.;
+                    if desktop {
+                        ui.columns(4, |cols| {
+                            for (col, label) in cols.iter_mut().zip([self.tr("Parâmetro", "Parameter", "Parámetro"), "A", "B", self.tr("Status", "Status", "Estado")]) {
+                                txt(col, label, 12., kit::SUB());
+                            }
+                        });
+                    }
+                    for i in start..end {
+                        let (key, x, y) = if i < count {
+                            (fields[i], self.val(a, SETTINGS[i]), self.val(b, SETTINGS[i]))
+                        } else {
+                            let j = i - count;
+                            (["CPU", "GPU", "VRAM", "RAM", self.tr("Driver", "Driver", "Controlador")][j],
+                                ha[j].clone().unwrap_or_else(|| self.missing_bench().into()),
+                                hb[j].clone().unwrap_or_else(|| self.missing_bench().into()))
+                        };
+                        let absent = x == self.missing_bench() || y == self.missing_bench();
+                        let differs = !absent && x != y;
+                        let mark = if absent { self.tr("Sem dados", "No data", "Sin datos") } else if differs { self.tr("Diferente", "Different", "Distinto") } else { self.tr("Igual", "Same", "Igual") };
+                        let ink = if differs { kit::WARN() } else { kit::SUB() };
+                        Frame::none().fill(kit::PANEL()).rounding(8.).inner_margin(10.).show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            if desktop {
+                                ui.columns(4, |cols| {
+                                    txt(&mut cols[0], key, 14., kit::SUB());
+                                    txt(&mut cols[1], &x, 14., kit::FG());
+                                    txt(&mut cols[2], &y, 14., kit::FG());
+                                    txt(&mut cols[3], mark, 13., ink);
+                                });
+                            } else {
+                                ui.horizontal_wrapped(|ui| { txt(ui, key, 14., kit::FG()); txt(ui, mark, 12., ink); });
+                                ui.columns(2, |cols| {
+                                    txt(&mut cols[0], format!("A · {x}"), 14., kit::FG());
+                                    txt(&mut cols[1], format!("B · {y}"), 14., kit::FG());
+                                });
+                            }
+                        });
+                    }
+                    ui.add_space(16.);
+                }
+
             });
     }
 }
@@ -1358,6 +1351,39 @@ mod dashboard_tests {
         );
     }
     #[test]
+    fn redesigned_pages_handle_multiple_widths_themes_and_locales() {
+        let ctx = egui::Context::default();
+        let mut app = RunnerAutoApp::new_with_config(&ctx, UserConfig::default(), false);
+        let mut a = layout_session();
+        let mut b = a.clone();
+        a.session_id = "a".into();
+        b.session_id = "b".into();
+        b.metrics.fps_average = Some(50.);
+        b.metrics.fps_1_percent_low = None;
+        let rows = [Run { s: &a, score: Some(50.) }, Run { s: &b, score: None }];
+        for theme in [ThemeMode::Dark, ThemeMode::Light] {
+            app.pal = Palette::for_mode(theme);
+            style::apply_theme(&ctx, &app.pal);
+            for locale in [UiLocale::PtBr, UiLocale::En, UiLocale::Es] {
+                app.locale = locale;
+                for width in [380., 768., 1024., 1440.] {
+                    let mut d = Dashboard::default();
+                    for tab in [1, 2] {
+                        let _ = ctx.run(egui::RawInput {
+                            screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(width, 800.))),
+                            ..Default::default()
+                        }, |ctx| {
+                            egui::CentralPanel::default().show(ctx, |ui| {
+                                if tab == 1 { app.history_page(ui, &mut d, &rows) } else { app.compare_page(ui, &mut d, &rows) }
+                            });
+                        });
+                    }
+                    assert_eq!(d.selected, rows[0].id());
+                }
+            }
+        }
+    }
+    #[test]
     fn thresholds_and_exports() {
         let mut app =
             RunnerAutoApp::new_with_config(&egui::Context::default(), UserConfig::default(), false);
@@ -1407,7 +1433,21 @@ mod dashboard_tests {
         assert!(serde_json::to_string(&PublicRun::build(&app, r, true))
             .unwrap()
             .contains("Radeon"));
-        assert!(image::load_from_memory(&card_png(&[rows[0].lines(&app)]).unwrap()).is_ok());
+        for dark in [true, false] {
+            let png = card_png(&app, &rows, dark).unwrap();
+            let decoded = image::load_from_memory(&png).unwrap().into_rgb8();
+            assert_eq!((decoded.width(), decoded.height()), (CARD_W, CARD_H));
+            let palette = Palette::for_mode(if dark { ThemeMode::Dark } else { ThemeMode::Light });
+            assert_eq!(decoded.get_pixel(0, 0).0, [palette.bg.r(), palette.bg.g(), palette.bg.b()]);
+            let mut with_curve = PublicRun::build(&app, r, true);
+            with_curve.frametime_tail = vec![(10, 16.), (11, 20.), (12, 15.)];
+            let full = card_png(&app, &[rows[0].clone(), with_curve.clone()], dark).unwrap();
+            let full = image::load_from_memory(&full).unwrap().into_rgb8();
+            assert_eq!((full.width(), full.height()), (CARD_W, 2 * CARD_H));
+            let exact = card_png(&app, &[with_curve], dark).unwrap();
+            let exact = image::load_from_memory(&exact).unwrap().into_rgb8();
+            assert_eq!(image::imageops::crop_imm(&full, 0, CARD_H, CARD_W, CARD_H).to_image(), exact);
+        }
         assert_eq!(csv_field("a,\"b"), "\"a,\"\"b\"");
         for service in ["WhatsApp", "Telegram"] {
             let url = url::Url::parse(&link_text(service, "ação & + #").unwrap()).unwrap();

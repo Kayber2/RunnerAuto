@@ -1,4 +1,4 @@
-//! Private MangoHud logs per launch. Never aggregate simultaneous swapchains.
+//! Private Vulkan and MangoHud logs per launch. Never aggregate simultaneous swapchains.
 use super::*;
 use std::io::{BufRead, BufReader};
 use std::process::Command;
@@ -29,12 +29,19 @@ impl Capture {
         let file = dir.join("MangoHud.conf");
         let settings = options(dir, show, "\n");
         fs::write(&file, format!("{settings}\n"))?;
-        for (key, value) in [
+        // PengVIn rebuilds the HUD environment for the title. Let the Vulkan
+        // loader discover the session layer independently inside that process.
+        let mut vars = vec![
             ("MANGOHUD", "1".to_string()),
             ("MANGOHUD_CONFIGFILE", file.display().to_string()),
             ("MANGOHUD_CONFIG", options(dir, show, ",")),
             ("RUNNERAUTO_CAPTURE", dir.display().to_string()),
-        ] {
+        ];
+        if let Ok((key, paths)) = install_present_layer(dir) {
+            vars.push((key, paths));
+            vars.push(("RUNNERAUTO_PRESENT", "1".into()));
+        }
+        for (key, value) in vars {
             if boxed {
                 cmd.arg(format!("{key}={value}"));
             } else {
@@ -47,6 +54,43 @@ impl Capture {
         configure(cmd, self.0.path());
     }
 }
+fn install_present_layer(dir: &Path) -> Result<(&'static str, String)> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
+    let library = dir.join("librunnerauto_present.so");
+    fs::write(
+        &library,
+        include_bytes!(concat!(env!("OUT_DIR"), "/librunnerauto_present.so")),
+    )?;
+    let manifest = serde_json::json!({
+        "file_format_version":"1.0.0",
+        "layer":{
+            "name":"VK_LAYER_RUNNERAUTO_present", "type":"GLOBAL",
+            "library_path":library, "api_version":"1.4.0", "implementation_version":"1",
+            "description":"RunnerAuto frame timing",
+            "enable_environment":{"RUNNERAUTO_PRESENT":"1"},
+            "disable_environment":{"RUNNERAUTO_DISABLE_PRESENT":"1"}
+        }
+    });
+    fs::write(dir.join("RunnerAuto.json"), serde_json::to_vec(&manifest)?)?;
+    let key = if std::env::var_os("VK_IMPLICIT_LAYER_PATH").is_some_and(|p| !p.is_empty()) {
+        "VK_IMPLICIT_LAYER_PATH"
+    } else {
+        "VK_ADD_IMPLICIT_LAYER_PATH"
+    };
+    let old = std::env::var_os(key).unwrap_or_default();
+    let paths = std::env::join_paths(
+        std::iter::once(dir.to_owned())
+            .chain(std::env::split_paths(&old).filter(|p| !p.as_os_str().is_empty())),
+    )?;
+    Ok((
+        key,
+        paths
+            .into_string()
+            .map_err(|_| anyhow::anyhow!("Vulkan layer path"))?,
+    ))
+}
+
 fn options(dir: &Path, show: bool, sep: &str) -> String {
     // MangoHud 0.7.2 skips autostart when no_display is set. Keep its
     // render loop alive even when the user wants a hidden overlay.
@@ -62,6 +106,25 @@ fn options(dir: &Path, show: bool, sep: &str) -> String {
     ]
     .join(sep)
 }
+fn direct_source(card: HomeProjectCard) -> Option<&'static str> {
+    match card {
+        HomeProjectCard::PengVIn => Some("PengVIn / Vulkan"),
+        HomeProjectCard::VictoryBogdy => Some("Victory Bogdy / Vulkan"),
+        _ => None,
+    }
+}
+
+pub(crate) fn configure_proton(cmd: &mut Command, dir: &Path, card: HomeProjectCard) {
+    configure(cmd, dir);
+    if direct_source(card).is_some() {
+        // The loader runs inside Proton. Export the session path to the
+        // command only, leaving MangoHud available on older loaders.
+        if let Ok((key, paths)) = install_present_layer(dir) {
+            cmd.env(key, paths).env("RUNNERAUTO_PRESENT", "1");
+        }
+    }
+}
+
 pub(crate) fn configure(cmd: &mut Command, dir: &Path) {
     let options = options(dir, false, ",");
     cmd.env("RUNNERAUTO_CAPTURE", dir)
@@ -71,6 +134,9 @@ pub(crate) fn configure(cmd: &mut Command, dir: &Path) {
 
 #[derive(Default)]
 struct Samples {
+    native: bool,
+    previous_ns: Option<u64>,
+    memory_read: Option<Instant>,
     driver_column: Option<usize>,
     driver: Option<String>,
     frames: metrics::Stream,
@@ -82,11 +148,36 @@ struct Samples {
 impl Samples {
     fn push(&mut self, line: &str) {
         let line = line.trim().trim_start_matches('\u{feff}');
-        if self.indexes.is_none(){
-            if let Some(i)=self.driver_column.take(){
-                self.driver=line.split(',').nth(i).map(|v|v.trim().trim_matches('"')).filter(|v|v.len()<100&&v.chars().any(|c|c.is_ascii_digit())&&!v.contains(['/', '\\']) ).map(str::to_string);
+        if self.native {
+            let Ok(ns) = line.parse::<u64>() else { return };
+            if let Some(previous) = self.previous_ns.replace(ns) {
+                let dt = ns.saturating_sub(previous) as f64 / 1_000_000.;
+                if (0.1..=60000.).contains(&dt) {
+                    self.frames.push(dt);
+                    self.last = Some(1000. / dt);
+                }
             }
-            self.driver_column=line.split(',').position(|c|matches!(c.trim().trim_matches('"').to_ascii_lowercase().as_str(),"driver"|"gpu_driver"|"driver_version"));
+            return;
+        }
+        if self.indexes.is_none() {
+            if let Some(i) = self.driver_column.take() {
+                self.driver = line
+                    .split(',')
+                    .nth(i)
+                    .map(|v| v.trim().trim_matches('"'))
+                    .filter(|v| {
+                        v.len() < 100
+                            && v.chars().any(|c| c.is_ascii_digit())
+                            && !v.contains(['/', '\\'])
+                    })
+                    .map(str::to_string);
+            }
+            self.driver_column = line.split(',').position(|c| {
+                matches!(
+                    c.trim().trim_matches('"').to_ascii_lowercase().as_str(),
+                    "driver" | "gpu_driver" | "driver_version"
+                )
+            });
         }
         let mut cols = line.split(',');
         if line
@@ -134,6 +225,59 @@ impl Samples {
             self.last = Some(1000. / dt);
         }
     }
+}
+// Read memory outside the render thread. Only accept the process tagged
+// with this session (a container PID can refer to another host process).
+fn process_memory(path: &Path, tag: &str) -> Option<(Option<f64>, Option<f64>)> {
+    let pid = path
+        .file_stem()?
+        .to_str()?
+        .split('-')
+        .nth(1)?
+        .parse::<u32>()
+        .ok()?;
+    let root = PathBuf::from(format!("/proc/{pid}"));
+    if !fs::read(root.join("environ"))
+        .ok()?
+        .split(|b| *b == 0)
+        .any(|v| v == tag.as_bytes())
+    {
+        return None;
+    }
+    let mib = |line: &str| {
+        let mut fields = line.split_whitespace().skip(1);
+        let kb = fields.next()?.parse::<u64>().ok()?;
+        (kb > 0 && matches!(fields.next(), Some("kB" | "KiB"))).then_some(kb as f64 / 1024.)
+    };
+    let status = fs::read_to_string(root.join("status")).ok()?;
+    let ram = status
+        .lines()
+        .find(|l| l.starts_with("VmRSS:"))
+        .and_then(mib);
+    let mut vram = None;
+    for fd in fs::read_dir(root.join("fd"))
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        let Ok(target) = fs::read_link(fd.path()) else {
+            continue;
+        };
+        if !target.starts_with("/dev/dri") {
+            continue;
+        }
+        if let Ok(info) = fs::read_to_string(root.join("fdinfo").join(fd.file_name())) {
+            // Multiple descriptors can refer to the same DRM client.
+            let value = info
+                .lines()
+                .find(|l| l.starts_with("drm-memory-vram:"))
+                .and_then(mib);
+            if value > vram {
+                vram = value;
+            }
+        }
+    }
+    Some((ram, vram))
 }
 struct Log {
     input: BufReader<File>,
@@ -198,12 +342,36 @@ impl RunnerAutoApp {
                 profile,
             )
         } else if let Some(card) = external {
-            let r=self.config.external_engine_installations.iter().find(|e| e.project==card && self.active_game_session_key.as_deref()==Some(&external_engine_key(e)));
-            let mode=self.config.engine_console(card);
-            let mut data=r.and_then(|e|performance_profiles::Target::external(&self.config.install_root,e,self.caps_for(e.gpu.unwrap_or(self.gpu.vendor))).ok())
-             .and_then(|t|performance_profiles::monitoring_profile(&t,self.locale,mode==EngineConsoleMode::SeriesS)).unwrap_or_else(||serde_json::json!({}));
-            data["engine_preset"]=format!("{mode:?}").into();
-            (card,r.map(|e|e.version.clone()).or_else(||self.save_session.as_ref().map(|r|r.version.clone())).unwrap_or_default(),data)
+            let r = self.config.external_engine_installations.iter().find(|e| {
+                e.project == card
+                    && self.active_game_session_key.as_deref() == Some(&external_engine_key(e))
+            });
+            let mode = self.config.engine_console(card);
+            let mut data = r
+                .and_then(|e| {
+                    performance_profiles::Target::external(
+                        &self.config.install_root,
+                        e,
+                        self.caps_for(e.gpu.unwrap_or(self.gpu.vendor)),
+                    )
+                    .ok()
+                })
+                .and_then(|t| {
+                    performance_profiles::monitoring_profile(
+                        &t,
+                        self.locale,
+                        mode == EngineConsoleMode::SeriesS,
+                    )
+                })
+                .unwrap_or_else(|| serde_json::json!({}));
+            data["engine_preset"] = format!("{mode:?}").into();
+            (
+                card,
+                r.map(|e| e.version.clone())
+                    .or_else(|| self.save_session.as_ref().map(|r| r.version.clone()))
+                    .unwrap_or_default(),
+                data,
+            )
         } else {
             let cfg = &self.config.pengvin;
             let preset = match crate::pengvin_panel::selected_preset(
@@ -218,7 +386,7 @@ impl RunnerAutoApp {
                 None => "profile.custom".to_string(),
             };
             let mut profile = serde_json::json!({"graphics_preset":preset});
-            let current=crate::pengvin_panel::benchmark_values(cfg);
+            let current = crate::pengvin_panel::benchmark_values(cfg);
             let get = |key: &str| {
                 current
                     .get(&format!("display.{key}"))
@@ -228,7 +396,8 @@ impl RunnerAutoApp {
                 profile["fps_limit"] = format!("{:.0}", 1000. / ms).into();
             }
             for (field, key) in [
-                ("resolution", "output"), ("display_mode","fullscreen"),
+                ("resolution", "output"),
+                ("display_mode", "fullscreen"),
                 ("upscaling", "upscaler"),
                 ("upscaling_mode", "upscaler_quality"),
                 ("frame_generator", "frame_generation"),
@@ -238,11 +407,21 @@ impl RunnerAutoApp {
                     profile[field] = get(key).clone();
                 }
             }
-            if let Some(v)=current.get("title.console"){ profile["engine_preset"]=v.clone(); }
-            (HomeProjectCard::PengVIn, self.pengvin_library().map(|r|r.record.version).unwrap_or_else(||"Radicle".into()), profile)
+            if let Some(v) = current.get("title.console") {
+                profile["engine_preset"] = v.clone();
+            }
+            (
+                HomeProjectCard::PengVIn,
+                self.pengvin_library()
+                    .map(|r| r.record.version)
+                    .unwrap_or_else(|| "Radicle".into()),
+                profile,
+            )
         };
-        if card!=HomeProjectCard::PengVIn{profile["proton"]=crate::proton::capture_label(card).into();}
-        profile["platform"]="linux".into();
+        if card != HomeProjectCard::PengVIn {
+            profile["proton"] = crate::proton::capture_label(card).into();
+        }
+        profile["platform"] = "linux".into();
         let timestamp = chrono::Utc::now();
         let mut session = Session {
             timestamp,
@@ -261,6 +440,7 @@ impl RunnerAutoApp {
             duration_seconds: 0,
             metrics: Default::default(),
         };
+        let direct = direct_source(card);
         let (stop, rx) = mpsc::channel();
         self.fps.stop = Some(stop);
         self.fps.notice = None;
@@ -274,10 +454,15 @@ impl RunnerAutoApp {
                     .find(|(name, _)| *name == key)
                     .map(|(_, value)| value.as_str())
             };
-            if let Some(driver)=value("Driver"){
-                if driver.chars().all(|c|c.is_ascii_alphanumeric()||c=='_'){
-                    if let Ok(ver)=fs::read_to_string(Path::new("/sys/module").join(driver).join("version")){
-                        session.driver_version=Some(format!("{driver} {}",ver.trim()));
+            if let Some(driver) = value("Driver") {
+                if driver
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_')
+                {
+                    if let Ok(ver) =
+                        fs::read_to_string(Path::new("/sys/module").join(driver).join("version"))
+                    {
+                        session.driver_version = Some(format!("{driver} {}", ver.trim()));
                     }
                 }
             }
@@ -333,25 +518,72 @@ impl RunnerAutoApp {
                             Log {
                                 input: BufReader::new(f),
                                 pending: String::new(),
-                                samples: Samples::default(),
+                                samples: Samples {
+                                    native: direct.is_some()
+                                        && file.starts_with("present-")
+                                        && file
+                                            .trim_end_matches(".csv")
+                                            .split('-')
+                                            .skip(1)
+                                            .all(|v| v.parse::<u32>().is_ok()),
+                                    ..Default::default()
+                                },
                             },
                         );
                     }
                 }
-                for log in logs.values_mut() {
+                for (path, log) in &mut logs {
+                    let previous = log.samples.previous_ns;
                     log.read(end.is_some())?;
+                    let data = &mut log.samples;
+                    if prefs.memory
+                        && data.native
+                        && data.previous_ns != previous
+                        && data
+                            .memory_read
+                            .is_none_or(|at| at.elapsed() >= Duration::from_secs(1))
+                    {
+                        data.memory_read = Some(Instant::now());
+                        if let Some((ram, vram)) = process_memory(path, &tag) {
+                            if ram > data.ram {
+                                data.ram = ram;
+                            }
+                            if vram > data.vram {
+                                data.vram = vram;
+                            }
+                        }
+                    }
                 }
+                // Prefer direct presentation timestamps at equal duration. A
+                // short-lived auxiliary window must not mask a longer game log.
                 if let Some(log) = logs
                     .values()
                     .filter(|l| l.samples.last.is_some())
-                    .max_by_key(|l| l.samples.frames.metrics().intervals)
+                    .max_by_key(|l| {
+                        (
+                            if direct.is_some() {
+                                l.samples.frames.duration_seconds()
+                            } else {
+                                0
+                            },
+                            l.samples.native,
+                            l.samples.frames.metrics().intervals,
+                        )
+                    })
                 {
-                    if session.capture_source != "MangoHud / Vulkan" {
+                    let source = if log.samples.native {
+                        direct.expect("direct stream has a registered source")
+                    } else {
+                        "MangoHud / Vulkan"
+                    };
+                    if session.capture_source != source {
                         first = None;
-                        session.capture_source = "MangoHud / Vulkan".into();
+                        session.capture_source = source.into();
                     }
                     let data = &log.samples;
-                    if let Some(driver)=&data.driver{session.driver_version=Some(driver.clone());}
+                    if let Some(driver) = &data.driver {
+                        session.driver_version = Some(driver.clone());
+                    }
                     let previous = session.metrics.intervals;
                     session.metrics = data.frames.metrics();
                     let changed = session.metrics.intervals != previous;
@@ -485,11 +717,19 @@ fn linux_log_reaches_history_and_ranking() {
         false,
     );
     let capture = Capture::prepare(true).unwrap();
-    let mut sample = String::from("os,gpu_driver\nLinux,Mesa 25.1\nfps,frametime,cpu_load,gpu_vram_used,ram_used,elapsed\n");
+    let mut sample = String::from(
+        "os,gpu_driver\nLinux,Mesa 25.1\nfps,frametime,cpu_load,gpu_vram_used,ram_used,elapsed\n",
+    );
     sample.push_str(&"50,20,12,6,9,500\n".repeat(1500));
     fs::write(capture.0.path().join("game_test.csv"), sample).unwrap();
-    app.config.pengvin.overrides.insert("display.output".into(),serde_json::json!("1920x1080"));
-    app.config.pengvin.overrides.insert("title.console".into(),serde_json::json!("series-s"));
+    app.config
+        .pengvin
+        .overrides
+        .insert("display.output".into(), serde_json::json!("1920x1080"));
+    app.config
+        .pengvin
+        .overrides
+        .insert("title.console".into(), serde_json::json!("series-s"));
     app.start_linux_fps(Some(capture), 321, None, None);
     app.config.pengvin.overrides.clear();
     app.fps.finish(false);
@@ -502,9 +742,9 @@ fn linux_log_reaches_history_and_ranking() {
     let rows = storage::load(&file).unwrap();
     assert_eq!(rows.len(), 1);
     let s = rows[0].clone();
-    assert_eq!(s.driver_version.as_deref(),Some("Mesa 25.1"));
-    assert_eq!(s.profile["resolution"],"1920x1080");
-    assert_eq!(s.profile["engine_preset"],"series-s");
+    assert_eq!(s.driver_version.as_deref(), Some("Mesa 25.1"));
+    assert_eq!(s.profile["resolution"], "1920x1080");
+    assert_eq!(s.profile["engine_preset"], "series-s");
     assert_eq!(s.metrics.fps_average, Some(50.));
     assert_eq!(s.metrics.intervals, 1500);
     assert_eq!(s.capture_source, "MangoHud / Vulkan");
@@ -521,6 +761,7 @@ fn hidden_hud_keeps_logging_and_passes_options_inside_distrobox() {
     assert!(!config.contains("no_display"));
     assert!(config.contains("alpha=0\n"));
     assert!(cmd.get_args().any(|a| a == "MANGOHUD=1"));
+    assert!(cmd.get_args().any(|a| a == "RUNNERAUTO_PRESENT=1"));
     assert!(cmd
         .get_args()
         .any(|a| a.to_string_lossy().contains("log_interval=0")));
@@ -569,4 +810,174 @@ fn replay_real_mango_log() {
     assert_eq!(ranking::calculate(&root, s).unwrap().unwrap().rank, 1);
     assert_eq!(storage::reset_benchmarks(&root).unwrap(), 1);
     assert!(ranking::Board::load(&root, "AMD").unwrap().rows.is_empty());
+}
+
+#[test]
+fn pengvin_present_intervals_and_private_layer() {
+    let cap = Capture::prepare(true).unwrap();
+    let mut cmd = Command::new("pengvin");
+    cap.pengvin_env(&mut cmd, false, false).unwrap();
+    assert!(cmd.get_envs().any(|(k, _)| k == "RUNNERAUTO_PRESENT"));
+    let path = cap.0.path().to_owned();
+    assert!(path.join("RunnerAuto.json").is_file());
+    assert!(path.join("librunnerauto_present.so").is_file());
+    drop(cap);
+    assert!(!path.exists());
+    let mut s = Samples {
+        native: true,
+        ..Default::default()
+    };
+    for line in ["present_ns", "10000000", "bad", "30000000", "50000000"] {
+        s.push(line);
+    }
+    assert_eq!(s.frames.metrics().intervals, 2);
+    assert_eq!(s.frames.metrics().fps_average, Some(50.));
+}
+
+#[test]
+#[ignore = "Set RUNNERAUTO_TEST_VULKAN_PROBE to the compiled headless Vulkan probe"]
+fn pengvin_live_vulkan_ranking() {
+    live_vulkan_ranking(HomeProjectCard::PengVIn, false, true);
+}
+
+#[test]
+fn victory_enables_both_backends_for_this_launch_only() {
+    let cap = Capture::prepare(true).unwrap();
+    for card in [HomeProjectCard::VictoryBogdy, HomeProjectCard::Vodka] {
+        let mut cmd = Command::new("umu-run");
+        configure_proton(&mut cmd, cap.0.path(), card);
+        let has = |name: &str| {
+            cmd.get_envs()
+                .any(|(key, value)| key == name && value.is_some())
+        };
+        assert!(has("MANGOHUD") && has("MANGOHUD_CONFIG"));
+        assert_eq!(
+            has("RUNNERAUTO_PRESENT"),
+            card == HomeProjectCard::VictoryBogdy
+        );
+        assert_eq!(
+            has("VK_ADD_IMPLICIT_LAYER_PATH") || has("VK_IMPLICIT_LAYER_PATH"),
+            card == HomeProjectCard::VictoryBogdy
+        );
+    }
+}
+
+#[test]
+#[ignore = "Requires the headless Vulkan probe"]
+fn victory_direct_only() {
+    live_vulkan_ranking(HomeProjectCard::VictoryBogdy, false, true);
+}
+
+#[test]
+#[ignore = "Requires the headless Vulkan probe and MangoHud"]
+fn victory_with_mangohud() {
+    live_vulkan_ranking(HomeProjectCard::VictoryBogdy, true, true);
+}
+
+#[test]
+#[ignore = "Requires the headless Vulkan probe and MangoHud"]
+fn victory_mangohud_fallback() {
+    live_vulkan_ranking(HomeProjectCard::VictoryBogdy, true, false);
+}
+
+#[cfg(test)]
+fn live_vulkan_ranking(card: HomeProjectCard, mango: bool, direct: bool) {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = RunnerAutoApp::new_with_config(
+        &egui::Context::default(),
+        UserConfig {
+            install_root: dir.path().to_owned(),
+            ..Default::default()
+        },
+        false,
+    );
+    let cap = Capture::prepare(true).unwrap();
+    let mut cmd = Command::new("/usr/bin/env");
+    let external = (card != HomeProjectCard::PengVIn).then_some(card);
+    if external.is_some() {
+        configure_proton(&mut cmd, cap.0.path(), card);
+        if !direct {
+            cmd.env("RUNNERAUTO_DISABLE_PRESENT", "1");
+        }
+        if !mango {
+            cmd.env_remove("MANGOHUD").env("DISABLE_MANGOHUD", "1");
+        }
+    } else {
+        // Exercise concurrent fallback discovery without adding its frames.
+        fs::write(
+            cap.0.path().join("hud.csv"),
+            format!("fps,frametime\n{}", "50,20\n".repeat(100)),
+        )
+        .unwrap();
+        cap.pengvin_env(&mut cmd, true, false).unwrap();
+        cmd.arg("/usr/bin/env").args([
+            "-u",
+            "MANGOHUD",
+            "-u",
+            "MANGOHUD_CONFIG",
+            "-u",
+            "MANGOHUD_CONFIGFILE",
+            "DISABLE_MANGOHUD=1",
+        ]);
+    }
+    cmd.arg(std::env::var_os("RUNNERAUTO_TEST_VULKAN_PROBE").unwrap());
+    let log_dir = cap.0.path().to_owned();
+    let mut child = cmd.spawn().unwrap();
+    app.start_linux_fps(Some(cap), child.id(), None, external);
+    let mut live = false;
+    loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            assert!(status.success());
+            break;
+        }
+        thread::sleep(Duration::from_millis(100));
+        app.fps.drain();
+        live |= !app.fps.frametimes.is_empty();
+    }
+    if external.is_some() {
+        let files = fs::read_dir(log_dir)
+            .unwrap()
+            .flatten()
+            .map(|f| f.file_name().to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+        assert_eq!(files.iter().any(|n| n.starts_with("present-")), direct);
+        assert_eq!(
+            files.iter().any(|n| n.ends_with(".csv")
+                && !n.starts_with("present-")
+                && !n.ends_with("_summary.csv")),
+            mango
+        );
+    }
+    app.fps.finish(false);
+    for job in app.fps.jobs.drain(..) {
+        job.join().unwrap();
+    }
+    app.fps.drain();
+    assert!(live);
+    let root = folder(&app.config);
+    let rows = storage::load(&storage::path(&root, "AMD", card.memory_filter_id())).unwrap();
+    assert_eq!(rows.len(), 1);
+    let s = &rows[0];
+    eprintln!(
+        "{} seconds, {} intervals, avg {:?}, low {:?}, RAM {:?}",
+        s.duration_seconds,
+        s.metrics.intervals,
+        s.metrics.fps_average,
+        s.metrics.fps_1_percent_low,
+        s.metrics.ram_peak_mb
+    );
+    assert_eq!(s.project_id, card.memory_filter_id());
+    assert_eq!(s.project_name, card.label());
+    if direct {
+        assert_eq!(s.capture_source, direct_source(card).unwrap());
+        assert_eq!(s.metrics.intervals, 1600);
+    } else {
+        assert_eq!(s.capture_source, "MangoHud / Vulkan");
+    }
+    assert!(s.metrics.fps_average.unwrap() > 0.);
+    assert!(s.metrics.fps_max.unwrap() > 0.);
+    assert!(s.metrics.fps_1_percent_low.unwrap() > 0.);
+    assert!(s.metrics.frametime_average_ms.unwrap() > 0.);
+    assert!(s.metrics.ram_peak_mb.unwrap() > 0.);
+    assert_eq!(ranking::calculate(&root, s).unwrap().unwrap().rank, 1);
 }

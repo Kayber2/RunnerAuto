@@ -32,6 +32,8 @@ pub enum SettingsAdapter {
     StivenIni,
     ClancyIni,
     RadeonCityIni,
+    /// Perfil e editor nativos, com execução direta.
+    DirectIni,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -58,6 +60,7 @@ pub struct ProjectIntegration {
 
 const AMD_NVIDIA: &[GpuVendor] = &[GpuVendor::Amd, GpuVendor::Nvidia];
 const AMD_ONLY: &[GpuVendor] = &[GpuVendor::Amd];
+const AMD_NVIDIA_INTEL: &[GpuVendor] = &[GpuVendor::Amd, GpuVendor::Nvidia, GpuVendor::Intel];
 
 /// Registro central de integrações externas.
 /// Intel Arc só deve ser incluída quando o projeto upstream confirmar suporte utilizável,
@@ -135,10 +138,10 @@ pub const EXTERNAL_PROJECTS: &[ProjectIntegration] = &[
         install_folder: "VODKA-RDNA",
         executable: "vodka.exe",
         repository: "VGLALALA/vodka-rdna",
-        repository_url: "https://github.com/VGLALALA/vodka-rdna",
-        releases_url: "https://github.com/VGLALALA/vodka-rdna/releases",
+        repository_url: "https://git.gtahub.st/github/VGLALALA--vodka-rdna",
+        releases_url: "https://git.gtahub.st/github/VGLALALA--vodka-rdna/releases",
         alternative_releases_url: None,
-        forgejo_sources: &[],
+        forgejo_sources: &["https://git.gtahub.st/api/v1/repos/github/VGLALALA--vodka-rdna/releases?limit=50"],
         supported_gpus: AMD_ONLY,
         game_path_mode: GamePathMode::Directory,
         settings_adapter: SettingsAdapter::VodkaIni,
@@ -218,6 +221,42 @@ pub const EXTERNAL_PROJECTS: &[ProjectIntegration] = &[
         supports_cache_management: true,
         supports_preset_exchange: true,
     },
+    ProjectIntegration {
+        id: "larp-more-better",
+        upstream_id: "larp-more-better/larp-more-better",
+        project: HomeProjectCard::LarpMoreBetter,
+        install_folder: "LarpMoreBetter",
+        executable: "larp.exe",
+        repository: "larp-more-better/larp-more-better",
+        repository_url: "https://github.com/larp-more-better/larp-more-better",
+        releases_url: "https://github.com/larp-more-better/larp-more-better/releases",
+        alternative_releases_url: None,
+        forgejo_sources: &[],
+        supported_gpus: AMD_NVIDIA_INTEL,
+        game_path_mode: GamePathMode::Directory,
+        settings_adapter: SettingsAdapter::DirectIni,
+        supports_save_management: true,
+        supports_cache_management: true,
+        supports_preset_exchange: true,
+    },
+    ProjectIntegration {
+        id: "victory-bogdy",
+        upstream_id: "rad:zAcnoYcDAjaT2pVwiEwrtdHZ2DRk",
+        project: HomeProjectCard::VictoryBogdy,
+        install_folder: "Victory-Bogdy",
+        executable: "victory-amd.exe",
+        repository: "victory-bogdy/victory-bogdy",
+        repository_url: "https://radicle.network/nodes/oak.radicle.garden/rad%3AzAcnoYcDAjaT2pVwiEwrtdHZ2DRk",
+        releases_url: "https://git.victorybogdy.com/victory-bogdy/victory-bogdy/releases",
+        alternative_releases_url: None,
+        forgejo_sources: &["https://git.victorybogdy.com/api/v1/repos/victory-bogdy/victory-bogdy/releases?limit=50"],
+        supported_gpus: AMD_ONLY,
+        game_path_mode: GamePathMode::Directory,
+        settings_adapter: SettingsAdapter::DirectIni,
+        supports_save_management: true,
+        supports_cache_management: true,
+        supports_preset_exchange: true,
+    },
 ];
 
 /// Official runtime package names. Do not confuse a GUI launcher or source archive with the runtime.
@@ -242,6 +281,8 @@ pub fn package_name_matches(project: HomeProjectCard, name: &str) -> bool {
         HomeProjectCard::Jaxe => name.starts_with("jaxe-v") && name.ends_with(".zip") && !name.contains("source"),
         HomeProjectCard::ProjectKovak => name == "kovak-win64.zip",
         HomeProjectCard::Shadder => matches!(name.as_str(),"shadder-v10.0-windows.zip"|"shadder-v11.5-windows.zip"),
+        HomeProjectCard::LarpMoreBetter => name == "larpmorebetter-0.8.1.zip",
+        HomeProjectCard::VictoryBogdy => name == crate::direct_ports::VICTORY,
         _ => false,
     }
 }
@@ -336,6 +377,8 @@ mod tests {
             HomeProjectCard::Jaxe,
             HomeProjectCard::ProjectKovak,
             HomeProjectCard::Shadder,
+            HomeProjectCard::LarpMoreBetter,
+            HomeProjectCard::VictoryBogdy,
         ] {
             assert!(get(project).is_some(), "missing registry entry for {project:?}");
         }
@@ -372,6 +415,18 @@ mod tests {
         assert_eq!(shadder.game_path_mode, GamePathMode::Directory);
         assert_eq!(shadder.settings_adapter, SettingsAdapter::ShadderRuntime);
         assert!(kovak.supports_preset_exchange && shadder.supports_preset_exchange);
+
+        let lmb = get(HomeProjectCard::LarpMoreBetter).expect("Larp More Better must be registered");
+        assert_eq!(lmb.game_path_mode, GamePathMode::Directory);
+        assert_eq!(lmb.settings_adapter, SettingsAdapter::DirectIni);
+        assert!(lmb.supported_gpus.contains(&GpuVendor::Intel));
+        assert!(package_name_matches(lmb.project, "LarpMoreBetter-0.8.1.zip"));
+
+        let victory = get(HomeProjectCard::VictoryBogdy).expect("Victory Bogdy must be registered");
+        assert_eq!(victory.game_path_mode, GamePathMode::Directory);
+        assert_eq!(victory.settings_adapter, SettingsAdapter::DirectIni);
+        assert_eq!(victory.supported_gpus, AMD_ONLY);
+        assert!(!package_name_matches(victory.project, "VIctory-Bogdy-Launcher.exe"));
     }
 
     #[test]

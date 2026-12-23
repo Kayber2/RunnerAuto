@@ -41,9 +41,9 @@ impl RunnerAutoApp {
             state.openness(ui.ctx())
         };
         let color = if response.hovered() || response.has_focus() {
-            style::installed::GREEN
+            style::installed::GREEN()
         } else {
-            style::installed::FG
+            style::installed::FG()
         };
         let painter = ui.painter();
         painter.text(

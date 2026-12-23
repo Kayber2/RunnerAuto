@@ -70,7 +70,7 @@ RunnerAuto centraliza el descubrimiento, la instalación, la actualización, la 
 | Larp AMD | AMD Radeon | Instalación, configuración y ejecución de la familia Larp |
 | MiniXS | Windows x64 · AMD / NVIDIA | Motor directo `MiniXS.exe` |
 | VODKA | Windows x64 · NVIDIA; AMD RDNA2+ experimental; vía Intel Arc prevista en el código | Motor directo `vodka.exe`; requiere AVX2 |
-| [VODKA RDNA](https://github.com/VGLALALA/vodka-rdna/releases) | Windows x64 · AMD Radeon RDNA2+ · AVX2 | VGLALALA · `vodka-rdna-win64.zip` · FSR · Agility SDK 1.620.2 |
+| [VODKA RDNA](https://git.gtahub.st/github/VGLALALA--vodka-rdna/releases) | Windows x64 · AMD Radeon RDNA2+ · AVX2 | VGLALALA · `vodka-rdna-win64.zip` · FSR · Agility SDK 1.620.2 |
 | Sherex AMD | Windows x64 · AMD Radeon | Perfil propio y script de ejecución sin lanzador |
 | JAXE | Windows · AMD Radeon, con referencia a RDNA2+ | Motor directo `jaxe.exe` |
 | Project-Kovak | Windows x64 · NVIDIA / AMD; Radeon experimental | Motor directo `kovak.exe` |

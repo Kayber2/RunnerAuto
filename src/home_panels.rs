@@ -9,7 +9,8 @@ mod version_panel;
 use crate::quick_settings::{self, QuickChange, QuickSettings, UPSCALE_OPTIONS};
 use eframe::egui::{Color32, Rect, Sense, Shape, Vec2};
 
-const HOME_PANEL_HEADER_HEIGHT: f32 = 28.0;
+use crate::style::mock_icons::Mock;
+const HOME_PANEL_HEADER_HEIGHT: f32 = 34.0;
 const HOME_PANEL_HEADER_ICON_SIZE: f32 = 18.0;
 const HOME_PANEL_BODY_SIZE: f32 = style::FS_12;
 
@@ -121,20 +122,41 @@ pub(crate) fn integrity_hint(ui: &mut egui::Ui, pal: &Palette, label: &'static s
 // Os títulos das três colunas usam o mesmo card_header/caps_accent e, portanto,
 // compartilham família, tamanho, espaçamento e verde semântico do tema.
 // ───────────────────────────── blocos de interface ─────────────────────────────
-pub(crate) fn card_header(ui: &mut egui::Ui, pal: &Palette, glyph: Glyph, title: &str, right: impl FnOnce(&mut egui::Ui)) {
+pub(crate) fn card_header(ui: &mut egui::Ui, pal: &Palette, glyph: Glyph, title: &str, subtitle: &str, right: impl FnOnce(&mut egui::Ui)) {
     let width = ui.available_width();
+    let pad = ui.stack().iter().map(|n| n.frame().inner_margin.top).find(|m| *m > 0.0).unwrap_or(12.0);
+    let top = ui.cursor().top() - pad;
+    let (left, mid) = (ui.cursor().left(), ui.cursor().left() + width * 0.5);
+    let mut mesh = egui::Mesh::default();
+    for (x, color) in [(left + 24.0, Color32::TRANSPARENT), (mid, pal.success.gamma_multiply(0.32)), (left + width - 24.0, Color32::TRANSPARENT)] {
+        mesh.colored_vertex(Pos2::new(x, top), color);
+        mesh.colored_vertex(Pos2::new(x, top + 1.0), color);
+    }
+    for k in [0u32, 2] { mesh.add_triangle(k, k + 1, k + 2); mesh.add_triangle(k + 1, k + 3, k + 2); }
+    ui.painter().with_clip_rect(ui.clip_rect().expand(pad + 2.0)).add(Shape::mesh(mesh));
     ui.allocate_ui_with_layout(Vec2::new(width, HOME_PANEL_HEADER_HEIGHT), Layout::left_to_right(Align::Center), |ui| {
         ui.set_min_size(Vec2::new(width, HOME_PANEL_HEADER_HEIGHT));
-        let (rect, _) = ui.allocate_exact_size(Vec2::splat(HOME_PANEL_HEADER_ICON_SIZE), Sense::hover());
-        paint_glyph(ui.painter(), glyph, rect.shrink(1.0), pal.success);
-        ui.add_space(6.0);
-        ui.label(style::caps_accent(pal, title));
+        // Ícone em caixa tingida com o acento do tema, como no mockup.
+        let (tile, _) = ui.allocate_exact_size(Vec2::splat(HOME_PANEL_HEADER_HEIGHT), Sense::hover());
+        ui.painter().rect(tile, Rounding::same(10.0), pal.success.gamma_multiply(0.10), Stroke::new(1.0_f32, pal.success.gamma_multiply(0.28)));
+        let icon = match glyph { Glyph::Cube => Mock::Cube, Glyph::Monitor => Mock::Monitor, _ => Mock::Chip };
+        style::mock_icons::paint(ui.painter(), icon, Rect::from_center_size(tile.center(), Vec2::splat(HOME_PANEL_HEADER_ICON_SIZE)), pal.success, 0.0);
+        ui.add_space(8.0);
+        // As ações reservam espaço primeiro; o título usa o restante e nunca as sobrepõe.
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 4.;
             ui.scope_builder(egui::UiBuilder::new().ui_stack_info(egui::UiStackInfo::default().with_tag("home-heading")), right);
+            ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                ui.add(egui::Label::new(style::caps_accent(pal, title)).truncate());
+                ui.add(egui::Label::new(RichText::new(subtitle).font(style::mono(style::FS_9)).color(pal.text_disabled)).truncate()).on_hover_text(subtitle);
+            });
         });
     });
-    ui.add_space(4.);
+    ui.add_space(6.);
+    let (line, _) = ui.allocate_exact_size(Vec2::new(width, 1.0), Sense::hover());
+    ui.painter().hline(line.x_range(), line.center().y, Stroke::new(1.0_f32, tint(pal.text_disabled, 40)));
+    ui.add_space(6.);
 }
 
 fn finish_home_height(ui: &mut egui::Ui, top: f32, target: f32) -> f32 {
@@ -170,16 +192,23 @@ fn bounded_label(ui: &mut egui::Ui, text: &str, font: egui::FontId, color: Color
 /// Destaque da coluna Versões: número em Doto, descrição curta e autor (repositório) com selo.
 pub(crate) fn version_hero(ui: &mut egui::Ui, pal: &Palette, version: &str, about: &str, repo: &str, badge: &str, badge_color: Color32) {
     let width = ui.available_width();
-    style::hero(ui, pal, version, 38.0, width);
+    egui::Frame::none().fill(if pal.dark { tint(Color32::BLACK, 90) } else { pal.success }).rounding(Rounding::same(12.0))
+        .stroke(Stroke::new(1.0_f32, tint(pal.text_disabled, 40))).inner_margin(Margin::same(12.0)).show(ui, |ui| {
+    let width = width - 26.0;
+    ui.set_width(width);
+    ui.add(egui::Label::new(value_job(version, 42.0, Color32::WHITE)).truncate());
     ui.add_space(4.);
     let top=ui.cursor().top();
-    ui.add(egui::Label::new(RichText::new(about).font(style::sans(HOME_PANEL_BODY_SIZE)).color(pal.text_secondary)).wrap());
+    ui.add(egui::Label::new(RichText::new(about).font(style::sans(HOME_PANEL_BODY_SIZE)).color(if pal.dark { pal.text_secondary } else { Color32::WHITE })).wrap());
     let height=ui.fonts(|f|f.row_height(&style::sans(HOME_PANEL_BODY_SIZE)))*3.;
     ui.add_space((height-(ui.cursor().top()-top)).max(0.));
     ui.add_space(style::SP_XS);
-    bounded_label(ui, &repo.to_uppercase(), style::mono(style::FS_10_5), pal.text_disabled);
-    style::chip(ui, badge, badge_color);
-    ui.add_space(6.);
+    ui.horizontal_wrapped(|ui| {
+        ui.label(RichText::new(repo.to_uppercase()).font(style::mono(style::FS_10_5)).color(if pal.dark { pal.text_disabled } else { Color32::WHITE }));
+        style::chip(ui, badge, if pal.dark { badge_color } else { Color32::WHITE });
+    });
+    });
+    ui.add_space(8.);
 }
 
 /// Distribui links dentro da coluna e quebra a linha quando necessário.
@@ -189,6 +218,32 @@ fn centered_action_row(ui: &mut egui::Ui, compact: bool, add_contents: impl FnOn
         ui.spacing_mut().item_spacing = Vec2::new(if compact {6.} else {8.}, 4.0);
         add_contents(ui);
     });
+}
+
+/// Ícone, descrição (no idioma do rótulo) e se o controle é segmentado.
+fn row_info(label: &str) -> (Mock, &'static str, bool) {
+    match label.to_lowercase().as_str() {
+        "preset do motor" => (Mock::Chip, "Perfil base de hardware", false),
+        "engine preset" => (Mock::Chip, "Base hardware profile", false),
+        "preset del motor" => (Mock::Chip, "Perfil base de hardware", false),
+        "preset gráfico" => (Mock::Sliders, "Qualidade geral de renderização", false),
+        "graphics preset" => (Mock::Sliders, "Overall rendering quality", false),
+        "resolução" => (Mock::Expand, "Resolução de saída de vídeo", false),
+        "resolution" => (Mock::Expand, "Video output resolution", false),
+        "resolución" => (Mock::Expand, "Resolución de salida", false),
+        "modo janela" => (Mock::Window, "Exibição da janela do jogo", false),
+        "window mode" => (Mock::Window, "Game window display", false),
+        "upscaling" => (Mock::Star, "Tecnologia de reconstrução", false),
+        "modo de upscaling" => (Mock::Bolt, "Equilíbrio entre nitidez e FPS", false),
+        "upscaling mode" => (Mock::Bolt, "Balance sharpness and FPS", false),
+        "gerador de quadros" => (Mock::Layers, "Motor de interpolação de frames", false),
+        "frame generator" => (Mock::Layers, "Frame interpolation engine", false),
+        "multiplicador" => (Mock::Frames, "Multiplicador de quadros", true),
+        "multiplier" => (Mock::Frames, "Generated frame multiplier", true),
+        "limite de fps" => (Mock::Gauge, "Máximo de quadros por segundo", true),
+        "fps limit" => (Mock::Gauge, "Maximum frames per second", true),
+        _ => (Mock::Chip, "", false),
+    }
 }
 
 /// Linha responsiva "rótulo à esquerda, controle à direita". O seletor recebe apenas a largura
@@ -212,45 +267,46 @@ pub(crate) fn setting_row(
         });
         return;
     }
-    let height = 32.0;
-    let control_width = 126_f32.min(width * 0.46);
-    let label_width = (width - control_width - 8.0).max(1.0);
+    let (glyph, desc, wide) = row_info(label);
+    let stacked = false;
+    let _ = wide;
+    let height = if stacked { 80.0 } else { 44.0 };
+    let control_width = style::SELECT_WIDTH.min(width * 0.44);
+    let label_width = if stacked { width } else { (width - control_width - 8.0).max(1.0) };
+    let row = Rect::from_min_size(ui.cursor().min, Vec2::new(width, height));
+    let glow = ui.ctx().animate_bool_with_time(ui.id().with(("row", label)), ui.rect_contains_pointer(row), 0.18);
+    ui.painter().rect(row.expand2(Vec2::new(6.0, 0.0)), Rounding::same(10.0), pal.success.gamma_multiply(0.045 * glow), Stroke::new(1.0_f32, pal.success.gamma_multiply(0.18 * glow)));
     ui.allocate_ui_with_layout(
         Vec2::new(width, height),
-        Layout::left_to_right(Align::Center),
+        if stacked { Layout::top_down(Align::Min) } else { Layout::left_to_right(Align::Center) },
         |ui| {
             ui.set_min_size(Vec2::new(width, height));
-            ui.allocate_ui_with_layout(
-                Vec2::new(label_width, height),
-                Layout::left_to_right(Align::Center),
-                |label_ui| {
-                    let text = label.to_uppercase();
-                    let mut job = egui::text::LayoutJob::single_section(
-                        text,
-                        egui::TextFormat {
-                            font_id: style::mono(11.),
-                            extra_letter_spacing: 0.75,
-                            color: pal.text_display,
-                            ..Default::default()
-                        },
-                    );
-                    job.wrap.max_width = label_width;
-                    let galley = label_ui.painter().layout_job(job);
-                    let (rect, _) = label_ui.allocate_exact_size(galley.size(), Sense::hover());
-                    style::emphasized_galley(
-                        label_ui.painter(),
-                        rect.min,
-                        galley,
-                        pal.text_display,
-                    );
-                },
-            );
+            ui.allocate_ui_with_layout(Vec2::new(label_width, 44.0), Layout::left_to_right(Align::Center), |ui| {
+                if width >= 300.0 && !matches!(label.to_lowercase().as_str(), "outras versões" | "other versions" | "otras versiones") {
+                    let (tile, _) = ui.allocate_exact_size(Vec2::splat(26.0), Sense::hover());
+                    ui.painter().rect(tile, Rounding::same(8.0), tint(pal.text_disabled, 16), Stroke::new(1.0_f32, tint(pal.text_disabled, 48)));
+                    style::mock_icons::paint(ui.painter(), glyph, Rect::from_center_size(tile.center(), Vec2::splat(14.0)), if glow > 0.5 { pal.success } else { pal.text_secondary }, 0.0);
+                    ui.add_space(6.0);
+                }
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    ui.add_space(if desc.is_empty() { 14.0 } else { 7.0 });
+                    ui.add(egui::Label::new(RichText::new(label.to_uppercase()).font(style::mono(11.)).extra_letter_spacing(0.75).strong().color(pal.text_display)).truncate());
+                    if !desc.is_empty() {
+                        ui.add(egui::Label::new(RichText::new(desc).font(style::sans(style::FS_9_5)).color(if glow > 0.3 { pal.text_primary } else { pal.text_secondary })).truncate());
+                    }
+                });
+            });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.set_max_width(control_width);
                 ui.scope_builder(egui::UiBuilder::new().ui_stack_info(egui::UiStackInfo::default().with_tag("home-setting")), controls);
             });
         },
     );
+    if !matches!(label.to_lowercase().as_str(), "limite de fps" | "fps limit" | "límite de fps") {
+        let (line, _) = ui.allocate_exact_size(Vec2::new(width, 1.0), Sense::hover());
+        ui.painter().hline(line.x_range(), line.center().y, Stroke::new(1.0_f32, tint(pal.text_disabled, 28)));
+    }
 }
 
 /// Linha compacta de dado (rótulo e valor em mono), usada no bloco de armazenamento.
@@ -262,6 +318,9 @@ pub(super) fn kv_line(ui: &mut egui::Ui, pal: &Palette, label: &str, value: &str
             ui.label(RichText::new(value).font(style::mono(style::FS_11)).color(value_color));
         });
     });
+    // Divisória entre linhas de dados, no padrão do mockup.
+    let (line, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), Sense::hover());
+    ui.painter().hline(line.x_range(), line.center().y, Stroke::new(1.0_f32, tint(pal.text_disabled, 28)));
 }
 
 /// Faixa de estado: ícone + texto numa caixa de contorno fino. `color` define o tom (sucesso/aviso).
@@ -440,7 +499,7 @@ impl RunnerAutoApp {
     }
 
     fn card(&self) -> style::CardFrame {
-        style::card_frame(&self.pal).static_panel().rounding(Rounding::same(16.))
+        style::card_frame(&self.pal).rounding(Rounding::same(16.))
             .inner_margin(Margin::same(self.home_layout.col_pad.clamp(8.0, 12.0)))
     }
 
@@ -510,6 +569,17 @@ impl RunnerAutoApp {
             ui.add_space(4.);
 
             ui.add_enabled_ui(enabled, |ui| {
+                setting_row(ui, &pal, app.tr("Resolução", "Resolution", "Resolución"), |ui| {
+                    let mut selected = quick.resolution.clone();
+                    let mut options = vec![style::SelectOption::new("default".to_string(), app.tr("Automático", "Automatic", "Automático"))];
+                    options.extend(quick_settings::RESOLUTION_OPTIONS.iter().map(|value| style::SelectOption::new((*value).to_string(), (*value).to_string())));
+                    if quick.resolution != "default" && !quick_settings::RESOLUTION_OPTIONS.contains(&quick.resolution.as_str()) {
+                        options.push(style::SelectOption::new(quick.resolution.clone(), quick.resolution.clone()));
+                    }
+                    let current = quick_settings::resolution_label(&quick.resolution, app.locale);
+                    let (_, changed) = style::select_menu(ui, &pal, "quick_resolution", &mut selected, &current, &options, style::SELECT_WIDTH);
+                    if changed { changes.push(QuickChange::Resolution(selected)); }
+                });
                 setting_row(ui, &pal, &window_label, |ui| {
                     let current = if quick.borderless { fullscreen_text.clone() } else { windowed_text.clone() };
                     let options = [
@@ -555,14 +625,14 @@ impl RunnerAutoApp {
                     let (_, changed) = style::select_menu(ui, &pal, "quick_generator", &mut selected, &options[index].title, &options, style::SELECT_WIDTH);
                     if changed { changes.push(QuickChange::Generator(selected)); }
                 });
-                setting_row(ui, &pal, app.tr("Geração de quadros", "Frame Generation", "Generación de fotogramas"), |ui| {
+                setting_row(ui, &pal, app.tr("Multiplicador", "Multiplier", "Multiplicador"), |ui| {
                     let mut selected = quick.frame_generation;
-                    let options: Vec<_> = std::iter::once(0).chain(caps.frame_multipliers().iter().copied().filter(|&n| generator!="xess" || n==2))
-                        .map(|n| if n == 0 {
-                            style::SelectOption::new(n, app.tr("Desligado", "Off", "Desactivado"))
-                        } else {
-                            style::SelectOption::new(n, format!("{n}x")).description(app.fg_hint())
-                        }).collect();
+                    let options: Vec<_> = [0u8, 2, 3, 4, 6, 8].into_iter().map(|n| {
+                        let mut option = if n == 0 { style::SelectOption::new(n, app.tr("Desativado", "Disabled", "Desactivado")) }
+                            else { style::SelectOption::new(n, format!("{n}x")).description(app.fg_hint()) };
+                        option.enabled = n == 0 || (caps.frame_multipliers().contains(&n) && (generator != "xess" || n == 2));
+                        option
+                    }).collect();
                     let label = if ready { app.localized_upscale_label(&quick_settings::frame_generation_label(&quick, caps)) }
                         else { app.tr("Automático", "Automatic", "Automático").to_string() };
                     let (_, changed) = ui.add_enabled_ui(ready, |ui| {
@@ -649,10 +719,12 @@ impl RunnerAutoApp {
 
     fn unavailable_graphics_rows(&self, ui: &mut egui::Ui) {
         self.unavailable_profile_row(ui, "na_graphics", self.tr("PRESET GRÁFICO", "GRAPHICS PRESET", "PRESET GRÁFICO"));
+        self.unavailable_profile_row(ui, "na_resolution", self.tr("Resolução", "Resolution", "Resolución"));
         self.unavailable_profile_row(ui, "na_window", self.tr("Modo janela", "Window mode", "Modo de ventana"));
         self.unavailable_profile_row(ui, "na_upscale", "Upscaling");
+        self.unavailable_profile_row(ui, "na_upscale_mode", self.tr("Modo de upscaling", "Upscaling mode", "Modo de reescalado"));
         self.unavailable_profile_row(ui, "na_generator", self.tr("Gerador de quadros", "Frame generator", "Generador de cuadros"));
-        self.unavailable_profile_row(ui, "na_fg", "Frame Generation");
+        self.unavailable_profile_row(ui, "na_fg", self.tr("Multiplicador", "Multiplier", "Multiplicador"));
         self.unavailable_profile_row(ui, "na_fps", self.tr("Limite de FPS", "FPS limit", "Límite de FPS"));
     }
 
@@ -667,10 +739,10 @@ impl RunnerAutoApp {
         let slot = self.home_col_slot;
         let mut edit = false;
         let natural = measured_profile_card(self.card(), ui, self.profile_height_target(), |ui| {
-            card_header(ui, &pal, Glyph::Monitor, self.tr("Perfil", "Profile", "Perfil"), |ui| {
+            card_header(ui, &pal, Glyph::Monitor, self.tr("Perfil", "Profile", "Perfil"), self.tr("Configurações de vídeo e desempenho", "Video and performance settings", "Ajustes de video y rendimiento"), |ui| {
                 edit = style::icon_button(ui, &pal, Icon::Gear, if self.game_workload_active() {self.game_lock_hint()} else {self.tr("Editar presets", "Edit presets", "Editar presets")}, enabled).clicked();
             });
-            egui::Frame::none().fill(pal.surface_raised).stroke(Stroke::new(1.0_f32,pal.border)).rounding(12.).inner_margin(8.).show(ui,|ui|{
+            style::card_frame(&pal).fill(pal.surface_raised).stroke(Stroke::new(1.0_f32,pal.border)).rounding(Rounding::same(12.)).inner_margin(egui::Margin::same(8.)).show(ui,|ui|{
             if self.game_workload_active() {
                 let area = ui.add_enabled_ui(false, |ui| controls(self, ui)).response;
                 if area.contains_pointer() {
@@ -680,7 +752,6 @@ impl RunnerAutoApp {
             #[cfg(target_os="linux")]
             crate::proton::row(self, ui);
             });
-            self.profile_recap(ui);
         });
         if slot < self.home_nat.len() { self.home_nat[slot] = natural; }
         edit
@@ -728,18 +799,38 @@ impl RunnerAutoApp {
             self.draw_smart_profile(ui, (project, "native_preset"), profile_target, style::SELECT_WIDTH);
         });
         let mut ini = match native::read(&path) { Ok(i) => i, Err(e) => { ui.label(format!("{e:#}")); return; } };
+        let current_resolution = native::resolution_value(project, &path, &ini);
+        let mut next_resolution = current_resolution.clone();
+        let mut resolution_options = vec![style::SelectOption::new("default".to_string(), self.tr("Automático", "Automatic", "Automático"))];
+        resolution_options.extend(quick_settings::RESOLUTION_OPTIONS.iter().map(|value| style::SelectOption::new((*value).to_string(), (*value).to_string())));
+        if current_resolution != "default" && !quick_settings::RESOLUTION_OPTIONS.contains(&current_resolution.as_str()) {
+            resolution_options.push(style::SelectOption::new(current_resolution.clone(), current_resolution.clone()));
+        }
+        let mut resolution_changed = false;
+        setting_row(ui, &pal, self.tr("Resolução", "Resolution", "Resolución"), |ui| {
+            let current_label = quick_settings::resolution_label(&current_resolution, self.locale);
+            let (response, changed_now) = style::select_menu(ui, &pal, (project, "native_resolution"), &mut next_resolution, &current_label, &resolution_options, style::SELECT_WIDTH);
+            resolution_changed = changed_now;
+            response.on_hover_text(self.tr("Resolução de saída usada na próxima inicialização do projeto.", "Output resolution applied the next time this project starts.", "Resolución de salida aplicada la próxima vez que se inicie este proyecto."));
+        });
+        let mut changed = false;
+        if resolution_changed {
+            match native::set_resolution(project, &path, &mut ini, &next_resolution) {
+                Ok(()) => changed = true,
+                Err(e) => self.error_dialog = Some(format!("{e:#}")),
+            }
+        }
         let menu_path = path.with_file_name("menu_style.ini");
         let mut menu = if project == HomeProjectCard::MiniXs {
             match native::read(&menu_path) { Ok(i) => i, Err(e) => { ui.label(format!("{e:#}")); return; } }
         } else { ini::IniFile::parse("") };
-        let mut changed = false;
         let mut menu_changed = false;
         for (key, title) in [
             ("display_mode", self.tr("Modo janela", "Window mode", "Modo de ventana")),
             ("upscaler", self.tr("Upscaling", "Upscaling", "Reescalado")),
             ("upscaler_mode", self.tr("Modo de upscaling", "Upscaling mode", "Modo de reescalado")),
             ("frame_generator", self.tr("Gerador de quadros", "Frame generator", "Generador de cuadros")),
-            ("frame_generation", self.tr("Geração de quadros", "Frame Generation", "Generación de fotogramas")),
+            ("frame_generation", self.tr("Multiplicador", "Multiplier", "Multiplicador")),
             ("frame_rate", self.tr("Limite de FPS", "FPS limit", "Límite de FPS")),
         ] {
             let key = if project == HomeProjectCard::Clancy && key == "display_mode" { "borderless" } else { key };
@@ -755,14 +846,15 @@ impl RunnerAutoApp {
             let mut options = vec![style::SelectOption::new("default".to_string(), self.tr("Automático", "Automatic", "Automático"))];
             let fg = key == "frame_generation";
             let enabled = !fg || active_xess || native::profile_fg_enabled(project, &generator, caps);
-            let values: &[&str] = if fg && !matches!(project, HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity) { &["off", "2x", "3x", "4x"] } else { field.values };
+            let values: &[&str] = if fg { &["off", "2x", "3x", "4x", "6x", "8x"] } else { field.values };
             if separate && key=="frame_generator" {
                 options.push(style::SelectOption::new("xess".to_string(),"XeSS"));
             }
-            let values = if active_xess && fg { &["off","2x"][..] } else { values };
+            if fg { options.clear(); }
             for &v in values {
                 let allowed = native::allows(project, key, v, &generator, caps);
-                if !allowed && (!fg || matches!(project,HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity)) { continue; }
+                if fg { } else if !allowed { continue; }
+                let allowed = allowed && !(fg && active_xess && !matches!(v, "off" | "2x"));
                 let label = match (key, v) {
                     ("borderless", "on") => self.tr("Tela sem bordas","Borderless","Sin bordes").to_owned(),
                     ("borderless", "off") => self.tr("Janela","Windowed","Ventana").to_owned(),
@@ -772,23 +864,26 @@ impl RunnerAutoApp {
                     ("display_mode", "fullscreen") => self.tr("Tela cheia", "Fullscreen", "Pantalla completa").to_string(),
                     ("frame_generation", "off") => self.tr("Desativado", "Disabled", "Desactivado").to_string(),
                     ("upscaler", "off") => "TAAU".to_string(),
-                    ("frame_rate", "0") => self.tr("Sem limite", "Unlimited", "Sin límite").to_string(),
+                    ("frame_rate", "0" | "unlimited") => self.tr("Sem limite", "Unlimited", "Sin límite").to_string(),
                     ("frame_rate", _) => format!("{v} FPS"),
                     ("upscaler", "fsr") | ("frame_generator", "fsr") => "FSR".to_string(),
                     ("upscaler", "dlss") | ("frame_generator", "dlss") => "DLSS".to_string(),
                     ("upscaler", "xess") | ("frame_generator", "xess") => "XeSS".to_string(),
                     _ => i18n::translate_option_value(self.locale, v),
                 };
+                let mut chars = label.chars();
+                let label: String = chars.next().map(|c| c.to_uppercase().collect::<String>() + chars.as_str()).unwrap_or_default();
                 let mut option = style::SelectOption::new(v.to_string(), label);
                 if native::needs_mfg_runtime(project, key, v, &generator, caps) {
                     option = option.description(i18n::ui_text(self.locale, "profile.mfg_runtime"));
                 } else if native::experimental_cap(project, key, v) {
                     option = option.description(i18n::ui_text(self.locale, "profile.experimental_cap"));
                 }
-                if fg && !allowed { option = option.description(self.fg_hint()); }
+                if fg && !allowed { option = option.description(self.fg_hint()); option.enabled = false; }
                 options.push(option);
             }
-            let title_value = if !enabled { options[0].title.clone() } else { options.iter().find(|o| o.value == current).map(|o| o.title.clone()).unwrap_or_else(|| current.clone()) };
+            let title_value = if !enabled { if fg { self.tr("Desativado", "Disabled", "Desactivado").to_string() } else { options[0].title.clone() } }
+                else if fg && current == "default" { self.tr("Automático", "Automatic", "Automático").to_string() } else { options.iter().find(|o| o.value == current).map(|o| o.title.clone()).unwrap_or_else(|| current.clone()) };
             setting_row(ui, &pal, title, |ui| {
                 let (response, _) = ui.add_enabled_ui(enabled, |ui| {
                     style::select_menu(ui, &pal, (project, key), &mut next, &title_value, &options, style::SELECT_WIDTH)
@@ -851,12 +946,9 @@ impl RunnerAutoApp {
             .first()
             .cloned()
             .unwrap_or_else(|| self.tr("GPU não identificada", "GPU not identified", "GPU no identificada").to_string());
-        let updates = self.pending_updates();
         let compatible = self.selected_home_project == HomeProjectCard::PengVIn || self.package_requirements().1;
         let status_text = if !compatible {
             Some(self.tr("GPU ou plataforma sem build compatível para este projeto.", "No compatible build for this GPU or platform.", "Sin build compatible para esta GPU o plataforma.").to_string())
-        } else if updates > 0 {
-            Some(format!("{} {}", updates, self.tr("atualização(ões) disponível(is).", "update(s) available.", "actualización(es) disponible(s).")))
         } else { None };
         let slot = self.home_col_slot;
         let eq_h = if self.home_layout.columns >= 2 && (slot as u8) < self.home_layout.columns { self.home_eq_height } else { 0.0 };
@@ -869,7 +961,7 @@ impl RunnerAutoApp {
             let top = ui.cursor().top();
             (|ui: &mut egui::Ui| {
             ui.set_width(ui.available_width());
-            card_header(ui, &pal, Glyph::Chip, &title, |ui| {
+            card_header(ui, &pal, Glyph::Chip, &title, self.tr("GPU, telemetria e uso de armazenamento", "GPU, telemetry and storage", "GPU, telemetría y almacenamiento"), |ui| {
                 style::chip(ui, self.gpu.vendor.label(), if compatible { pal.success } else { pal.warning });
             });
             ui.label(style::caps(&pal, self.tr("GPU DETECTADA NESTE PC", "GPU DETECTED ON THIS PC", "GPU DETECTADA EN ESTE PC")));

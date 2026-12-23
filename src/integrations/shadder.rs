@@ -16,7 +16,7 @@ impl PortAdapter for ShadderAdapter {
             working_dir: c.record.executable.parent().context("RA-SHADDER-PATH")?.to_owned(),
             environment: vec![env_pair("LARP_DATA_DIR", c.data_dir), env_pair("LARP_CACHE_DIR", c.cache_dir)],
             clear_environment: vec![],
-            stdin_text: None, log_name: "runnerauto-shadder-launch.log", display_name: "SHADDER runtime", create_new_console: true,
+            stdin_text: None, log_name: "runnerauto-shadder-launch.log", display_name: "SHADDER runtime",
         })
     }
 }

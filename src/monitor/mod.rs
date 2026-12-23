@@ -69,6 +69,45 @@ pub(crate) fn history_file(cfg: &UserConfig, gpu: GpuVendor, card: HomeProjectCa
 pub(crate) fn best_fps(file: &Path) -> Option<f64> {
     best_of(&storage::load(file).ok()?)
 }
+
+/// Snapshot of the statistics shown in the Home carousel hero panel.
+/// Ranking values come from the same board and scoring function used by the monitor dashboard.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct HomeHeroMetrics {
+    pub best_fps: Option<f64>,
+    pub fps_average: Option<f64>,
+    pub fps_1_percent_low: Option<f64>,
+    pub score: Option<f64>,
+}
+
+pub(crate) fn home_hero_metrics(
+    cfg: &UserConfig,
+    gpu: GpuVendor,
+    card: HomeProjectCard,
+) -> HomeHeroMetrics {
+    let file = history_file(cfg, gpu, card);
+    let board = ranking::Board::load(&folder(cfg), vendor(gpu)).ok();
+    let summary = board
+        .as_ref()
+        .and_then(|board| ranking::summary(board, card.memory_filter_id()));
+    let project_row = board.as_ref().and_then(|board| {
+        board
+            .rows
+            .iter()
+            .find(|row| row.session.project_id == card.memory_filter_id())
+    });
+
+    HomeHeroMetrics {
+        best_fps: best_fps(&file),
+        fps_average: project_row
+            .and_then(|row| row.session.metrics.fps_average)
+            .filter(|value| value.is_finite() && *value > 0.0),
+        fps_1_percent_low: project_row
+            .and_then(|row| row.session.metrics.fps_1_percent_low)
+            .filter(|value| value.is_finite() && *value > 0.0),
+        score: summary.map(|ranking| ranking.score),
+    }
+}
 fn best_of(sessions: &[Session]) -> Option<f64> {
     sessions
         .iter()
@@ -242,6 +281,14 @@ impl Monitor {
         self.frametimes.clear();
         self.live_samples.clear();
     }
+    pub(super) fn carousel_live_fps(&self, card: HomeProjectCard) -> Option<f64> {
+        let (session, _) = self.live.as_ref()?;
+        if self.stop.is_none() || session.project_id != card.memory_filter_id() { return None; }
+        let (at, fps) = self.live_samples.back()?;
+        if at.elapsed() > Duration::from_secs(5) { return None; }
+        Some(*fps).filter(|v| v.is_finite() && *v >= 0.)
+    }
+
     pub(super) fn drain(&mut self) {
         while let Ok(e) = self.rx.try_recv() {
             match e {

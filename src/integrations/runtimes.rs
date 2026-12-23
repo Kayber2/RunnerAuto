@@ -14,7 +14,7 @@ fn manifest(
     use HomeProjectCard::*;
     let nv = gpu == GpuVendor::Nvidia;
     Ok(Some(match project {
-        PengVIn => return Ok(None),
+        PengVIn | LarpMoreBetter | VictoryBogdy => return Ok(None),
         LarpCity => (SDK620, if nv { "D3D12,FSR,DLSS" } else { "D3D12,FSR" }, 620),
         LarpNeo => (
             SDK620,
@@ -489,7 +489,7 @@ mod linux {
     #[test]
     fn every_linux_manifest_parses() -> Result<()> {
         for project in crate::PROTON_PORTS {
-            let (script, components, _) = manifest(project, GpuVendor::Amd)?.context("manifest")?;
+            let Some((script, components, _)) = manifest(project, GpuVendor::Amd)? else { continue; };
             for name in components.split(',') {
                 let spec = if project == HomeProjectCard::Clancy && name == "XeSS" { SDK620 } else { script };
                 let c = parse(spec, name)?;
@@ -577,7 +577,10 @@ mod tests {
         let root = tempfile::tempdir()?;
         for project in HomeProjectCard::ALL {
             for gpu in [GpuVendor::Amd, GpuVendor::Nvidia] {
-                if project==StivenLvdk { assert!(manifest(project,gpu)?.is_none()); continue; }
+                if matches!(project, StivenLvdk | LarpMoreBetter | VictoryBogdy) {
+                    assert!(manifest(project,gpu)?.is_none());
+                    continue;
+                }
                 let (script, components, _) = manifest(project, gpu)?.unwrap();
                 assert_eq!(
                     components.split(',').any(|n| n == "XeSS"),

@@ -10,6 +10,10 @@ pub(super) struct Metrics {
     pub fps_max: Option<f64>,
     pub fps_1_percent_low: Option<f64>,
     pub frametime_average_ms: Option<f64>,
+    /// Recorded peak frametime in each 100 ms bucket of the last ~31.5 s.
+    /// Older histories and title-only Linux sources have no samples.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub frametime_tail_ms: Vec<(u64, f64)>,
     pub ram_peak_mb: Option<f64>,
     pub vram_peak_mb: Option<f64>,
     pub ram_total_mb: Option<f64>,
@@ -100,6 +104,7 @@ impl Stream {
             fps_max: self.peak,
             fps_1_percent_low: low,
             frametime_average_ms: Some(self.ms / self.n as f64),
+            frametime_tail_ms: self.columns_ms.iter().copied().collect(),
             intervals: self.n,
             ..Default::default()
         }
@@ -190,6 +195,18 @@ mod tests {
         assert_eq!(m.fps_1_percent_low, Some(20.));
         assert_eq!(m.frametime_average_ms, Some(10.4));
         assert_eq!(m.fps_max, Some(100000. / 1040.));
+    }
+    #[test]
+    fn frametime_tail_is_measured_and_bounded() {
+        let mut s = Stream::default();
+        for _ in 0..4000 { s.push(20.); }
+        s.push(47.);
+        let m = s.metrics();
+        assert!(m.frametime_tail_ms.len() <= 316);
+        assert_eq!(m.frametime_tail_ms.last().unwrap().1, 47.);
+        assert!(m.frametime_tail_ms.windows(2).all(|p| p[0].0 < p[1].0));
+        let decoded: Metrics = serde_json::from_str(r#"{"fps_average":60.0}"#).unwrap();
+        assert!(decoded.frametime_tail_ms.is_empty());
     }
     #[test]
     fn actual_v1_layout_and_dominant_swapchain() {

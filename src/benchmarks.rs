@@ -95,7 +95,7 @@ mod tests {
             "Sherex AMD",
             "Jaxe",
             "Project-Kovak",
-            "Radeon City", "Clancy", "StivenLVDK",
+            "Radeon City", "Clancy", "StivenLVDK", "Larp More Better", "Victory Bogdy",
             "SHADDER",
         ] {
             assert!(entries.iter().any(|entry| entry.name.eq_ignore_ascii_case(expected)), "projeto ausente: {expected}");

@@ -7,31 +7,31 @@ Experimental Linux build support; building the launcher does not validate every 
 Abra o terminal na pasta que contém o arquivo e execute sem sudo.
 
 ```bash
-bash RunnerAuto-1.3.8-Linux-r25-x86_64.run
+bash RunnerAuto-1.3.9-Linux-r25-x86_64.run
 ```
 
 Abra **RunnerAuto** pelo menu de aplicativos ou pelo atalho criado na área de trabalho do usuário. Um atalho de mesmo nome criado manualmente será preservado. O instalador usa a pasta de dados XDG do usuário, normalmente `~/.local/share`, e não solicita sudo. O binário fica em `runnerauto-app/runnerauto`, a entrada em `applications/io.github.Kayber2.RunnerAuto.desktop` e o ícone em `runnerauto-app/RunnerAuto.png` (junto ao aplicativo, com caminho exclusivo para não sobrescrever ícones de outros programas).
 
 O atalho é criado na pasta indicada por `xdg-user-dir DESKTOP`; se ela não estiver configurada, o instalador usa `~/Desktop` ou `~/Área de Trabalho`. A entrada do menu e o atalho usam o mesmo ícone. Se a área de trabalho não permitir ícones executáveis, o RunnerAuto continuará disponível no menu de aplicativos.
 
-Para verificar o conteúdo compactado antes da instalação, execute `bash RunnerAuto-1.3.8-Linux-r25-x86_64.run --verify`. Para desinstalar, execute `bash RunnerAuto-1.3.8-Linux-r25-x86_64.run --uninstall`. Configurações, ports, presets e saves são preservados. A verificação interna detecta corrupção acidental, mas não autentica o publicador.
+Para verificar o conteúdo compactado antes da instalação, execute `bash RunnerAuto-1.3.9-Linux-r25-x86_64.run --verify`. Para desinstalar, execute `bash RunnerAuto-1.3.9-Linux-r25-x86_64.run --uninstall`. Configurações, ports, presets e saves são preservados. A verificação interna detecta corrupção acidental, mas não autentica o publicador.
 
 O jogo e o PengVIn são instalados separadamente. Consulte [PengVIn](PENGVIN.md) para os requisitos e a importação de TOML.
 
 ## Proton no Linux
 
-Ao instalar um projeto que depende de Proton (VODKA, MiniXS, Clancy, Sherex AMD, Project-Kovak e LarpCity), o RunnerAuto baixa o GE-Proton mais recente automaticamente. A primeira vez requer internet e pode demorar. **Instalados → Reparar dependências** faz a mesma verificação. O PengVIn não usa Proton. O umu-launcher continua sendo usado apenas para executar o Proton; o runtime UMU-Proton deixou de ser suportado.
+Ao instalar um projeto que depende de Proton (VODKA, MiniXS, Clancy, Sherex AMD, Project-Kovak, Larp More Better e Victory Bogdy), o RunnerAuto prepara o GE-Proton mais recente automaticamente. A primeira vez requer internet e pode demorar. **Instalados → Reparar dependências** faz a mesma verificação. O PengVIn não usa Proton. O `umu-run` continua como wrapper técnico para executar o runtime selecionado; a distribuição UMU-Proton não é mais oferecida nem selecionável. Larp More Better e Victory Bogdy são launchers Windows executados via GE-Proton em caráter experimental, não builds Linux nativas. Victory Bogdy V3.1.0 permanece limitado a AMD Radeon e CPU com AVX2, BMI2 e FMA.
 
 O registro fica em `~/.local/share/RunnerAuto/Proton/setup-GE-Proton.log`, ou na pasta correspondente em XDG_DATA_HOME.
 
 ## Escolha de Proton no PERFIL
 
-A preferência é independente para VODKA, MiniXS, Clancy, Sherex AMD, Project-Kovak e LarpCity. O PengVIn usa seu ambiente nativo. O menu consulta as pastas compatíveis da Steam local, da Steam Flatpak e do UMU a cada três segundos enquanto o cartão estiver visível. A pesquisa cobre compatibilitytools.d e steamapps/common das instalações padrão. Bibliotecas adicionais em outros discos não são enumeradas.
+A preferência é independente por projeto para VODKA, MiniXS, Clancy, Sherex AMD, Project-Kovak, Larp More Better e Victory Bogdy. O PengVIn usa seu ambiente nativo. O menu consulta as pastas compatíveis da Steam local e da Steam Flatpak a cada três segundos enquanto o cartão estiver visível. A pesquisa cobre GE-Proton, Proton da Valve (incluindo Proton 11.0-3 e Proton Experimental), Proton-CachyOS e Proton-EM em `compatibilitytools.d`, `steamapps/common` e `~/.local/share/umu/compatibilitytools` das instalações/pastas padrão. Bibliotecas adicionais em outros discos não são enumeradas. Pastas `UMU-*` são filtradas e nunca aparecem como runtime selecionável; `umu-run` permanece apenas como wrapper de execução.
 
-- Auto respeita PROTONPATH do ambiente. Sem essa variável, VODKA e LarpCity priorizam a maior revisão GE-Proton 11 identificável a partir da 11-16. Na ausência dela, vale a seleção geral por Proton-GE Latest ou GE-Proton instalado. Sem GE local é enviado o identificador GE-Proton ao UMU, que pode baixar uma versão. As recomendações são preferências de seleção, sem garantia de compatibilidade.
-- A seleção explícita prevalece sobre PROTONPATH. Se o caminho sumir, volte para Auto ou selecione outra instalação. Nenhum pacote de Proton é incluído no instalador.
+- **Auto sempre prioriza a versão GE-Proton mais recente detectada**, sem herdar `PROTONPATH` do processo pai. Se não houver uma pasta GE local, o RunnerAuto usa o identificador `GE-Proton` com `umu-run`, que resolve/baixa a versão necessária. A seleção automática é a mesma para todos os projetos gerenciados; não há preferência especial por projeto. Isso não garante compatibilidade de todos os ports.
+- Uma seleção manual só é salva depois da confirmação na janela modal. A escolha vale apenas para o projeto atual e usa um prefixo separado por projeto e runtime. Se o caminho selecionado deixar de existir, volte para Auto ou selecione outra instalação. Nenhum pacote de Proton é incluído no instalador.
 - A pasta de dados XDG contém RunnerAuto/Proton/Selections para as escolhas e RunnerAuto/Proton/SelectedPrefixes para os prefixos manuais, separados pelo projeto, caminho do Proton e conteúdo do arquivo version quando presente. O modo Auto continua usando os prefixos anteriores. Uma atualização em um caminho sem arquivo version pode reutilizar o prefixo manual.
-- LarpCity recebe as variáveis no script Linux fornecido pelo port. A aplicação efetiva depende de o script respeitar essas variáveis. Nos cinco motores gerenciados o RunnerAuto passa o Proton ao umu-run diretamente. Confira as linhas PROTONPATH, WINEPREFIX e Running no log. Os saves internos do Wine podem variar por prefixo. O RunnerAuto não migra esses arquivos automaticamente.
+- LarpCity recebe as variáveis no script Linux fornecido pelo port. A aplicação efetiva depende de o script respeitar essas variáveis. Nos ports externos integrados ao Proton, o RunnerAuto passa `PROTONPATH` e `WINEPREFIX` ao `umu-run`. Confira essas linhas e `Running` no log. Os saves internos do Wine podem variar por prefixo; o RunnerAuto não migra esses arquivos automaticamente.
 
 ## Windows 10/11 (WSL2)
 
@@ -79,10 +79,10 @@ References: [Microsoft WSL install](https://learn.microsoft.com/en-us/windows/ws
 
 ## Public Linux releases / Releases Linux
 
-A release inclui `RunnerAuto-linux-x86_64-Experimental` (executável manual) e `RunnerAuto-1.3.8-Linux-r25-x86_64.run` (instalador por usuário). Para a maioria dos usuários, baixe o arquivo `.run`, abra o terminal na pasta Downloads e execute:
+A release inclui `RunnerAuto-linux-x86_64-Experimental` (executável manual) e `RunnerAuto-1.3.9-Linux-r25-x86_64.run` (instalador por usuário). Para a maioria dos usuários, baixe o arquivo `.run`, abra o terminal na pasta Downloads e execute:
 
 ```bash
-bash RunnerAuto-1.3.8-Linux-r25-x86_64.run
+bash RunnerAuto-1.3.9-Linux-r25-x86_64.run
 ```
 
 Não é necessário WSL, Wine, Rust, Cargo, `chmod` ou `sudo` no computador de destino. O arquivo `.run` contém o executável, o ícone e a licença; verifica o SHA-256 interno e instala a entrada do menu e o atalho da área de trabalho. Também é possível usar o executável Linux diretamente, mas ele não cria atalhos nem registra o aplicativo no menu.
@@ -105,4 +105,4 @@ Consulte a [FAQ do LarpCity](https://github.com/larpcity/larp/blob/main/docs/faq
 
 ### Outros projetos
 
-Clancy, VODKA, MiniXS, Sherex e Kovak usam pacotes Windows via UMU e Proton em caráter experimental, conforme a GPU. O assistente procura um umu-run funcional ou baixa a versão 1.4.4 com conferência SHA-256. A preparação de cada prefixo requer acesso à internet, Python 3 e espaço para Proton e Steam Runtime. Verifique os logs em `~/.local/share/RunnerAuto/Proton` no ambiente XDG padrão. A criação do prefixo não garante compatibilidade de todos os SDKs do port.
+Clancy, VODKA, MiniXS, Sherex, Kovak, Larp More Better e Victory Bogdy usam motores Windows via `umu-run` e Proton em caráter experimental, conforme a GPU e os requisitos de cada upstream. O assistente procura um `umu-run` funcional ou instala o wrapper com conferência SHA-256. A preparação de cada prefixo requer acesso à internet e espaço para GE-Proton e Steam Runtime. Verifique os logs em `~/.local/share/RunnerAuto/Proton` no ambiente XDG padrão. A criação do prefixo não garante compatibilidade de todos os SDKs do port; Larp More Better e Victory Bogdy não são builds Linux nativas, e Victory Bogdy requer AMD Radeon mais AVX2/BMI2/FMA.

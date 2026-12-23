@@ -95,9 +95,16 @@ mod tests {
     fn rdna_catalog_and_gpu_are_independent() {
         let p = HomeProjectCard::VodkaRdna;
         assert_eq!(
-            p.releases_url(),
-            "https://github.com/VGLALALA/vodka-rdna/releases"
+            p.repository_url(),
+            "https://git.gtahub.st/github/VGLALALA--vodka-rdna"
         );
+        assert_eq!(
+            p.releases_url(),
+            "https://git.gtahub.st/github/VGLALALA--vodka-rdna/releases"
+        );
+        let port = port_manager::port(p).expect("registered VODKA RDNA source");
+        assert!(port.mirror_first);
+        assert!(port.mirrors.iter().any(|url| url.contains("VGLALALA--vodka-rdna/releases")));
         assert!(HomeProjectCard::filtered(1).contains(&p));
         assert!(!HomeProjectCard::filtered(2).contains(&p));
         assert!(!project_registry::supports_gpu(p, GpuVendor::Intel));

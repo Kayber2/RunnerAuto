@@ -120,7 +120,7 @@ impl RunnerAutoApp {
         let (rect, res) = ui.allocate_exact_size(vec2(available, 32.), Sense::hover());
         let p = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
         let mut name = full.clone();
-        if p.layout_no_wrap(name.clone(), style::mono(13.), kit::FG)
+        if p.layout_no_wrap(name.clone(), style::mono(13.), kit::FG())
             .size()
             .x
             > available
@@ -138,7 +138,7 @@ impl RunnerAutoApp {
             Align2::RIGHT_CENTER,
             name,
             style::mono(11.),
-            kit::FG,
+            kit::FG(),
         );
         let configured = self.config.game_root_dir.is_some();
         p.text(
@@ -154,7 +154,7 @@ impl RunnerAutoApp {
                 )
             },
             style::sans(10.5),
-            if configured { kit::GREEN } else { kit::SUB },
+            if configured { kit::GREEN() } else { kit::SUB() },
         );
         res.on_hover_text(full);
         if kit::pill(
@@ -162,7 +162,7 @@ impl RunnerAutoApp {
             find,
             Icon::Search,
             "",
-            kit::FG,
+            kit::FG(),
             idle && !self.locating(),
             false,
         )
@@ -209,16 +209,16 @@ impl RunnerAutoApp {
             ui.set_height(32.);
             ui.spacing_mut().item_spacing.x = 0.;
             ui.label(
-                RichText::new(self.tr("INSTALADOS", "INSTALLED", "INSTALADOS"))
+                RichText::new(self.tr("INSTALADOS", "INSTALLED PROJECTS", "INSTALADOS"))
                     .font(style::sans_medium(23.))
                     .extra_letter_spacing(1.)
-                    .color(kit::GREEN),
+                    .color(kit::GREEN()),
             );
             ui.add_space(14.);
             ui.label(
                 RichText::new(count.to_string())
                     .font(style::doto(28.))
-                    .color(kit::FG),
+                    .color(kit::FG()),
             );
             ui.add_space(24.);
             let width = if wrap {
@@ -228,14 +228,14 @@ impl RunnerAutoApp {
             };
             let hint = self.tr("Buscar projeto", "Search projects", "Buscar proyecto");
             let field = Frame::none()
-                .fill(kit::BG)
+                .fill(kit::BG())
                 .rounding(16.)
                 .stroke(Stroke::new(
                     1_f32,
                     if ui.memory(|m| m.has_focus(Id::new("library_port_filter"))) {
-                        kit::GREEN
+                        kit::GREEN()
                     } else {
-                        kit::EDGE
+                        kit::EDGE()
                     },
                 ))
                 .inner_margin(Margin::symmetric(16., 0.))
@@ -244,7 +244,7 @@ impl RunnerAutoApp {
                         egui::TextEdit::singleline(&mut self.library_query)
                             .id(Id::new("library_port_filter"))
                             .frame(false)
-                            .text_color(kit::FG)
+                            .text_color(kit::FG())
                             .hint_text(hint)
                             .font(style::sans(style::FS_12_5))
                             .desired_width(width - 32.)
@@ -310,7 +310,7 @@ impl RunnerAutoApp {
     }
     fn workspace_body(&mut self, ui: &mut Ui, mut rows: Vec<Row>) {
         let canvas = ui.available_rect_before_wrap();
-        ui.painter().rect_filled(canvas, 0., kit::BG);
+        ui.painter().rect_filled(canvas, 0., kit::BG());
         let pad = (canvas.width() * 0.025).clamp(14., 40.);
         let w = canvas.width().min(1920.) - 2. * pad;
         let full =
@@ -323,7 +323,7 @@ impl RunnerAutoApp {
         );
         let ui = &mut page;
         ui.spacing_mut().item_spacing = vec2(8., 0.);
-        ui.visuals_mut().override_text_color = Some(kit::FG);
+        ui.visuals_mut().override_text_color = Some(kit::FG());
         let idle = !self.working
             && !self.game_workload_active()
             && self.save_jobs.iter().all(|j| j.is_finished());
@@ -344,7 +344,7 @@ impl RunnerAutoApp {
                 ui.label(
                     RichText::new(format!("{} / {count}", self.selected_port_keys.len()))
                         .font(style::mono(style::FS_11))
-                        .color(kit::GREEN),
+                        .color(kit::GREEN()),
                 );
                 if kit::button(
                     ui,
@@ -386,7 +386,7 @@ impl RunnerAutoApp {
                     "Settings only. Saves and executables are excluded.",
                     "Solo ajustes. Se excluyen partidas y ejecutables.",
                 ))
-                .color(kit::SUB),
+                .color(kit::SUB()),
             );
             ui.add_space(8.);
         }
@@ -454,7 +454,7 @@ impl RunnerAutoApp {
                 Align2::CENTER_CENTER,
                 label,
                 style::sans(14.),
-                if lit { kit::FG } else { kit::SUB },
+                if lit { kit::FG() } else { kit::SUB() },
             );
             b.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, idle, label));
             if idle && b.clicked() {
@@ -504,7 +504,7 @@ impl RunnerAutoApp {
                     )
                 },
                 style::sans(16.),
-                kit::SUB,
+                kit::SUB(),
             );
         }
         ui.painter().text(
@@ -516,7 +516,7 @@ impl RunnerAutoApp {
                 "RunnerAuto no aloja ni distribuye los archivos originales del juego.",
             ),
             style::sans(12.),
-            kit::SUB,
+            kit::SUB(),
         );
     }
     fn list_item(&mut self, ui: &mut Ui, row: &Row, narrow: bool, idle: bool) {
@@ -554,23 +554,23 @@ impl RunnerAutoApp {
             (
                 row.project.label().to_owned(),
                 style::sans_medium(18.),
-                kit::FG,
+                kit::FG(),
                 23.,
             ),
-            (row.author(self), style::sans(13.), kit::SUB, 25.),
-            (row.record.version.clone(), style::mono(13.), kit::SUB, 21.),
+            (row.author(self), style::sans(13.), kit::SUB(), 25.),
+            (row.record.version.clone(), style::mono(13.), kit::SUB(), 21.),
         ] {
             p.text(pos2(x, y), Align2::LEFT_CENTER, s, font, c);
             y += step;
         }
         if row.active {
-            p.circle_filled(pos2(x + 5., y), 4.5, kit::GREEN);
+            p.circle_filled(pos2(x + 5., y), 4.5, kit::GREEN());
             p.text(
                 pos2(x + 15., y),
                 Align2::LEFT_CENTER,
                 self.tr("Ativo", "Active", "Activo"),
                 style::sans(13.),
-                kit::GREEN,
+                kit::GREEN(),
             );
             y += 20.;
         }
@@ -584,11 +584,11 @@ impl RunnerAutoApp {
                     "Actualización disponible",
                 ),
                 style::sans(13.),
-                kit::WARN,
+                kit::WARN(),
             );
         }
         if b.has_focus() {
-            p.rect_stroke(r.shrink(3.), 18., Stroke::new(2_f32, kit::FG));
+            p.rect_stroke(r.shrink(3.), 18., Stroke::new(2_f32, kit::FG()));
         }
         let label = format!("{} · {}", row.project.label(), row.record.version);
         b.widget_info(|| {
@@ -607,17 +607,17 @@ impl RunnerAutoApp {
             ui.painter().rect(
                 boxr,
                 6.,
-                if shown { kit::GREEN } else { Color32::TRANSPARENT },
+                if shown { kit::GREEN() } else { Color32::TRANSPARENT },
                 Stroke::new(
                     if check.has_focus() { 2_f32 } else { 1.5_f32 },
-                    if shown || check.hovered() { kit::GREEN } else { kit::SUB },
+                    if shown || check.hovered() { kit::GREEN() } else { kit::SUB() },
                 ),
             );
             if shown {
                 let c = boxr.center();
                 ui.painter().add(egui::Shape::line(
                     vec![c + vec2(-5., 0.), c + vec2(-1.5, 3.5), c + vec2(5., -3.5)],
-                    Stroke::new(2_f32, kit::BG),
+                    Stroke::new(2_f32, kit::BG()),
                 ));
             }
             check.widget_info(|| {
@@ -648,7 +648,7 @@ impl RunnerAutoApp {
         let pad = if w < 680. { 14. } else { 28. };
         let (hero, _) =
             ui.allocate_exact_size(vec2(w, (w * 0.34).clamp(220., (ui.ctx().screen_rect().height() * 0.32).clamp(220., 300.))), Sense::hover());
-        self.hero_art(ui, hero, project, 0.52);
+        self.hero_art(ui, hero, project);
         kit::fade(ui, hero);
         // Keep the shader fixed to the viewport as the cover scrolls under it.
         kit::light(
@@ -674,51 +674,42 @@ impl RunnerAutoApp {
         if e.is_some_and(|e| !e.executable.is_file()) {
             status.push(self.tr("Arquivos ausentes", "Files missing", "Archivos ausentes"));
         }
-        let max_width = w - 2. * pad;
+        let max_width = (w * 0.61 - pad).max(80.);
         let fit = |text: &str, font: egui::FontId, limit: f32| {
             let mut f = font;
-            while f.size > 12. && p.layout_no_wrap(text.into(), f.clone(), kit::FG).size().x > limit
-            {
-                f.size -= 1.;
-            }
+            let measured = p.layout_no_wrap(text.into(), f.clone(), kit::FG()).size().x.max(1.);
+            f.size *= (limit / measured).min(1.);
             f
         };
         p.text(
             origin - vec2(0., 70.),
             Align2::LEFT_CENTER,
             project.label(),
-            fit(project.label(), style::sans_medium(44.), max_width),
-            kit::FG,
+            fit(project.label(), style::sans_medium(34.), max_width),
+            kit::FG(),
         );
-        p.text(
+        let author_rect = p.text(
             origin - vec2(0., 27.),
             Align2::LEFT_CENTER,
             row.author(self),
-            style::sans(16.),
-            kit::FG,
+            fit(&row.author(self), style::sans(16.), max_width),
+            kit::SUB(),
         );
-        p.text(
+        ui.interact(author_rect, ui.id().with("hero-author"), Sense::hover()).on_hover_text(row.author(self));
+        let status_rect = p.text(
             origin,
             Align2::LEFT_CENTER,
             status.join(" · "),
-            style::sans(13.),
-            kit::GREEN,
+            fit(&status.join(" · "), style::sans(13.), max_width),
+            kit::GREEN(),
         );
-        let ver = fit(&r.version, style::doto(38.), max_width * 0.38);
+        ui.interact(status_rect, ui.id().with("hero-status"), Sense::hover()).on_hover_text(status.join(" · "));
         let vr = p.text(
-            hero.right_bottom()
-                - vec2(
-                    pad,
-                    if w < 690. || r.version.len() > 10 {
-                        184.
-                    } else {
-                        44.
-                    },
-                ),
-            Align2::RIGHT_CENTER,
+            hero.left_top() + vec2(pad, 26.),
+            Align2::LEFT_CENTER,
             &r.version,
-            ver,
-            kit::FG,
+            fit(&r.version, style::mono(17.), max_width),
+            kit::SUB(),
         );
         ui.interact(vr, ui.id().with("version"), Sense::hover())
             .on_hover_text(&r.version);
@@ -738,7 +729,7 @@ impl RunnerAutoApp {
                                 || project_registry::supports_gpu(project, r.gpu))
                             && (!matches!(
                                 project,
-                                HomeProjectCard::StivenLvdk
+                                HomeProjectCard::LarpMoreBetter | HomeProjectCard::VictoryBogdy | HomeProjectCard::StivenLvdk
                                     | HomeProjectCard::Clancy
                                     | HomeProjectCard::RadeonCity
                             ) || (r.gpu == self.gpu.vendor
@@ -788,7 +779,7 @@ impl RunnerAutoApp {
                         } else {
                             ""
                         },
-                        kit::GREEN,
+                        kit::GREEN(),
                         enabled,
                         false,
                     )
@@ -808,7 +799,7 @@ impl RunnerAutoApp {
                         up,
                         Icon::Refresh,
                         "",
-                        kit::FG,
+                        kit::FG(),
                         idle && update.is_some(),
                         idle && update.is_some() && !self.config.reduce_motion,
                     )
@@ -831,7 +822,7 @@ impl RunnerAutoApp {
                             "Game settings",
                             "Configuración del juego",
                         ),
-                        kit::FG,
+                        kit::FG(),
                         idle,
                         false,
                     )
@@ -865,7 +856,7 @@ impl RunnerAutoApp {
                             self.open_cache_dialog(r);
                         }
                     }
-                    if kit::pill(ui, remove, Icon::None, "", kit::RED, idle, false)
+                    if kit::pill(ui, remove, Icon::None, "", kit::RED(), idle, false)
                         .session_hint(self)
                         .clicked()
                         && idle
@@ -886,7 +877,7 @@ impl RunnerAutoApp {
                         "",
                         Icon::External,
                         self.tr("Mais ações", "More actions", "Más acciones"),
-                        kit::FG,
+                        kit::FG(),
                         true,
                         false,
                     );
@@ -915,7 +906,7 @@ impl RunnerAutoApp {
                                 "Partidas y ajustes",
                             ))
                             .font(style::sans_medium(17.))
-                            .color(kit::FG),
+                            .color(kit::FG()),
                         );
                         ui.label(
                             RichText::new(self.tr(
@@ -924,11 +915,11 @@ impl RunnerAutoApp {
                                 "Guarda una copia o impórtala de otro PC.",
                             ))
                             .font(style::sans(14.))
-                            .color(kit::SUB),
+                            .color(kit::SUB()),
                         );
                     });
                     for (label, out) in [(export, true), (import, false)] {
-                        let button = kit::pill(ui, label, Icon::None, "", kit::FG, idle, false);
+                        let button = kit::pill(ui, label, Icon::None, "", kit::FG(), idle, false);
                         if idle {
                             kit::popup(ui, &button, |ui| {
                                 if adapter.is_none_or(|a| a.supports_save_management) {
@@ -947,7 +938,7 @@ impl RunnerAutoApp {
                                     if ui
                                         .add_enabled(
                                             can,
-                                            egui::Button::new(self.tr("Save", "Save", "Partida")),
+                                            egui::Button::new(self.tr("Salvar", "Save", "Guardar")),
                                         )
                                         .clicked()
                                     {
@@ -1046,13 +1037,13 @@ impl RunnerAutoApp {
                         ui.horizontal(|ui| {
                             ui.add_sized(
                                 [112., 20.],
-                                egui::Label::new(RichText::new(label).color(kit::SUB)),
+                                egui::Label::new(RichText::new(label).color(kit::SUB())),
                             );
                             ui.add(
                                 egui::Label::new(
                                     RichText::new(if value.is_empty() { "—" } else { &value })
                                         .font(style::mono(12.))
-                                        .color(kit::FG),
+                                        .color(kit::FG()),
                                 )
                                 .truncate(),
                             )
@@ -1063,9 +1054,9 @@ impl RunnerAutoApp {
                         ui.horizontal(|ui| {
                             ui.add_sized(
                                 [112., 20.],
-                                egui::Label::new(RichText::new(*label).color(kit::SUB)),
+                                egui::Label::new(RichText::new(*label).color(kit::SUB())),
                             );
-                            let text = RichText::new(url).font(style::mono(12.)).color(kit::GREEN);
+                            let text = RichText::new(url).font(style::mono(12.)).color(kit::GREEN());
                             if ui
                                 .add(egui::Label::new(text).truncate().sense(Sense::click()))
                                 .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -1303,7 +1294,8 @@ mod workspace_tests {
                 let _ = frame(&mut app, &ctx, w, vec![]);
                 let menu = frame(&mut app, &ctx, w, vec![]);
                 assert!(
-                    menu.iter().any(|(s, _)| s == "Save")
+                    // app.locale is explicitly PtBr above; assert the localized label.
+                    menu.iter().any(|(s, _)| s == "Salvar")
                         && menu.iter().any(|(s, _)| s == "Preset JSON"),
                     "{menu:?}"
                 );

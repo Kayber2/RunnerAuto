@@ -43,7 +43,22 @@ Em caso de erro, consulte `Logs/PengVIn/setup.log` e `Logs/PengVIn/run.log` na r
 
 ## Monitor no Linux
 
-A coluna Hardware usa o mesmo painel do Windows. O backend Linux usa a camada Vulkan do [MangoHud](https://github.com/flightlessmango/MangoHud) instalada no sistema. Ative a coleta antes de iniciar o jogo. O RunnerAuto configura apenas o processo que inicia e seus filhos. A captura depende de o processo do jogo herdar o ambiente e de o driver carregar a camada. O gráfico recebe amostras de CSV e o histórico JSON é gravado em Monitor/FPS. Em X11 ou XWayland, o título da janela também pode fornecer FPS e tempo de quadro. Essa fonte não fornece 1% Low nem uso de memória. Sessões sem quadros válidos não são gravadas. O ranking exige ao menos 30 segundos de medição. Se desligar o monitor durante o jogo, reinicie o jogo para retomar a captura.
+Em **Hardware**, ative **Monitorar desempenho** antes de iniciar o PengVIn. Jogue por pelo menos 30 segundos de medição contínua e encerre o jogo normalmente. O RunnerAuto grava as sessões válidas em `Monitor/FPS`. O ranking exige pelo menos 30 segundos de amostras. Uma sessão sem quadros válidos fica fora do histórico.
+
+No Linux, a compilação usa um compilador C e os cabeçalhos Vulkan incluídos em `vendor/vulkan`. O RunnerAuto incorpora a camada de captura no executável e a disponibiliza em uma pasta privada durante a sessão monitorada. O carregador Vulkan do jogo precisa aceitar o caminho de camadas implícitas e conseguir ler essa pasta, inclusive no Distrobox. Não há instalação global. O [MangoHud](https://github.com/flightlessmango/MangoHud) continua como fonte alternativa. Apenas um fluxo de apresentação entra no cálculo, mesmo quando ambas as fontes produzem registros.
+
+A captura direta mede os intervalos entre apresentações Vulkan concluídas. O pico de RAM corresponde à memória residente do processo. O pico de VRAM depende dos contadores DRM do driver. Dados de memória podem ficar em branco se o processo não for visível pelo mesmo PID ou se o sistema limitar o acesso a `/proc`. Os dados de quadros continuam válidos nesse caso.
+
+### Teste de integração sem o jogo
+
+Use um ambiente Linux com um único dispositivo Vulkan, fila gráfica 0 e suporte a `VK_EXT_headless_surface`, como Mesa lavapipe. O teste requer o carregador de desenvolvimento Vulkan para vincular o programa de teste. Execute na raiz do projeto.
+
+```bash
+cc -Ivendor/vulkan/include scripts/tests/pengvin_present.c -lvulkan -o /tmp/ra-pengvin-probe
+RUNNERAUTO_TEST_VULKAN_PROBE=/tmp/ra-pengvin-probe cargo test --locked pengvin_live_vulkan_ranking -- --ignored --nocapture
+```
+
+O programa apresenta 1.601 quadros com uma pausa intencional de 20 ms por quadro. O teste desativa o MangoHud no processo filho, verifica o gráfico ao vivo, os 1.600 intervalos, a memória residente, a sessão salva e a posição no ranking de uma biblioteca temporária. Os valores obtidos são exclusivos do teste.
 
 ## Adaptação aos 13 projetos
 

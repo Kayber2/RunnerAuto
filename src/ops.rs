@@ -126,7 +126,7 @@ pub fn settings_ini_path(record: &Installation) -> PathBuf {
 pub(super) fn managed_data_project(record: &Installation) -> Option<&'static str> {
     let slug = save_project(record);
     if cfg!(target_os="linux") && record.platform==TargetOs::Linux && record.id.starts_with("cli-") && slug=="Project-Kovak" {return Some(slug)}
-    (record.id.starts_with("cli-") && matches!(slug,"JAXE"|"MiniXS"|"VODKA"|"VODKA-RDNA"|"SHADDER"|"StivenLVDK"|"Clancy"|"RadeonCity")).then_some(slug)
+    (record.id.starts_with("cli-") && matches!(slug,"JAXE"|"MiniXS"|"VODKA"|"VODKA-RDNA"|"SHADDER"|"StivenLVDK"|"LarpMoreBetter"|"Victory-Bogdy"|"Clancy"|"RadeonCity")).then_some(slug)
 }
 
 pub(super) fn save_project(record: &Installation) -> &'static str {
@@ -621,41 +621,36 @@ fn clear_profile_environment(command: &mut Command) {
     }
 }
 
-/// Mostra ou oculta o console de um processo filho sem usar CREATE_NO_WINDOW.
-/// Alguns CLIs nativos precisam de um console válido para inicializar corretamente;
-/// quando oculto, o RunnerAuto anexa temporariamente ao console do filho e esconde a janela.
-pub fn apply_child_console_visibility(child: &Child, show_console: bool) {
-    #[cfg(target_os = "windows")]
-    if !show_console {
-        use std::ffi::c_void;
-        use std::thread;
-        use std::time::Duration;
-        #[link(name = "kernel32")]
-        extern "system" {
-            fn AttachConsole(process_id: u32) -> i32;
-            fn GetConsoleWindow() -> *mut c_void;
-            fn FreeConsole() -> i32;
-        }
-        #[link(name = "user32")]
-        extern "system" { fn ShowWindow(window: *mut c_void, command: i32) -> i32; }
+// A console application launched by a GUI process can open its own window
+// even without CREATE_NEW_CONSOLE. Set the policy before CreateProcess.
+#[cfg(any(windows, test))]
+fn project_creation_flags(show: bool) -> u32 {
+    const CREATE_NEW_CONSOLE: u32 = 0x00000010;
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
+    if show { CREATE_NEW_CONSOLE } else { CREATE_NO_WINDOW }
+}
 
-        // CREATE_NEW_CONSOLE cria a console antes do ponto de entrada do CLI. A
-        // repetição curta cobre a pequena janela entre CreateProcess e AttachConsole.
-        for _ in 0..20 {
-            if unsafe { AttachConsole(child.id()) } != 0 {
-                let window = unsafe { GetConsoleWindow() };
-                if !window.is_null() {
-                    const SW_HIDE: i32 = 0;
-                    let _ = unsafe { ShowWindow(window, SW_HIDE) };
-                }
-                let _ = unsafe { FreeConsole() };
-                break;
-            }
-            thread::sleep(Duration::from_millis(25));
-        }
-    }
-    #[cfg(not(target_os = "windows"))]
-    let _ = (child, show_console);
+#[cfg(windows)]
+pub(crate) fn configure_project_console(command: &mut Command, show: bool) {
+    use std::os::windows::process::CommandExt;
+    command.creation_flags(project_creation_flags(show));
+}
+
+#[test]
+fn hidden_and_visible_console_flags_are_exclusive() {
+    assert_eq!(project_creation_flags(false), 0x08000000);
+    assert_eq!(project_creation_flags(true), 0x10);
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn hidden_console_preserves_both_log_streams() {
+    let mut command = Command::new("cmd.exe");
+    configure_project_console(&mut command, false);
+    let output = command.args(["/D", "/C", "echo stdout & echo stderr 1>&2"]).output().unwrap();
+    assert!(output.status.success());
+    assert!(String::from_utf8_lossy(&output.stdout).contains("stdout"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("stderr"));
 }
 
 pub fn launch_project(record: &Installation, mode: XboxMode, log_path: &Path, show_console: bool, #[cfg(target_os="linux")] capture: Option<&crate::monitor::linux::Capture>) -> Result<(Child, String)> {
@@ -719,14 +714,12 @@ pub fn launch_project(record: &Installation, mode: XboxMode, log_path: &Path, sh
             .current_dir(&work_dir)
             .stdin(Stdio::null())
             .stdout(Stdio::from(log))
-            .stderr(Stdio::from(log_err))
-            .creation_flags(0x00000010);
-        let child = command.spawn().with_context(|| format!("Falha ao iniciar {}", launcher.display()))?;
-        apply_child_console_visibility(&child, show_console);
-        child
+            .stderr(Stdio::from(log_err));
+        configure_project_console(&mut command, show_console);
+        command.spawn().with_context(|| format!("Falha ao iniciar {}", launcher.display()))?
     };
     #[cfg(target_os = "linux")]
-    let child = {
+    let (child, console) = {
         use std::os::unix::process::CommandExt;
         let mut command = Command::new("bash");
         clear_profile_environment(&mut command);
@@ -735,25 +728,26 @@ pub fn launch_project(record: &Installation, mode: XboxMode, log_path: &Path, sh
             crate::proton::configure(&mut command, HomeProjectCard::LarpCity, &log)?;
             command.env("LARP_DATA_DIR",crate::proton::wine_path(record.path.join("data").as_os_str())?);
         }
-        crate::wine_console::configure(&mut command, show_console);
+        let console = crate::wine_console::configure(&mut command, show_console);
         command.arg(&launcher);
         if launcher.ends_with("linux/run.sh") {
             command.arg(game_dir.join("game_scarlett_master.exe"));
         }
-        command
+        let child = command
             .current_dir(&work_dir)
             .stdin(Stdio::null())
             .stdout(Stdio::from(log))
             .stderr(Stdio::from(log_err))
             .process_group(0)
             .spawn()
-            .with_context(|| format!("Falha ao iniciar {}", launcher_name))?
+            .with_context(|| format!("Falha ao iniciar {}", launcher_name))?;
+        (child, console)
     };
     #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     let child: Child = bail!("Sistema operacional não suportado para iniciar o jogo.");
 
     #[cfg(target_os = "linux")]
-    crate::wine_console::minimize(child.id(), show_console);
+    crate::wine_console::hide(child.id(), console);
     Ok((child, launcher_name))
 }
 

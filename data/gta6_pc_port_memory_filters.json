@@ -282,7 +282,7 @@
     {
       "id": "vodka_rdna",
       "name": "VODKA RDNA",
-      "repository_url": "https://github.com/VGLALALA/vodka-rdna",
+      "repository_url": "https://git.gtahub.st/github/VGLALALA--vodka-rdna",
       "gpu_compatibility": {
         "amd": "documented",
         "nvidia": "unsupported"

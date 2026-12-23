@@ -331,7 +331,7 @@ fn draw_metric_grid(
             cell.width(),
             &text,
             if value.is_some() {
-                style::doto((w * 0.29).clamp(18., 24.))
+                style::mono((w * 0.29).clamp(18., 24.))
             } else {
                 style::mono(17.)
             },
@@ -1801,7 +1801,7 @@ impl RunnerAutoApp {
             card.memory_filter_id(),
         ));
         let mut p = self.config.monitor;
-        Frame::none().fill(pal.surface_raised).stroke(Stroke::new(1.0_f32,pal.border)).rounding(12.).inner_margin(8.).show(ui, |ui| {
+        style::card_frame(&pal).fill(pal.surface_raised).stroke(Stroke::new(1.0_f32,pal.border)).rounding(egui::Rounding::same(12.)).inner_margin(egui::Margin::same(8.)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         let header = block(ui, 28.0);
         fit(
@@ -1860,7 +1860,7 @@ impl RunnerAutoApp {
         );
         ui.add_space(4.0);
         if self.fps.settings {
-            style::row_card_frame(&pal).static_panel().show(ui, |ui| {
+            style::row_card_frame(&pal).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.spacing_mut().item_spacing.y=6.0;
                 ui.checkbox(&mut p.live, self.tr("Exibir FPS ao vivo", "Show live FPS", "Mostrar FPS en vivo"));
@@ -2313,6 +2313,7 @@ fn hardware_states_fit_and_share_height() {
             fps_max: Some(96.),
             fps_1_percent_low: Some(18.8),
             frametime_average_ms: Some(17.58),
+            frametime_tail_ms: Vec::new(),
             vram_peak_mb: Some(10.8 * 1024.),
             ram_peak_mb: Some(12.4 * 1024.),
             intervals: 500,
@@ -2579,7 +2580,7 @@ fn benchmarks_navigation_preserves_sessions() {
             .collect::<Vec<_>>()
     };
     for (button, expected) in [
-        ("BENCHMARKS", "MELHORES"),
+        ("BENCHMARKS", "MELHOR"),
         ("HISTÓRICO","1% LOW"),
         ("COMPARAR","SÃO NECESSÁRIAS DUAS SESSÕES."),
         ("RANKING","66.1"),

@@ -104,7 +104,6 @@ impl PortAdapter for Adapter {
             stdin_text: None,
             log_name: "runnerauto-stivenlvdk.log",
             display_name: StivenLvdk.label(),
-            create_new_console: true,
         })
     }
 }

@@ -586,6 +586,10 @@ impl Panel {
                 app.tr("Preset do motor", "Engine preset", "Preset del motor"),
             ),
             (
+                "display.output",
+                app.tr("Resolução", "Resolution", "Resolución"),
+            ),
+            (
                 "display.fullscreen",
                 app.tr("Modo janela", "Window mode", "Modo de ventana"),
             ),

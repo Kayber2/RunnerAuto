@@ -78,10 +78,30 @@ pub fn settings_header(
     });
 }
 
-pub(crate) fn header_play(ui: &mut Ui, pal: &Palette, label: &str, kind: BtnKind, icon: Icon, enabled: bool) -> Response {
-    let width = if ui.available_width() < 303. { 102. } else { 116. };
-    let size = 12. * ( (width - 32.) / layout(ui, &label.to_uppercase(), mono(12.), LS_CAPS).size().x.max(1.) ).min(1.);
-    button_sized(ui, pal, label, kind, icon, enabled, 44., size, 14., Some(width))
+pub(crate) fn header_play(ui: &mut Ui, pal: &Palette, label: &str, _kind: BtnKind, icon: Icon, enabled: bool) -> Response {
+    // The geometry and icon never change with availability.
+    let width = if ui.available_width() < 303. { 116. } else { 130. };
+    let (r, resp) = ui.allocate_exact_size(egui::vec2(width, 44.), if enabled { Sense::click() } else { Sense::hover() });
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, label));
+    let p = ui.painter();
+    let hot = enabled && (resp.hovered() || resp.has_focus());
+    let fill = if enabled { pal.success } else { pal.surface_raised };
+    let ink = if enabled { pal.check_ink() } else { pal.text_disabled };
+    let border = if enabled || hot { pal.success } else { pal.border_visible };
+    p.rect(r, 22., fill, Stroke::new(if resp.has_focus() { 2_f32 } else { 1_f32 }, border));
+    let c = egui::pos2(r.left() + 22., r.center().y);
+    p.circle_filled(c, 15., ink);
+    if icon == Icon::Play {
+        p.add(Shape::convex_polygon(vec![c + egui::vec2(-4., -7.), c + egui::vec2(8., 0.), c + egui::vec2(-4., 7.)], fill, Stroke::NONE));
+    } else {
+        paint_icon(p, icon, Rect::from_center_size(c, Vec2::splat(14.)), fill);
+    }
+    let text = label.to_uppercase();
+    let raw = p.layout_no_wrap(text.clone(), sans_medium(15.), ink).size().x;
+    let size = 15. * ((width - 52.) / raw.max(1.)).min(1.);
+    p.text(egui::pos2((c.x + 18. + r.right() - 5.) / 2., r.center().y), Align2::CENTER_CENTER, text, sans_medium(size), ink);
+    if hot { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+    resp
 }
 
 pub fn button(ui: &mut Ui, pal: &Palette, label: &str, kind: BtnKind, icon: Icon, enabled: bool) -> Response {
@@ -143,7 +163,7 @@ pub(crate) fn version_link(ui: &mut Ui, pal: &Palette, label: &str) -> Response 
     )
 }
 
-pub(crate) fn version_action(ui: &mut Ui, pal: &Palette, label: &str, enabled: bool) -> Response {
+pub(crate) fn version_action(ui: &mut Ui, pal: &Palette, label: &str, enabled: bool, update: bool) -> Response {
     let mut local = *pal;
     if local.dark {
         local.bg = super::PANEL_INK;
@@ -153,7 +173,7 @@ pub(crate) fn version_action(ui: &mut Ui, pal: &Palette, label: &str, enabled: b
         &local,
         label,
         BtnKind::Success,
-        Icon::Download,
+        if update { Icon::Refresh } else { Icon::Download },
         enabled,
         36.,
         11.,
@@ -217,7 +237,13 @@ fn button_sized(ui: &mut Ui, pal: &Palette, label: &str, kind: BtnKind, icon: Ic
         let mut x = rect.center().x - content_w / 2.0;
         if icon != Icon::None {
             let icon_rect = Rect::from_center_size(Pos2::new(x + 7.0, rect.center().y), Vec2::splat(14.0));
-            paint_icon(p, icon, icon_rect, faded(fg, enabled));
+            if matches!(icon, Icon::Refresh) && height == 36. {
+                let angle = if enabled { (ui.input(|i| i.time) % 2.0) as f32 * std::f32::consts::PI } else { 0.0 };
+                if enabled { ui.ctx().request_repaint(); }
+                super::mock_icons::paint(p, super::mock_icons::Mock::Refresh, icon_rect, faded(fg, enabled), angle);
+            } else {
+                paint_icon(p, icon, icon_rect, faded(fg, enabled));
+            }
             x += icon_w;
         }
         p.galley_with_override_text_color(Pos2::new(x, rect.center().y - galley.size().y / 2.0), galley, faded(fg, enabled));
@@ -990,7 +1016,11 @@ fn icon_button_sized_impl(
     let hovered = enabled && resp.hovered();
     let focused = enabled && resp.has_focus();
     let p = ui.painter();
-    if hovered || focused {
+    let spin = ui.ctx().animate_bool_with_time(resp.id.with("spin"), hovered, 0.35);
+    if header {
+        let border = if hovered || focused { pal.success } else { pal.border_visible };
+        p.rect_stroke(rect, 9.0, Stroke::new(1.0_f32, border));
+    } else if hovered || focused {
         let outline = if focused { pal.success } else { pal.border_visible };
         p.circle_stroke(rect.center(), if header { 13. } else { 18. }, Stroke::new(if focused { 1.6 } else { 1.0_f32 }, outline));
     }
@@ -998,7 +1028,16 @@ fn icon_button_sized_impl(
         if focused { pal.success } else if hovered { pal.text_display } else { pal.text_secondary }
     });
     let glyph_size = glyph_size.clamp(14.0, 36.0);
-    paint_icon(p, icon, Rect::from_center_size(rect.center(), Vec2::splat(glyph_size)), faded(color, enabled));
+    let animated = match icon {
+        Icon::Gear if header => Some((super::mock_icons::Mock::Gear, std::f32::consts::FRAC_PI_4)),
+        Icon::Refresh if header => Some((super::mock_icons::Mock::Refresh, std::f32::consts::PI)),
+        _ => None,
+    };
+    if let Some((mock, turn)) = animated {
+        super::mock_icons::paint(p, mock, Rect::from_center_size(rect.center(), Vec2::splat(16.0)), faded(color, enabled), spin * turn);
+    } else {
+        paint_icon(p, icon, Rect::from_center_size(rect.center(), Vec2::splat(glyph_size)), faded(color, enabled));
+    }
     if hovered {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
@@ -1109,6 +1148,10 @@ pub fn icon_button_at_rect(
     match icon {
         Icon::Back => paint_chevron(painter, rect.center(), half_height, false, faded(color, enabled)),
         Icon::Forward => paint_chevron(painter, rect.center(), half_height, true, faded(color, enabled)),
+        Icon::Gear => {
+            let spin = ui.ctx().animate_bool_with_time(id.with("spin"), hovered, 0.35);
+            super::mock_icons::paint(painter, super::mock_icons::Mock::Gear, Rect::from_center_size(rect.center(), Vec2::splat(16.0)), faded(color, enabled), spin * std::f32::consts::FRAC_PI_2);
+        }
         other => {
             let icon_rect = Rect::from_center_size(rect.center(), Vec2::splat(18.0));
             paint_icon(painter, other, icon_rect, faded(color, enabled));
@@ -1353,6 +1396,30 @@ pub fn percent_slider(ui: &mut Ui, pal: &Palette, value: &mut u8, width: f32) ->
 mod tests {
     use super::*;
     use eframe::egui::epaint::Shape as EShape;
+
+    #[test]
+    fn header_play_keeps_same_geometry_when_disabled() {
+        let ctx = Context::default();
+        install_fonts(&ctx);
+        for mode in [super::super::color::ThemeMode::Dark, super::super::color::ThemeMode::Light] {
+            let pal = Palette::for_mode(mode);
+            for width in [260., 800.] {
+                for label in ["Jogar", "Play Game", "Jugar"] {
+                    let _ = ctx.run(egui::RawInput {
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(width, 300.))),
+                        ..Default::default()
+                    }, |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            let a = header_play(ui, &pal, label, BtnKind::Success, Icon::Play, true);
+                            let b = header_play(ui, &pal, label, BtnKind::Success, Icon::Play, false);
+                            assert_eq!(a.rect.size(), b.rect.size());
+                            assert!(!b.clicked());
+                        });
+                    });
+                }
+            }
+        }
+    }
 
     #[test]
     fn pc_profile_cards_share_geometry_and_disabled_cards_are_inert() {

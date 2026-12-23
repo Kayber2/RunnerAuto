@@ -144,7 +144,7 @@ fn paths() {
             .into_iter()
             .collect::<HashSet<_>>()
             .len(),
-        5
+        7
     );
 }
 
@@ -227,7 +227,7 @@ esac
     assert!(status.success());
     assert_eq!(
         fs::read_dir(root.path().join("test data/RunnerAuto/Proton/Prefixes"))?.count(),
-        5
+        PROTON_PORTS.len()
     );
     Ok(())
 }

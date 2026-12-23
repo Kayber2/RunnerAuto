@@ -116,6 +116,16 @@ impl NotificationLedger {
         &self.entries
     }
 
+    /// Estado da bolinha: pior gravidade entre os não lidos e se há atualização.
+    pub fn badge(&self) -> Option<(NotificationKind, bool)> {
+        let new = &self.entries[..self.unread.min(self.entries.len())];
+        let has = |k| new.iter().any(|n| n.kind == k);
+        let kind = if has(NotificationKind::Error) { NotificationKind::Error }
+            else if has(NotificationKind::Warning) { NotificationKind::Warning }
+            else { new.first()?.kind };
+        Some((kind, new.iter().any(|n| n.app_update_tag.is_some() || n.project_update.is_some())))
+    }
+
     pub fn unread(&self) -> usize {
         self.unread
     }

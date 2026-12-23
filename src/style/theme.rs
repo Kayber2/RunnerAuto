@@ -16,6 +16,7 @@ pub fn use_floating_scroll(ui: &mut Ui) {
 }
 
 pub fn apply_theme(ctx: &Context, pal: &Palette) {
+    super::installed::LIGHT.store(!pal.dark, std::sync::atomic::Ordering::Relaxed);
     let mut style = (*ctx.style()).clone();
 
     style.text_styles = [

@@ -50,7 +50,6 @@ impl PortAdapter for MiniXsAdapter {
             stdin_text: None,
             log_name: "runnerauto-minixs-launch.log",
             display_name: "MiniXS CLI",
-            create_new_console: true,
         })
     }
 }

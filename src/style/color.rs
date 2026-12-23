@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 /// Cor base da composição de fundo personalizada. O painel opaco da Home usa
 /// Palette::bg, que também serve de referência à máscara do carrossel sem papel de parede.
 pub fn home_canvas_background(dark: bool) -> Color32 {
-    if dark { Color32::from_rgb(10, 15, 20) } else { Color32::from_rgb(238, 238, 238) }
+    if dark { Color32::BLACK } else { Color32::from_rgb(238, 238, 238) }
 }
 
 /// Cores dos controles da barra compacta de filtros da Home.
@@ -58,6 +58,17 @@ pub enum ThemeMode {
 /// | `experimental` | selo de canal experimental |
 /// | `link` | hiperlinks |
 /// | `metric_*` | indicadores de referência da Home |
+
+/// Text/accent colors used only by the Home carousel's project information panel.
+#[derive(Clone, Copy)]
+pub struct HomeHeroColors {
+    pub text: Color32,
+    pub muted: Color32,
+    pub box_label: Color32,
+    pub green: Color32,
+    pub amber: Color32,
+}
+
 #[derive(Clone, Copy)]
 pub struct Palette {
     pub dark: bool,
@@ -181,6 +192,27 @@ impl Palette {
     }
 }
 
+/// Resolve exact dark-theme colors and semantic equivalents for the light theme.
+pub fn home_hero_colors(pal: &Palette) -> HomeHeroColors {
+    if pal.dark {
+        HomeHeroColors {
+            text: Color32::from_rgb(242, 244, 243),
+            muted: Color32::from_rgb(180, 185, 182),
+            box_label: Color32::from_rgb(213, 218, 215),
+            green: Color32::from_rgb(31, 245, 166),
+            amber: Color32::from_rgb(255, 200, 87),
+        }
+    } else {
+        HomeHeroColors {
+            text: pal.text_primary,
+            muted: pal.text_secondary,
+            box_label: pal.text_secondary,
+            green: pal.success,
+            amber: pal.warning,
+        }
+    }
+}
+
 /// Texto/ícone branco sobre `accent` (botão de interrupção) — o vermelho é igual nos dois temas.
 pub const ON_ACCENT: Color32 = Color32::WHITE;
 
@@ -268,7 +300,7 @@ mod about_surface_tests {
 
     #[test]
     fn custom_background_base_color_for_both_themes() {
-        assert_eq!(home_canvas_background(true), eframe::egui::Color32::from_rgb(10, 15, 20));
+        assert_eq!(home_canvas_background(true), eframe::egui::Color32::BLACK);
         assert_eq!(home_canvas_background(false), eframe::egui::Color32::from_rgb(238, 238, 238));
     }
 

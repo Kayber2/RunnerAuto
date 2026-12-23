@@ -46,7 +46,13 @@ fn scan(dirs: &[PathBuf]) -> Vec<PathBuf> {
         for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
             let p = entry.path();
             let n = name(&p);
-            if !(ge(&p) || n.starts_with("Proton ")) {
+            let supported_name = ge(&p)
+                || n.starts_with("Proton ")
+                || n.starts_with("Proton-CachyOS")
+                || n.starts_with("Proton-EM");
+            // UMU-Proton distributions are not a selectable runtime. umu-run remains the
+            // compatibility launcher used underneath Proton, not a Proton choice.
+            if n.starts_with("UMU-") || !supported_name {
                 continue;
             }
             if !p.join("proton").is_file() {
@@ -95,9 +101,8 @@ pub(super) fn has_ge() -> bool {
 }
 
 fn automatic(paths: &[PathBuf]) -> OsString {
-    std::env::var_os("PROTONPATH")
-        .filter(|p| !p.is_empty())
-        .or_else(|| preferred(paths).map(PathBuf::into_os_string))
+    preferred(paths)
+        .map(PathBuf::into_os_string)
         .unwrap_or_else(|| "GE-Proton".into())
 }
 
@@ -242,12 +247,57 @@ pub(crate) fn row(app: &mut RunnerAutoApp, ui: &mut egui::Ui) {
         });
     });
     if idle && selected != current {
-        match save(card, selected.as_deref()) {
-            Ok(()) => {
-                ui.data_mut(|d| d.remove::<Snapshot>(id));
-                app.status = i18n::ui_text(app.locale, "proton.saved");
+        if let Some(path) = selected {
+            // Explicit runtime changes are never applied silently. The confirmation is
+            // per project; resolve() assigns an isolated prefix when the next launch runs.
+            let pending_id = egui::Id::new(("proton-runtime-pending", card));
+            ui.data_mut(|data| data.insert_temp(pending_id, path));
+        } else {
+            match save(card, None) {
+                Ok(()) => {
+                    ui.data_mut(|d| d.remove::<Snapshot>(id));
+                    app.status = i18n::ui_text(app.locale, "proton.saved");
+                }
+                Err(e) => app.error_dialog = Some(format!("RA-PROTON · {e:#}")),
             }
-            Err(e) => app.error_dialog = Some(format!("RA-PROTON · {e:#}")),
+        }
+    }
+
+    let pending_id = egui::Id::new(("proton-runtime-pending", card));
+    let pending = ui.data_mut(|data| data.get_temp::<PathBuf>(pending_id));
+    if let Some(path) = pending {
+        let runtime = display(&path);
+        let title = i18n::tr(app.locale,
+            "Confirmar runtime Proton", "Confirm Proton runtime", "Confirmar runtime Proton");
+        let mut confirm = false;
+        let mut cancel = false;
+        let closed = style::modal(ui.ctx(), &pal, &format!("proton-runtime-confirm-{card:?}"), title, 520.0, |body| {
+            let prompt = i18n::ui_message(app.locale, "Use {runtime} for this project?", &[("runtime", &runtime)]);
+            body.label(style::body(&pal, &prompt));
+            body.add_space(style::SP_SM);
+            body.label(style::body(&pal, i18n::tr(app.locale,
+                "A seleção fica salva somente para este projeto. Na próxima execução, o RunnerAuto usará um prefixo separado para esse runtime.",
+                "This choice is saved for this project only. On the next launch, RunnerAuto will use a separate prefix for this runtime.",
+                "Esta elección se guarda solo para este proyecto. En el próximo inicio, RunnerAuto usará un prefijo separado para este runtime.")));
+            body.add_space(style::SP_MD);
+            body.horizontal(|body| {
+                if style::button(body, &pal, &i18n::tr(app.locale, "Cancelar", "Cancel", "Cancelar"), style::BtnKind::Secondary, style::Icon::None, true).clicked() { cancel = true; }
+                if style::button(body, &pal, &i18n::tr(app.locale, "Confirmar e usar", "Confirm and use", "Confirmar y usar"), style::BtnKind::Success, style::Icon::Check, true).clicked() { confirm = true; }
+            });
+        });
+        if confirm {
+            match save(card, Some(&path)) {
+                Ok(()) => {
+                    ui.data_mut(|data| { data.remove::<PathBuf>(pending_id); data.remove::<Snapshot>(id); });
+                    app.status = i18n::tr(app.locale,
+                        "Runtime Proton salvo para a próxima execução.",
+                        "Proton runtime saved for the next launch.",
+                        "Runtime Proton guardado para el próximo inicio.").to_string();
+                }
+                Err(error) => app.error_dialog = Some(format!("RA-PROTON · {error:#}")),
+            }
+        } else if cancel || closed {
+            ui.data_mut(|data| data.remove::<PathBuf>(pending_id));
         }
     }
 }
@@ -259,7 +309,11 @@ fn research_and_local_versions() {
         "GE-Proton11-16",
         "GE-Proton11-17",
         "UMU-Proton-11.0-2e-x86_64",
+        "UMU-GE-Proton11-17",
         "Proton Experimental",
+        "Proton 11.0-3",
+        "Proton-CachyOS-11.0-20261204",
+        "Proton-EM-11.0-6",
         "GE-Proton11-9",
         "Proton-GE Latest",
     ] {
@@ -268,7 +322,11 @@ fn research_and_local_versions() {
         fs::write(dir.join("proton"), "").unwrap();
     }
     let paths = scan(&[tmp.path().into(), tmp.path().into()]);
-    assert_eq!(paths.len(), 5);
+    assert_eq!(paths.len(), 8);
+    for wanted in ["Proton 11.0-3", "Proton-CachyOS-11.0-20261204", "Proton-EM-11.0-6"] {
+        assert!(paths.iter().any(|path| name(path) == wanted), "runtime ausente: {wanted}");
+    }
+    assert!(!paths.iter().any(|path| name(path).starts_with("UMU-")));
     assert!(preferred(&paths).unwrap().ends_with("GE-Proton11-17"));
     fs::write(
         tmp.path().join("Proton-GE Latest/version"),

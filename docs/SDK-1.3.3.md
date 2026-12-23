@@ -12,7 +12,7 @@ Verificação de 19/12/2026. A tabela cobre os pacotes estáveis consultados. O 
 | [Radeon City](https://github.com/Motatech2009/RadeonCity) | [v0.6.0](https://github.com/Motatech2009/RadeonCity/releases/tag/v0.6.0) | 621 | Sim | RUNTIME/vodka-radeoncity-0.6.1.exe, LARP_XESS_FG e mensagens de geração |
 | [MiniXS](https://git.gtahub.st/github/Androtim--MiniVI) | [v2.2.1](https://git.gtahub.st/github/Androtim--MiniVI/releases/tag/v2.2.1) | 620 | Sem opção confirmada | crates/larp-game/src/settings.rs |
 | [VODKA](https://github.com/skuza-oss/vodka) | [v0.8.1](https://github.com/skuza-oss/vodka/releases/tag/v0.8.1) | 620 | Sim | settings.rs, frame_generator |
-| [VODKA RDNA](https://github.com/VGLALALA/vodka-rdna) | [v1.4.2](https://github.com/VGLALALA/vodka-rdna/releases/tag/v1.4.2) | 620 | Sim | settings.rs, frame_generator |
+| [VODKA RDNA](https://git.gtahub.st/github/VGLALALA--vodka-rdna) | [v1.4.2](https://git.gtahub.st/github/VGLALALA--vodka-rdna/releases/tag/v1.4.2) | 620 | Sim | settings.rs, frame_generator |
 | [Sherex AMD](https://github.com/lyrio4148-code/Sherex-AMD) | [2.5.28](https://github.com/lyrio4148-code/Sherex-AMD/releases/tag/2.5.28) | 621 | Sim | settings.rs e DLLs Intel |
 | [JAXE](https://git.gtahub.st/MrEikka/jaxe) | [v2026.12.18.16](https://git.gtahub.st/MrEikka/jaxe/releases/tag/v2026.12.18.16) | 621 | Sim | jaxe.ps1, settings.rs e xefg.rs, JAXE_XESS_FG=2 |
 | [Project-Kovak](https://git.gtahub.st/github/wagnur--Project-Kovak) | [v0.8.0](https://git.gtahub.st/github/wagnur--Project-Kovak/releases/tag/v0.8.0) | 620 | Sim | engine/title/src/settings.rs |

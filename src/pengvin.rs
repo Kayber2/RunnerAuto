@@ -415,7 +415,7 @@ mod editor {
             pub(crate) fn pengvin_version(&mut self, ui: &mut egui::Ui) {
                 let pal = self.pal.performance();
                 self.linux_panel(ui,|app,ui|{
-                    card_header(ui,&pal,Glyph::Cube,app.tr("Versões","Versions","Versiones"),|ui|{
+                    card_header(ui,&pal,Glyph::Cube,app.tr("Versões","Versions","Versiones"),app.tr("Gerenciamento de builds e atualizações","Builds and updates","Builds y actualizaciones"),|ui|{
                         if style::icon_button(ui,&pal,Icon::Refresh,app.tr("Atualizar catálogo","Refresh catalog","Actualizar catálogo"),!app.catalog_fetching).clicked(){app.refresh_catalog();}
                     });
                     version_hero(ui,&pal,"v0.3.0",app.tr("Presets 0.3.0. O instalador compila a revisão estável assinada pelo projeto.","0.3.0 presets. The installer builds the signed stable revision.","Preajustes 0.3.0. El instalador compila la revisión estable firmada."),"PengVIn / Radicle","LINUX x86_64",pal.success);
@@ -428,7 +428,7 @@ mod editor {
                     ui.label(RichText::new(if linked{app.tr("INSTALADO","INSTALLED","INSTALADO")}else if !ok{"AMD RDNA 2–4 · AVX2"}else{app.tr("PRONTO PARA INSTALAR","READY TO INSTALL","LISTO PARA INSTALAR")}).font(style::mono(style::FS_9)).color(if linked{pal.success}else{pal.text_secondary}));
                     ui.add_space(13.);
                     let op=if linked{Operation::Reinstall}else{Operation::Install};
-                    if style::version_action(ui,&pal,op.verb(app.locale),ok&&!app.working&&!app.game_workload_active()).clicked(){app.pengvin_destination(op);}
+                    if style::version_action(ui,&pal,op.verb(app.locale),ok&&!app.working&&!app.game_workload_active(),op==crate::operation::Operation::Update).clicked(){app.pengvin_destination(op);}
                     ui.add_space(8.);
                     ui.horizontal_wrapped(|ui|{
                         if style::button_dense(ui,&pal,&i18n::ui_message(app.locale,"peng.source",&[]),BtnKind::Ghost,Icon::Link,true).clicked(){if let Err(e)=open_url(URL){app.error_dialog=Some(e.to_string());}}

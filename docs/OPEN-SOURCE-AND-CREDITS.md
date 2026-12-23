@@ -21,3 +21,6 @@ The language picker uses local, simplified SVG redraws named with ISO 3166-1 alp
 ## Scope and non-affiliation
 
 The MIT license for RunnerAuto applies to the application's own code, not to third-party projects, game files, trademarks, external executables or projects managed by the app. RunnerAuto is not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.
+
+
+Third-party port authors, license notices, upstream package checksums and redistribution notes for Larp More Better and Victory Bogdy are recorded in [`../LICENSES/PORTS-AUTORES.md`](../LICENSES/PORTS-AUTORES.md). Their upstream notices remain authoritative; RunnerAuto's MIT license does not relicense bundled components.

@@ -1,6 +1,6 @@
 //! Home carousel: stage with blurred art, info column, project ring and segment bar.
 use super::*;
-use egui::{pos2, vec2, Align2, Color32, FontId, Id, Key, Pos2, Rect, Sense, Shape, Ui};
+use egui::{pos2, vec2, Color32, FontId, Id, Key, Pos2, Rect, Sense, Shape, Ui};
 use std::collections::HashMap;
 use std::sync::mpsc;
 use std::time::Duration;
@@ -8,7 +8,11 @@ use std::time::Duration;
 const STAGE_H: f32 = 400.;
 const FLOW_LEFT: f32 = 380.;
 const NARROW: f32 = 860.;
+/// Segment bar with its round arrow buttons: the space above it and its height.
+const BAR_GAP: f32 = 14.;
+const BAR_H: f32 = 44.;
 const BEAM_SECS: f64 = 3.6;
+const HERO_ENTRY_SECS: f64 = 0.62;
 
 pub(super) type Cards = arrayvec::ArrayVec<HomeProjectCard, { HomeProjectCard::ALL.len() }>;
 pub(super) fn interval() -> f32 {
@@ -68,6 +72,24 @@ fn ease(t: f32, moving: bool) -> f32 {
 fn decelerate(pos: f32, target: f32, dt: f32) -> f32 {
     pos + (target - pos) * (1. - (-dt.clamp(0., 0.05) / 0.17).exp())
 }
+
+/// Short, per-card HUD entrance used when the carousel selects a project without FPS data.
+/// Reduced motion bypasses the entrance completely.
+fn hero_entry_progress(elapsed: f64, reduce_motion: bool) -> f32 {
+    if reduce_motion {
+        return 1.0;
+    }
+    let t = (elapsed.max(0.0) / HERO_ENTRY_SECS).clamp(0.0, 1.0) as f32;
+    1.0 - (1.0 - t).powi(3)
+}
+
+/// True while the selected carousel card is gliding, being dragged, or settling after wheel input.
+fn carousel_transitioning(state: &State) -> bool {
+    state.tween.is_some()
+        || state.wheel.is_some()
+        || state.drag.is_some_and(|drag| drag.moved)
+        || (state.pos - state.target).abs() > 0.005
+}
 /// CSS `cubic-bezier(x1, y1, x2, y2)` evaluated at time `x`.
 fn bezier(x: f32, x1: f32, y1: f32, x2: f32, y2: f32) -> f32 {
     let at = |t: f32, a: f32, b: f32| {
@@ -102,12 +124,20 @@ pub(super) fn author(repository_url: &str) -> Option<String> {
 #[derive(Default)]
 struct Best {
     revision: u64,
-    cache: HashMap<std::path::PathBuf, Option<f64>>,
+    cache: HashMap<std::path::PathBuf, Option<crate::monitor::HomeHeroMetrics>>,
     channel: Option<(mpsc::Sender<Loaded>, mpsc::Receiver<Loaded>)>,
 }
-type Loaded = (std::path::PathBuf, Option<f64>);
+type Loaded = (std::path::PathBuf, crate::monitor::HomeHeroMetrics);
 impl Best {
-    fn get(&mut self, ctx: &egui::Context, revision: u64, file: std::path::PathBuf) -> Option<f64> {
+    fn get(
+        &mut self,
+        ctx: &egui::Context,
+        revision: u64,
+        file: std::path::PathBuf,
+        config: UserConfig,
+        gpu: GpuVendor,
+        card: HomeProjectCard,
+    ) -> Option<crate::monitor::HomeHeroMetrics> {
         if self.revision != revision {
             // A new channel also discards results of loads started before the change.
             self.revision = revision;
@@ -116,20 +146,33 @@ impl Best {
         }
         let (tx, rx) = self.channel.get_or_insert_with(mpsc::channel);
         while let Ok((path, value)) = rx.try_recv() {
-            self.cache.insert(path, value);
+            self.cache.insert(path, Some(value));
         }
         if let Some(value) = self.cache.get(&file) {
             return *value;
         }
         self.cache.insert(file.clone(), None);
         let (tx, ctx) = (tx.clone(), ctx.clone());
-        let _ = std::thread::Builder::new().name("RunnerAuto best FPS".into()).spawn(move || {
-            let value = crate::monitor::best_fps(&file);
+        let _ = std::thread::Builder::new().name("RunnerAuto Home metrics".into()).spawn(move || {
+            let value = crate::monitor::home_hero_metrics(&config, gpu, card);
             let _ = tx.send((file, value));
             ctx.request_repaint();
         });
         None
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum HeroTelemetryState {
+    NotInstalled,
+    Waiting,
+    Measured,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct HeroMotion {
+    state: HeroTelemetryState,
+    started: f64,
 }
 
 #[derive(Default)]
@@ -147,6 +190,10 @@ pub(super) struct State {
     blurred: HashMap<HomeProjectCard, egui::TextureHandle>,
     best: Best,
     beam: Option<(HomeProjectCard, f64)>,
+    hero_motion: HashMap<HomeProjectCard, HeroMotion>,
+    // Track the card currently represented by the HUD so no-data visuals replay on carousel changes.
+    hero_active: Option<HomeProjectCard>,
+    hero_entered: f64,
 }
 #[derive(Clone, Copy)]
 struct Drag {
@@ -208,12 +255,99 @@ fn icon(painter: &egui::Painter, kind: Icon, c: Pos2, ink: Color32) {
         Icon::Stop => Shape::rect_filled(Rect::from_center_size(c, vec2(6., 6.)), 0.5, ink),
     });
 }
-fn elided(painter: &egui::Painter, text: &str, font: FontId, ink: Color32, width: f32) -> (std::sync::Arc<egui::Galley>, bool) {
+fn elided_with_spacing(
+    painter: &egui::Painter,
+    text: &str,
+    font: FontId,
+    ink: Color32,
+    width: f32,
+    letter_spacing: f32,
+) -> (std::sync::Arc<egui::Galley>, bool) {
     let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), font, ink);
+    if let Some(section) = job.sections.first_mut() {
+        section.format.extra_letter_spacing = letter_spacing;
+    }
     job.wrap = egui::text::TextWrapping::truncate_at_width(width.max(1.));
     let galley = painter.layout_job(job);
     let cut = galley.elided;
     (galley, cut)
+}
+
+fn elided(painter: &egui::Painter, text: &str, font: FontId, ink: Color32, width: f32) -> (std::sync::Arc<egui::Galley>, bool) {
+    elided_with_spacing(painter, text, font, ink, width, 0.)
+}
+
+/// Decorative waveform; amplitude is driven by real FPS only when a live sample exists.
+fn paint_digital_wave(painter: &egui::Painter, rect: Rect, t: f32, color: Color32, fps: Option<f64>) {
+    let p = painter.with_clip_rect(rect.intersect(painter.clip_rect()));
+    let scale = (rect.height() / 80.).min(1.).max(0.05);
+    let amplitude = fps.map_or(1., |v| (v / 60.).clamp(0.15, 2.) as f32);
+    let columns = ((rect.width() / 4.).round() as usize).clamp(12, 61);
+    for j in -4_i32..=4 {
+        for i in 0..columns {
+            let u = i as f32 / (columns - 1) as f32;
+            let envelope = (u * std::f32::consts::PI).sin().max(0.);
+            let v = u * 8.6 - t * 1.35 + j as f32 * 0.18;
+            let y = rect.center().y + scale * (j as f32 * 4.4 + envelope * amplitude * (v.sin() * 13. + (u * 13. + t * 0.7 + j as f32 * 0.1).sin() * 5.));
+            let light = (u * std::f32::consts::TAU - t * 1.1).cos().max(0.).powi(5);
+            let alpha = envelope * (1. - j.abs() as f32 * 0.14) * (0.42 + light * 0.55);
+            p.circle_filled(pos2(rect.left() + 4. + u * (rect.width() - 8.).max(0.), y), (1.05 + light * 0.52) * scale, color.gamma_multiply(alpha));
+        }
+    }
+}
+
+/// Paint one clipped, single-line hero label and expose the full value in its tooltip.
+fn paint_hero_line(
+    ui: &mut Ui,
+    painter: &egui::Painter,
+    text: &str,
+    font: FontId,
+    color: Color32,
+    pos: Pos2,
+    max_width: f32,
+    id: Id,
+    letter_spacing: f32,
+) -> egui::Vec2 {
+    let (galley, clipped) = elided_with_spacing(painter, text, font, color, max_width, letter_spacing);
+    let size = galley.size();
+    painter.galley(pos, galley, color);
+    let rect = Rect::from_min_size(pos, vec2(max_width.max(1.), size.y.max(1.)));
+    let response = ui.interact(rect, id, Sense::hover());
+    let _response = if clipped { response.on_hover_text(text) } else { response };
+    size
+}
+/// Render unavailable measurements as a soft, defocused placeholder instead of a sharp dash.
+/// Only missing values use this treatment; measured values and their FPS halo are untouched.
+fn paint_hero_line_blurred(
+    ui: &mut Ui,
+    painter: &egui::Painter,
+    text: &str,
+    font: FontId,
+    color: Color32,
+    pos: Pos2,
+    max_width: f32,
+    id: Id,
+    pulse: f32,
+) -> egui::Vec2 {
+    let (galley, clipped) = elided(painter, text, font, color, max_width);
+    let size = galley.size();
+    // Multiple faint passes create the soft LED ghost from the HUD mockup.
+    // `pulse` animates only unavailable values; reduce-motion fixes it at 1.0.
+    for (offset, alpha) in [
+        (vec2(-1.1, 0.), 0.12),
+        (vec2(1.1, 0.), 0.12),
+        (vec2(0., -1.0), 0.10),
+        (vec2(0., 1.0), 0.10),
+        (vec2(-0.7, -0.7), 0.08),
+        (vec2(0.7, 0.7), 0.08),
+    ] {
+        painter.galley(pos + offset, galley.clone(), color.gamma_multiply((alpha * pulse).clamp(0.0, 1.0)));
+    }
+    painter.galley(pos, galley, color.gamma_multiply((0.18 * pulse).clamp(0.0, 1.0)));
+    let rect = Rect::from_min_size(pos, vec2(max_width.max(1.), size.y.max(1.)));
+    let response = ui.interact(rect, id, Sense::hover());
+    let _response = if clipped { response.on_hover_text(text) } else { response };
+    size
 }
 /// Clockwise outline of a rounded rectangle, subdivided for per-segment alpha.
 fn outline(rect: Rect, r: f32) -> Vec<Pos2> {
@@ -292,6 +426,81 @@ fn blurred_art(card: HomeProjectCard) -> egui::ColorImage {
     }
     egui::ColorImage::from_rgba_unmultiplied([128, 96], out.as_raw())
 }
+/// Longest soft edge of the left veil, in points.
+const VEIL_FADE: f32 = 280.;
+
+/// Veil strength at `x`: 1 up to `solid`, 0 from `end`, with a smootherstep in between
+/// so neither edge of the gradient shows as a line.
+fn veil_mask(x: f32, solid: f32, end: f32) -> f32 {
+    let t = ((x - solid) / (end - solid).max(1.)).clamp(0., 1.);
+    1. - t * t * t * (t * (t * 6. - 15.) + 10.)
+}
+
+/// Alpha of each background layer (bottom to top) when the stack is repainted over the
+/// cards at strength `mask`, so that the result is exactly
+/// `mask * background + (1 - mask) * cards`. `alphas` are the layers' original alphas,
+/// the first one being the opaque surface.
+fn veil_alphas(alphas: [f32; 3], mask: f32) -> [f32; 3] {
+    let mut out = [0.; 3];
+    let (mut through, mut taken) = (1.0_f32, 0.0_f32);
+    for i in (0..3).rev() {
+        // Share of this layer in the finished background.
+        let weight = alphas[i] * through;
+        through *= 1. - alphas[i];
+        out[i] = (mask * weight / (1. - taken).max(1e-4)).clamp(0., 1.);
+        taken += mask * weight;
+    }
+    out
+}
+
+/// Repaints the stage background over the left side of the cards, fading to nothing.
+/// Using the same surface color and blurred art keeps it seamless in every theme,
+/// project color and crossfade.
+fn paint_left_veil(
+    painter: &egui::Painter,
+    stage: Rect,
+    radius: f32,
+    (solid, end): (f32, f32),
+    surface: Color32,
+    art: [Option<(egui::TextureId, Rect, f32)>; 2],
+) {
+    // Columns: dense through the rounded corner, then even steps across the gradient.
+    let mut xs: Vec<f32> = (0..=12).map(|i| stage.left() + radius * i as f32 / 12.).collect();
+    let from = solid.max(stage.left() + radius);
+    let to = end.min(stage.right() - radius).max(from);
+    xs.extend((0..=40).map(|i| from + (to - from) * i as f32 / 40.));
+    let alphas = [1., art[0].map_or(0., |a| a.2), art[1].map_or(0., |a| a.2)];
+    let layers = [
+        Some((egui::TextureId::default(), None, surface)),
+        art[0].map(|a| (a.0, Some(a.1), Color32::WHITE)),
+        art[1].map(|a| (a.0, Some(a.1), Color32::WHITE)),
+    ];
+    for (layer, item) in layers.into_iter().enumerate() {
+        let Some((texture, uv, ink)) = item else { continue };
+        let mut mesh = egui::Mesh::with_texture(texture);
+        for (i, &x) in xs.iter().enumerate() {
+            // Follow the stage's rounded left corners.
+            let dx = (radius - (x - stage.left())).max(0.);
+            let inset = radius - (radius * radius - dx * dx).max(0.).sqrt();
+            let color = ink.gamma_multiply(veil_alphas(alphas, veil_mask(x, solid, end))[layer]);
+            for y in [stage.top() + inset, stage.bottom() - inset] {
+                let pos = pos2(x, y);
+                let uv = uv.map_or(egui::epaint::WHITE_UV, |uv| {
+                    let rel = (pos - stage.min) / stage.size();
+                    uv.min + rel * uv.size()
+                });
+                mesh.vertices.push(egui::epaint::Vertex { pos, uv, color });
+            }
+            if i > 0 {
+                let v = 2 * i as u32;
+                mesh.add_triangle(v - 2, v - 1, v);
+                mesh.add_triangle(v - 1, v + 1, v);
+            }
+        }
+        painter.add(Shape::mesh(mesh));
+    }
+}
+
 fn cover_uv(texture: egui::Vec2, rect: egui::Vec2, top_aligned: bool) -> Rect {
     let ratio = (rect.x / rect.y) / (texture.x / texture.y);
     let (u, v) = if ratio >= 1. { (1., 1. / ratio) } else { (ratio, 1.) };
@@ -358,81 +567,358 @@ impl RunnerAutoApp {
             save_config(&self.config);
         }
     }
-    /// Pill button of the info column. Returns the response and its width.
-    fn best_fps_text(&mut self, ctx: &egui::Context, best: &mut Best, card: HomeProjectCard) -> Option<String> {
+    /// Loads the selected project's Home hero statistics without blocking the UI thread.
+    fn hero_metrics(&mut self, ctx: &egui::Context, best: &mut Best, card: HomeProjectCard) -> Option<crate::monitor::HomeHeroMetrics> {
         let file = crate::monitor::history_file(&self.config, self.gpu.vendor, card);
-        best.get(ctx, self.fps.revision, file).map(|v| format!("{:.0}", v))
+        best.get(ctx, self.fps.revision, file, self.config.clone(), self.gpu.vendor, card)
     }
 
     /// Info column over the cards. Returns the rectangles that must not start a drag.
     #[allow(clippy::too_many_arguments)]
-    fn hero_info(&mut self, ui: &mut Ui, s: &mut State, area: Rect, card: HomeProjectCard, k: usize, n: usize, now: f64) -> Vec<Rect> {
+    fn hero_info(&mut self, ui: &mut Ui, s: &mut State, area: Rect, card: HomeProjectCard, k: usize, n: usize, now: f64, _carousel_moving: bool) -> Vec<Rect> {
         let pal = self.pal;
+        let hero = style::home_hero_colors(&pal);
         let quiet = self.config.reduce_motion;
-        let painter = ui.painter().clone();
-        let width = area.width();
-        let fps = self.best_fps_text(ui.ctx(), &mut s.best, card);
-        let number = fps.as_ref().map(|v| painter.layout_no_wrap(v.clone(), style::doto(58.), pal.success));
-        let fps_title = self.tr("Melhor FPS", "Best FPS", "Mejor FPS");
-        let box_w = number.as_ref().map(|g| {
-            let head = painter.layout_no_wrap(fps_title.to_owned(), style::sans(12.), pal.text_secondary).size().x;
-            (g.size().x.max(head) + 32.).max(92.)
-        });
-        let name_max = width - box_w.map_or(0., |w| w + 20.);
-        let mut size = (ui.ctx().screen_rect().width() * 0.05).clamp(40., 64.);
-        let measured = painter.layout_no_wrap(card.label().to_owned(), style::sans_medium(size), pal.text_primary).size().x;
-        if measured > name_max {
-            size = (size * name_max / measured).max(28.);
+        // The carousel switches the HUD to the incoming card at the start of its glide.
+        // Restart the no-data entrance for that card instead of inheriting a static/global phase.
+        if s.hero_active != Some(card) {
+            s.hero_active = Some(card);
+            s.hero_entered = now;
         }
-        let (name, _) = elided(&painter, card.label(), style::sans_medium(size), pal.text_primary, name_max);
-        let by = author(card.repository_url()).map(|owner| {
-            let by = self.tr("por", "by", "por");
-            elided(&painter, &format!("{by} {owner}"), style::sans(12.), pal.text_secondary, name_max).0
-        });
-        let names_h = name.size().y + by.as_ref().map_or(0., |g| 6. + g.size().y);
-        let box_h = number.as_ref().map(|g| 9. + 15. + g.size().y.min(62.) + 8.);
-        let title_h = names_h.max(box_h.unwrap_or(0.));
+        let hero_elapsed = (now - s.hero_entered).max(0.0);
+        let painter = ui.painter().clone();
+        let panel_width = area.width().min(390.).max(1.);
+        let horizontal_margin = 30_f32.min(panel_width * 0.12);
+        let x = area.left() + horizontal_margin;
+        let inner_width = (panel_width - horizontal_margin * 2.).max(1.);
+        let scale_x = (inner_width / 330.).min(1.).max(0.1);
+        let box_scale = (inner_width / 216.).min(1.).max(0.1);
+        let box_width = 104. * box_scale;
+        let record_text_x = x + 112. * box_scale;
+        let record_text_width = (inner_width - 112. * box_scale).max(1.);
+        let column_x = [x, x + 112. * scale_x, x + 224. * scale_x];
+        let column_width = [
+            (104. * scale_x).min(inner_width),
+            (104. * scale_x).min((inner_width - 112. * scale_x).max(1.)),
+            (inner_width - 224. * scale_x).max(1.),
+        ];
+
         let installed = self.home_card_is_installed(card);
-        let status = if installed {
-            let sha = if self.home_card_sha256_verified(card) { " · SHA-256" } else { "" };
-            format!("✓ {}{sha}", self.tr("Instalado", "Installed", "Instalado"))
+        let verified = installed && self.home_card_sha256_verified(card);
+        let loaded_metrics = self.hero_metrics(ui.ctx(), &mut s.best, card).unwrap_or_default();
+        // Do not present stale telemetry for a project that is no longer installed.
+        let metrics = if installed { loaded_metrics } else { crate::monitor::HomeHeroMetrics::default() };
+        let measured = metrics.best_fps.is_some()
+            || metrics.fps_average.is_some()
+            || metrics.fps_1_percent_low.is_some()
+            || metrics.score.is_some();
+        let target_state = if !installed {
+            HeroTelemetryState::NotInstalled
+        } else if measured {
+            HeroTelemetryState::Measured
+        } else {
+            HeroTelemetryState::Waiting
+        };
+        // Both disconnected and waiting states have no measurements. Their HUD entrance
+        // and placeholder animation are replayed whenever the carousel changes project.
+        let no_data_state = !measured;
+        let monitoring = self.config.monitor.enabled;
+        let live_fps = if monitoring { self.fps.carousel_live_fps(card) } else { None };
+        let motion = s.hero_motion.entry(card).or_insert_with(|| HeroMotion {
+            // When metrics are already present on first display, start from the waiting state so
+            // the first populated render still has the short, intentional count-up transition.
+            state: if target_state == HeroTelemetryState::Measured { HeroTelemetryState::Waiting } else { target_state },
+            started: now,
+        });
+        if motion.state != target_state {
+            motion.state = target_state;
+            motion.started = now;
+        }
+        let transition_linear = if target_state == HeroTelemetryState::Measured && !quiet {
+            ((now - motion.started) / 0.90).clamp(0.0, 1.0) as f32
+        } else {
+            1.0
+        };
+        let transition_progress = 1.0 - (1.0 - transition_linear).powi(3);
+        // Telemetry metrics are f64; convert the animation factor once so the count-up
+        // display does not mix f32 and f64. This does not change the transition curve/timing.
+        let transition_progress_f64 = f64::from(transition_progress);
+        let transitioning = target_state == HeroTelemetryState::Measured && transition_linear < 1.0;
+        if transitioning && live_fps.is_none() {
+            ui.ctx().request_repaint_after(Duration::from_millis(33));
+        }
+        let best_text = metrics.best_fps.map(|value| format!("{value:.0}")).unwrap_or_else(|| "--".into());
+        let best_display_text = metrics.best_fps.map(|value| format!("{:.0}", value * transition_progress_f64)).unwrap_or_else(|| "--".into());
+        let average_text = metrics.fps_average.map(|value| format!("{:.1}", value * transition_progress_f64)).unwrap_or_else(|| "--.-".into());
+        let low_text = metrics.fps_1_percent_low.map(|value| format!("{:.1}", value * transition_progress_f64)).unwrap_or_else(|| "--.-".into());
+        let score_text = metrics.score.map(|value| format!("{:.1}", value * transition_progress_f64)).unwrap_or_else(|| "--.-".into());
+
+        let counter = format!("{:02} / {:02}", k + 1, n);
+        let top_label = self.tr(
+            "SEU DESEMPENHO NESTE PC",
+            "YOUR PERFORMANCE ON THIS PC",
+            "TU RENDIMIENTO EN ESTE PC",
+        );
+        let fps_title = self.tr("Recorde de FPS", "FPS Record", "Récord de FPS");
+        let record_note = match target_state {
+            HeroTelemetryState::NotInstalled => self.tr(
+                "Instale este projeto para liberar a telemetria de FPS neste PC.",
+                "Install this project to enable FPS telemetry on this PC.",
+                "Instala este proyecto para habilitar la telemetría de FPS en este PC.",
+            ),
+            HeroTelemetryState::Waiting => self.tr(
+                "Jogue 30 s para medir o desempenho real neste PC.",
+                "Play for 30 s to measure real performance on this PC.",
+                "Juega 30 s para medir el rendimiento real en este PC.",
+            ),
+            HeroTelemetryState::Measured => self.tr(
+                "Sua melhor marca até agora neste PC.",
+                "Your best mark so far on this PC.",
+                "Tu mejor marca hasta ahora en este PC.",
+            ),
+        };
+        let telemetry_label = match target_state {
+            HeroTelemetryState::NotInstalled => self.tr("NÃO INSTALADO", "NOT INSTALLED", "NO INSTALADO"),
+            HeroTelemetryState::Waiting => self.tr("EM ESPERA", "WAITING", "EN ESPERA"),
+            HeroTelemetryState::Measured if transitioning => self.tr("Medição concluída", "Measurement complete", "Medición completada"),
+            HeroTelemetryState::Measured => self.tr("TELEMETRIA ATIVA", "TELEMETRY ACTIVE", "TELEMETRÍA ACTIVA"),
+        };
+        let telemetry_detail = match target_state {
+            HeroTelemetryState::NotInstalled => self.tr(
+                "Módulo desconectado",
+                "Module disconnected",
+                "Módulo desconectado",
+            ).to_owned(),
+            HeroTelemetryState::Waiting => self.tr(
+                "Pronto para coleta",
+                "Ready for collection",
+                "Listo para recopilar",
+            ).to_owned(),
+            HeroTelemetryState::Measured if transitioning => self.tr(
+                "Medição concluída",
+                "Measurement complete",
+                "Medición completada",
+            ).to_owned(),
+            HeroTelemetryState::Measured => self.tr(
+                "Pico {fps} · 1% {low}",
+                "Peak {fps} · 1% {low}",
+                "Pico {fps} · 1% {low}",
+            )
+            .replace("{fps}", &best_text)
+            .replace("{low}", &low_text),
+        };
+        let telemetry_badge = self.tr("Medição concluída", "Measurement complete", "Medición completada");
+        let progress_value = match target_state {
+            HeroTelemetryState::NotInstalled | HeroTelemetryState::Waiting => 0.0,
+            HeroTelemetryState::Measured => transition_linear,
+        };
+        let progress_label = format!("{:02.0}%", progress_value * 100.0);
+        // The installed/no-measurement state follows the mockup's 2.4 s standby LED pulse.
+        // Reduced motion keeps every placeholder at a constant opacity.
+        let waiting_pulse = if no_data_state && !quiet {
+            let phase = (hero_elapsed / 2.4 * std::f64::consts::TAU).sin() as f32;
+            0.72 + (phase * 0.5 + 0.5) * 0.28
+        } else {
+            1.0
+        };
+        let stat_labels = [
+            self.tr("FPS médio", "Average FPS", "FPS promedio"),
+            self.tr("FPS 1% baixo", "FPS 1% low", "FPS 1% bajo"),
+            self.tr("Nota geral", "Overall score", "Puntuación general"),
+        ];
+        let stat_values = [average_text.as_str(), low_text.as_str(), score_text.as_str()];
+        let stat_missing = [
+            !installed || metrics.fps_average.is_none(),
+            !installed || metrics.fps_1_percent_low.is_none(),
+            !installed || metrics.score.is_none(),
+        ];
+        let stat_colors = [hero.text, hero.amber, hero.green];
+
+        let counter_size = painter.layout_no_wrap(counter.clone(), style::doto(24.), hero.text).size();
+        let top_size = painter.layout_no_wrap(top_label.to_owned(), style::mono(12.), hero.muted).size();
+        let (fps_label, fps_title_clipped) = elided(
+            &painter,
+            fps_title,
+            style::sans_medium(11.),
+            hero.box_label,
+            (box_width - 16. * box_scale).max(1.),
+        );
+        let (number, number_clipped) = elided(
+            &painter,
+            &best_display_text,
+            style::doto(52.),
+            hero.green,
+            (box_width - 16. * box_scale).max(1.),
+        );
+        let reserved_number_height = painter.layout_no_wrap("000".to_owned(), style::doto(52.), hero.green).size().y;
+        let box_height = (8. + fps_label.size().y + 4. + reserved_number_height + 8.)
+            .max(8. + 10. + 4. + 11. + 5. + 2. + 5. + 9. + 8. + 13. + 8.);
+        let note_size = painter.layout_no_wrap(record_note.to_owned(), style::sans(13.), hero.muted).size();
+        let stat_label_sizes = stat_labels.map(|label| painter.layout_no_wrap(label.to_owned(), style::sans(13.), hero.muted).size());
+        let stat_value_height = painter.layout_no_wrap("000.0".to_owned(), style::doto(22.), hero.text).size().y;
+        let stats_height = stat_label_sizes.iter().map(|size| size.y).fold(0_f32, f32::max)
+            + 4.
+            + stat_value_height;
+
+        let name_font = style::sans_medium(30.);
+        let (name_galley, _) = elided(&painter, card.label(), name_font.clone(), hero.text, inner_width);
+        let owner = author(card.repository_url()).map(|owner| format!("{} {owner}", self.tr("por", "by", "por")));
+        let owner_line_height = owner.as_ref().map(|text| painter.layout_no_wrap(text.clone(), style::sans(13.), hero.muted).size().y).unwrap_or(0.);
+        let hardware_text = card.hardware(self.locale);
+        let status = if verified {
+            format!(
+                "{} · {}",
+                self.tr("Instalado", "Installed", "Instalado"),
+                self.tr("arquivo verificado", "file verified", "archivo verificado"),
+            )
+        } else if installed && target_state == HeroTelemetryState::Waiting && monitoring {
+            self.tr("Instalado · aguardando medição", "Installed · waiting for data", "Instalado · esperando medición").to_owned()
+        } else if installed {
+            self.tr("Instalado", "Installed", "Instalado").to_owned()
         } else {
             self.tr("Não instalado", "Not installed", "No instalado").to_owned()
         };
-        let total = 26. + title_h + 20. + 18. + 3. * 14.;
-        let mut y = area.center().y - total / 2.;
-        let x = area.left();
+        let hardware_size = painter.layout_no_wrap(hardware_text.to_owned(), style::sans_medium(15.), hero.text).size();
+        let status_size = painter.layout_no_wrap(status.clone(), style::sans_medium(14.), hero.green).size();
 
-        painter.text(pos2(x, y), Align2::LEFT_TOP, format!("{:02} / {:02}", k + 1, n), style::doto(22.), pal.text_primary);
-        y += 26. + 14.;
-        let top = y + (title_h - names_h) / 2.;
-        let name_size = name.size();
-        painter.galley(pos2(x, top), name, pal.text_primary);
-        let mut names_w = name_size.x;
-        if let Some(by) = by {
-            names_w = names_w.max(by.size().x);
-            painter.galley(pos2(x, top + name_size.y + 6.), by, pal.text_secondary);
-        }
-        if let (Some(number), Some(w), Some(h)) = (number, box_w, box_h) {
-            let rect = Rect::from_min_size(pos2(x + names_w + 20., y + (title_h - h) / 2.), vec2(w, h));
+        let base_gap = 12.;
+        let base_project_gap = 22.;
+        // Keep the attribution visually attached to the project title. The small negative
+        // optical gap compensates for Space Grotesk's internal vertical leading.
+        let owner_gap_base = if owner.is_some() { -4. } else { 0. };
+        let base_gaps = base_gap * 5. + base_project_gap + owner_gap_base;
+        let fixed_height = counter_size.y + top_size.y + box_height + stats_height
+            + name_galley.size().y + owner_line_height + hardware_size.y + status_size.y;
+        let available_height = (area.height() - 44.).max(1.);
+        let gap_scale = if fixed_height + base_gaps > available_height {
+            ((available_height - fixed_height).max(0.) / base_gaps.max(1.)).clamp(0., 1.)
+        } else {
+            1.
+        };
+        let gap = base_gap * gap_scale;
+        let project_gap = base_project_gap * gap_scale;
+        let owner_gap = owner_gap_base * gap_scale;
+        let content_height = fixed_height + base_gaps * gap_scale;
+        let y_start = (area.center().y - content_height / 2.).max(area.top() + 22_f32.min(area.height() * 0.06));
+        let mut y = y_start;
+        let _ = paint_hero_line(
+            ui, &painter, &counter, style::doto(24.), hero.text,
+            pos2(x, y), inner_width, Id::new(("home-hero", card.memory_filter_id(), "counter")), 0.,
+        );
+        y += counter_size.y + gap;
+
+        let _ = paint_hero_line(
+            ui, &painter, top_label, style::mono(12.), hero.muted,
+            pos2(x, y), inner_width, Id::new(("home-hero", card.memory_filter_id(), "top-label")), 12. * 0.12,
+        );
+        y += top_size.y + gap;
+
+        if no_data_state || live_fps.is_some() {
+            s.beam = None;
+            let wave_height = box_height + gap + stats_height;
+            let wave = Rect::from_min_size(pos2(x, y), vec2(inner_width, (wave_height - 24.).max(1.)));
+            let animate = monitoring && !quiet && ui.input(|i| i.focused);
+            let phase = if animate { (hero_elapsed * 30.).floor() as f32 / 30. } else { 0. };
+            let color = if monitoring { hero.green } else { hero.muted };
+            paint_digital_wave(&painter, wave, phase, color.gamma_multiply(0.55 + 0.45 * hero_entry_progress(hero_elapsed, !animate)), live_fps);
+            let note = if !monitoring {
+                self.tr("Monitoramento desligado", "Monitoring off", "Monitorización desactivada").to_owned()
+            } else if let Some(fps) = live_fps {
+                format!("{fps:.1} FPS")
+            } else { record_note.to_owned() };
+            let (line, _) = elided(&painter, &note, style::sans(11.), hero.muted, inner_width);
+            painter.galley(pos2(x + (inner_width - line.size().x) / 2., y + wave_height - line.size().y), line, hero.muted);
+            if animate { ui.ctx().request_repaint_after(Duration::from_millis(33)); }
+            y += box_height + gap;
+        } else {
+            let rect = Rect::from_min_size(pos2(x, y), vec2(box_width, box_height));
+            // Keep the original box fill, border and radius unchanged.
             let (fill, edge) = if pal.dark {
                 (Color32::from_black_alpha(89), Color32::from_white_alpha(20))
             } else {
                 (Color32::from_white_alpha(215), pal.border)
             };
             painter.rect(rect, 14., fill, Stroke::new(1_f32, edge));
-            painter.text(pos2(rect.center().x, rect.top() + 9.), Align2::CENTER_TOP, fps_title, style::sans(12.), pal.text_secondary);
-            let at = pos2(rect.center().x - number.size().x / 2., rect.bottom() - 8. - number.size().y);
-            if pal.dark {
+            let label_pos = pos2(rect.center().x - fps_label.size().x / 2., rect.top() + 8.);
+            painter.galley(label_pos, fps_label.clone(), hero.box_label);
+            let title_hit = Rect::from_min_size(pos2(rect.left() + 8., label_pos.y), vec2((box_width - 16.).max(1.), fps_label.size().y));
+            let title_response = ui.interact(title_hit, Id::new(("home-hero", card.memory_filter_id(), "fps-title")), Sense::hover());
+            let _title_response = if fps_title_clipped { title_response.on_hover_text(fps_title) } else { title_response };
+            let number_pos = pos2(rect.center().x - number.size().x / 2., rect.bottom() - 8. - number.size().y);
+            if metrics.best_fps.is_some() && pal.dark {
+                // Preserve the original two-layer halo, its offsets, alpha and animation color.
                 for (radius, alpha) in [(4., 0.05), (2., 0.09)] {
                     for step in 0..8 {
                         let offset = egui::Vec2::angled(step as f32 * std::f32::consts::FRAC_PI_4) * radius;
-                        painter.galley_with_override_text_color(at + offset, number.clone(), pal.success.gamma_multiply(alpha));
+                        painter.galley_with_override_text_color(number_pos + offset, number.clone(), pal.success.gamma_multiply(alpha));
                     }
                 }
             }
-            painter.galley(at, number, pal.success);
-            if !quiet {
+            if metrics.best_fps.is_some() {
+                painter.galley(number_pos, number.clone(), hero.green);
+            } else {
+                // No record yet: keep the Doto placeholder softly defocused and non-numeric.
+                for (offset, alpha) in [
+                    (vec2(-1.1, 0.), 0.12),
+                    (vec2(1.1, 0.), 0.12),
+                    (vec2(0., -1.0), 0.10),
+                    (vec2(0., 1.0), 0.10),
+                    (vec2(-0.7, -0.7), 0.08),
+                    (vec2(0.7, 0.7), 0.08),
+                ] {
+                    painter.galley(number_pos + offset, number.clone(), hero.green.gamma_multiply(alpha * waiting_pulse));
+                }
+                painter.galley(number_pos, number.clone(), hero.green.gamma_multiply(0.18 * waiting_pulse));
+            }
+            let number_hit = Rect::from_min_size(pos2(rect.left() + 8., number_pos.y), vec2((box_width - 16.).max(1.), number.size().y));
+            let number_response = ui.interact(number_hit, Id::new(("home-hero", card.memory_filter_id(), "fps-value")), Sense::hover());
+            let _number_response = if number_clipped { number_response.on_hover_text(&best_text) } else { number_response };
+
+            // State copy, progress and telemetry badge mirror the supplied three-state HUD mockup.
+            let state_color = if target_state == HeroTelemetryState::NotInstalled { hero.muted } else { hero.green };
+            let state_y = rect.top() + 8.;
+            let state_width = (record_text_width - 2.).max(1.);
+            let state_dot_alpha = if target_state == HeroTelemetryState::Waiting { waiting_pulse } else { 0.78 };
+            painter.circle_filled(pos2(record_text_x + 2.5, state_y + 5.0), 2.0, state_color.gamma_multiply(state_dot_alpha));
+            let _ = paint_hero_line(
+                ui, &painter, telemetry_label, style::mono(9.), state_color,
+                pos2(record_text_x + 8.0, state_y), (state_width - 8.0).max(1.0),
+                Id::new(("home-hero", card.memory_filter_id(), "telemetry-state")), 0.6,
+            );
+            let detail_y = state_y + 13.;
+            let _ = paint_hero_line(
+                ui, &painter, &telemetry_detail, style::sans(9.5), hero.muted,
+                pos2(record_text_x, detail_y), state_width,
+                Id::new(("home-hero", card.memory_filter_id(), "telemetry-detail")), 0.,
+            );
+            let percent_galley = painter.layout_no_wrap(progress_label.clone(), style::mono(8.), hero.muted).size();
+            let track_width = (record_text_width - percent_galley.x - 10.).clamp(1., 132.);
+            let progress_y = detail_y + 14.;
+            let track = Rect::from_min_size(pos2(record_text_x, progress_y), vec2(track_width, 2.));
+            painter.rect_filled(track, 1., hero.muted.gamma_multiply(if pal.dark { 0.22 } else { 0.18 }));
+            if target_state == HeroTelemetryState::Measured {
+                painter.rect_filled(
+                    Rect::from_min_size(track.min, vec2(track.width() * progress_value, track.height())),
+                    1.,
+                    hero.green,
+                );
+            }
+            painter.text(
+                pos2(track.right() + 8., progress_y - 4.),
+                egui::Align2::LEFT_TOP,
+                &progress_label,
+                style::mono(8.),
+                hero.muted,
+            );
+            let badge_y = progress_y + 7.;
+            let badge_text_x = record_text_x;
+            let _ = paint_hero_line(
+                ui, &painter, telemetry_badge, style::mono(7.5), state_color,
+                pos2(badge_text_x, badge_y), (state_width - (badge_text_x - record_text_x)).max(1.0),
+                Id::new(("home-hero", card.memory_filter_id(), "telemetry-badge")), 0.15,
+            );
+            // Keep the beam's timing, state, repaint cadence and original animation color unchanged.
+            if metrics.best_fps.is_some() && !quiet {
                 if !s.beam.is_some_and(|(c, _)| c == card) {
                     s.beam = Some((card, now));
                 }
@@ -441,18 +927,83 @@ impl RunnerAutoApp {
                     beam(&painter, rect, t.max(0.), pal.success);
                     ui.ctx().request_repaint();
                 }
+            } else if metrics.best_fps.is_none() {
+                s.beam = None;
             }
-        } else {
-            s.beam = None;
-        }
-        y += title_h + 14.;
-        let (support, _) = elided(&painter, card.hardware(self.locale), style::sans(15.), pal.text_primary, width);
-        painter.galley(pos2(x, y), support, pal.text_primary);
-        y += 20. + 14.;
-        let ink = if installed { pal.success } else { pal.text_secondary };
-        let (status, _) = elided(&painter, &status, style::sans(14.), ink, width);
-        painter.galley(pos2(x, y), status, ink);
 
+            let note_width = record_text_width;
+            let _ = paint_hero_line(
+                ui, &painter, record_note, style::sans(13.), hero.muted,
+                pos2(record_text_x, rect.bottom() - 8. - note_size.y), note_width,
+                Id::new(("home-hero", card.memory_filter_id(), "record-note")), 0.,
+            );
+            y += box_height + gap;
+
+            for index in 0..3 {
+                let label_y = y;
+                let _ = paint_hero_line(
+                    ui, &painter, stat_labels[index], style::sans(13.), hero.muted,
+                    pos2(column_x[index], label_y), column_width[index],
+                    Id::new(("home-hero", card.memory_filter_id(), "metric-label", index)), 0.,
+                );
+                let value_y = y + stat_label_sizes[index].y + 4.;
+                let value_pos = pos2(column_x[index], value_y);
+                let value_id = Id::new(("home-hero", card.memory_filter_id(), "metric-value", index));
+                if stat_missing[index] {
+                    let _ = paint_hero_line_blurred(
+                        ui, &painter, stat_values[index], style::doto(22.), stat_colors[index],
+                        value_pos, column_width[index], value_id, waiting_pulse,
+                    );
+                } else {
+                    let _ = paint_hero_line(
+                        ui, &painter, stat_values[index], style::doto(22.), stat_colors[index],
+                        value_pos, column_width[index], value_id, 0.,
+                    );
+                }
+            }
+        }
+        y += stats_height + project_gap;
+
+        let _ = paint_hero_line(
+            ui, &painter, card.label(), name_font, hero.text,
+            pos2(x, y), inner_width, Id::new(("home-hero", card.memory_filter_id(), "project-name")), 0.,
+        );
+        y += name_galley.size().y;
+        if let Some(owner) = owner {
+            y += owner_gap;
+            let _ = paint_hero_line(
+                ui, &painter, &owner, style::sans(13.), hero.muted,
+                pos2(x, y), inner_width, Id::new(("home-hero", card.memory_filter_id(), "project-owner")), 0.,
+            );
+            // Account for the author row before placing hardware; otherwise the two lines overlap.
+            y += owner_line_height;
+        }
+        y += gap;
+
+        let _ = paint_hero_line(
+            ui, &painter, hardware_text, style::sans_medium(15.), hero.text,
+            pos2(x, y), inner_width, Id::new(("home-hero", card.memory_filter_id(), "hardware")), 0.,
+        );
+        y += hardware_size.y + gap;
+
+        let status_color = if installed { hero.green } else { hero.muted };
+        let status_icon_width = if verified { 20. } else { 0. };
+        if verified {
+            // Paint the verification check as a vector icon, never as a font glyph.
+            let icon_rect = Rect::from_center_size(
+                pos2(x + 7., y + status_size.y * 0.5),
+                vec2(14., 14.),
+            );
+            style::icons::paint_icon(&painter, style::Icon::Check, icon_rect, hero.green);
+        }
+        let _ = paint_hero_line(
+            ui, &painter, &status, style::sans_medium(14.), status_color,
+            pos2(x + status_icon_width, y), (inner_width - status_icon_width).max(1.),
+            Id::new(("home-hero", card.memory_filter_id(), "status")), 0.,
+        );
+
+        // Keep the carousel's original drag/navigation behavior: hero text does not
+        // register pointer-down exclusions. Hover-only responses above provide tooltips.
         Vec::new()
     }
 
@@ -498,15 +1049,12 @@ impl RunnerAutoApp {
             if hit.has_focus() {
                 painter.rect_stroke(cell, 4., Stroke::new(1_f32, pal.success));
             }
-            let ink = if i == active { pal.text_primary } else { pal.text_secondary };
-            let (name, cut) = elided(&painter, card.label(), style::sans(13.), ink, segment);
-            painter.galley(pos2(x + (segment - name.size().x) / 2., mid_y + 12.), name, ink);
             if hit.clicked() && !blocked && !s.dragged {
                 s.go(i as f32, n, now, !self.config.reduce_motion);
             }
-            if cut {
-                hit.on_hover_text(card.label());
-            }
+            // Keep the project name available to keyboard/mouse users without rendering
+            // the text row below the segment indicators.
+            hit.on_hover_text(card.label());
         }
 
         let size = n as f32;
@@ -530,7 +1078,8 @@ impl RunnerAutoApp {
         let w = (full - inset * 2.).max(1.);
         let narrow = w < NARROW;
         let stage_h = if narrow { STAGE_H + 260. } else { STAGE_H };
-        let bar_h = if n > 1 { 14. + 52. } else { 0. };
+        // Reserve everything the bar paints, or the arrows run into the columns below.
+        let bar_h = if n > 1 { BAR_GAP + BAR_H } else { 0. };
         let (_, area) = ui.allocate_space(vec2(full, stage_h + bar_h + 8.));
         let stage = Rect::from_min_size(area.min + vec2(inset, 0.), vec2(w, stage_h));
         let flow = if narrow {
@@ -617,16 +1166,19 @@ impl RunnerAutoApp {
             Some((current, _, _)) if current == front => {}
             previous => s.amb = Some((front, previous.map(|p| p.0), if quiet { now - 1. } else { now })),
         }
+        let mut backdrop = [None; 2];
         if let Some((current, previous, start)) = s.amb {
             let t = ((now - start) / 0.4).clamp(0., 1.) as f32;
             let strength = if pal.dark { 0.45 } else { 0.18 };
-            for (card, alpha) in [(previous, 1. - t), (Some(current), t)] {
+            for (slot, (card, alpha)) in [(previous, 1. - t), (Some(current), t)].into_iter().enumerate() {
                 let Some(card) = card.filter(|_| alpha > 0.) else { continue };
                 let texture = s.blurred.entry(card).or_insert_with(|| {
                     ui.ctx().load_texture(format!("card-blur-{card:?}"), blurred_art(card), egui::TextureOptions::LINEAR)
                 });
+                let uv = cover_uv(texture.size_vec2(), stage.size(), false);
+                backdrop[slot] = Some((texture.id(), uv, strength * alpha));
                 egui::Image::new((texture.id(), stage.size()))
-                    .uv(cover_uv(texture.size_vec2(), stage.size(), false))
+                    .uv(uv)
                     .tint(Color32::WHITE.gamma_multiply(strength * alpha))
                     .rounding(24.)
                     .paint_at(ui, stage);
@@ -634,6 +1186,20 @@ impl RunnerAutoApp {
             if t < 1. {
                 ui.ctx().request_repaint();
             }
+        }
+
+        // Left veil: solid under the info column / wave, gone before the centre card.
+        // The narrow layout stacks them, so it needs none.
+        let veil = (!narrow).then(|| {
+            let card_left = flow.center().x - card_w / 2. - 8.;
+            // 392 = where the wave ends: column offset, inner margin and wave width.
+            let solid = (stage.left() + 392.).min(card_left - 120.);
+            (solid, (solid + VEIL_FADE).min(card_left))
+        });
+        // Cards already hidden by the veil must not catch clicks.
+        let mut clickable = stage;
+        if let Some((solid, end)) = veil {
+            clickable.min.x = (solid + end) / 2.;
         }
 
         // Cards, far to near.
@@ -653,7 +1219,7 @@ impl RunnerAutoApp {
             let mut sense = Sense::click();
             sense.focusable = central;
             let id = if central { focus } else { focus.with(("side", cards[i])) };
-            let hit = ui.interact(rect.intersect(stage), id, sense);
+            let hit = ui.interact(rect.intersect(if central { stage } else { clickable }), id, sense);
             label(&hit, cards[i].label());
             let mut layer = ui.new_child(egui::UiBuilder::new().max_rect(rect));
             layer.set_clip_rect(ui.clip_rect().intersect(stage.shrink(1.)));
@@ -669,6 +1235,8 @@ impl RunnerAutoApp {
                 .tint(Color32::from_gray((255. * light) as u8))
                 .rounding(radius)
                 .paint_at(&layer, rect);
+            // The project carousel intentionally has no Multi Card Glow Hover effect.
+            // Its selected/hovered border below remains the only card emphasis.
             let border = if central {
                 pal.success
             } else if hit.hovered() {
@@ -684,6 +1252,9 @@ impl RunnerAutoApp {
                 ui.memory_mut(|m| m.request_focus(focus));
             }
         }
+        if let Some(edges) = veil {
+            paint_left_veil(ui.painter(), stage, 24., edges, pal.surface, backdrop);
+        }
         ui.painter().rect_stroke(stage, 24., Stroke::new(1_f32, pal.border));
 
         // Info column is drawn after the cards: it sits on top of them.
@@ -694,7 +1265,8 @@ impl RunnerAutoApp {
             Rect::from_min_size(stage.min + vec2(32., 0.), vec2(room.clamp(260., 540.), stage_h))
         };
         let front = shown(&s);
-        let mut taken = self.hero_info(ui, &mut s, info, front, retained(cards, front), n, now);
+        let carousel_moving = carousel_transitioning(&s);
+        let mut taken = self.hero_info(ui, &mut s, info, front, retained(cards, front), n, now, carousel_moving);
 
         if playable {
             let playing = self.config.carousel_auto;
@@ -722,7 +1294,7 @@ impl RunnerAutoApp {
         }
 
         if n > 1 {
-            let rect = Rect::from_min_size(pos2(stage.left(), stage.bottom() + 14.), vec2(w, 52.));
+            let rect = Rect::from_min_size(pos2(stage.left(), stage.bottom() + BAR_GAP), vec2(w, BAR_H));
             self.segment_bar(ui, &mut s, rect, cards, blocked, now);
         }
 
@@ -820,6 +1392,50 @@ impl RunnerAutoApp {
 mod tests {
     use super::*;
     #[test]
+    fn left_veil_repaints_the_background_exactly() {
+        assert_eq!(veil_mask(0., 100., 300.), 1.);
+        assert_eq!(veil_mask(300., 100., 300.), 0.);
+        let (surface, old, new, cards) = (0.1_f32, 0.8_f32, 0.3_f32, 0.9_f32);
+        let alphas = [1., 0.27, 0.18];
+        let over = |under: f32, color: f32, a: f32| under * (1. - a) + color * a;
+        let background = over(over(surface, old, alphas[1]), new, alphas[2]);
+        for mask in [0., 0.25, 0.5, 0.9, 1.] {
+            let a = veil_alphas(alphas, mask);
+            let out = over(over(over(cards, surface, a[0]), old, a[1]), new, a[2]);
+            assert!((out - over(cards, background, mask)).abs() < 1e-5);
+        }
+    }
+
+    #[test]
+    fn no_data_hud_entry_replays_and_respects_reduce_motion() {
+        assert_eq!(hero_entry_progress(0.0, false), 0.0);
+        let middle = hero_entry_progress(HERO_ENTRY_SECS * 0.5, false);
+        assert!(middle > 0.0 && middle < 1.0);
+        assert_eq!(hero_entry_progress(HERO_ENTRY_SECS, false), 1.0);
+        assert_eq!(hero_entry_progress(0.0, true), 1.0);
+    }
+
+    #[test]
+    fn carousel_transition_status_tracks_glide_drag_and_wheel() {
+        let mut state = State::default();
+        assert!(!carousel_transitioning(&state));
+        state.tween = Some(Tween { from: 0.0, start: 0.0, secs: 0.6, moving: false });
+        assert!(carousel_transitioning(&state));
+        state.tween = None;
+        state.drag = Some(Drag { x: 0.0, origin: 0.0, unit: 10.0, moved: true });
+        assert!(carousel_transitioning(&state));
+        state.drag = None;
+        state.wheel = Some(1.0);
+        assert!(carousel_transitioning(&state));
+        state.wheel = None;
+        state.pos = 0.2;
+        state.target = 0.0;
+        assert!(carousel_transitioning(&state));
+        state.pos = 0.0;
+        assert!(!carousel_transitioning(&state));
+    }
+
+    #[test]
     fn ring() {
         for n in [1, 2, 3, 5, 13] {
             for i in 0..n {
@@ -890,6 +1506,7 @@ mod tests {
         for (url, want) in [
             ("https://github.com/skuza-oss/vodka", Some("skuza-oss")),
             ("https://git.gtahub.st/github/Androtim--MiniVI", Some("Androtim")),
+            ("https://git.gtahub.st/github/VGLALALA--vodka-rdna", Some("VGLALALA")),
             ("https://git.gtahub.st/MrEikka/jaxe", Some("MrEikka")),
             ("https://git.gtahub.st/github/sem-separador", None),
             ("https://app.radicle.xyz/nodes/x/rad:abc", None),
@@ -1077,6 +1694,69 @@ mod tests {
         }
         assert_eq!(app.selected_home_project, cards[0]);
     }
+    #[test]
+    fn hero_panel_handles_missing_metrics_and_narrow_width() {
+        let ctx = egui::Context::default();
+        style::install_fonts(&ctx);
+        let root = tempfile::tempdir().unwrap();
+        let cfg = UserConfig {
+            install_root: root.path().into(),
+            reduce_motion: false,
+            ..Default::default()
+        };
+        let mut app = RunnerAutoApp::new_with_config(&ctx, cfg, false);
+        app.config.platform = TargetOs::Windows;
+
+        let empty = crate::monitor::home_hero_metrics(
+            &app.config,
+            GpuVendor::Amd,
+            HomeProjectCard::ProjectKovak,
+        );
+        assert!(empty.best_fps.is_none());
+        assert!(empty.fps_average.is_none());
+        assert!(empty.fps_1_percent_low.is_none());
+        assert!(empty.score.is_none());
+
+        let _ = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(520., 520.))),
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::none())
+                    .show(ctx, |ui| {
+                        for width in [390., 240.] {
+                            let area = Rect::from_min_size(ui.min_rect().min, vec2(width, 360.));
+                            let mut state = State::default();
+                            let hits = app.hero_info(
+                                ui,
+                                &mut state,
+                                area,
+                                HomeProjectCard::ProjectKovak,
+                                12,
+                                14,
+                                1.,
+                                false,
+                            );
+                            assert!(hits.is_empty()); // preserve the original drag/navigation behavior
+                            assert!(state.beam.is_none()); // no metrics: no halo or beam
+                        }
+
+                        let (long, clipped) = elided(
+                            ui.painter(),
+                            "A deliberately very long project title that must remain on one line",
+                            style::sans_medium(30.),
+                            Color32::WHITE,
+                            90.,
+                        );
+                        assert!(clipped);
+                        assert!(long.size().x <= 90.1);
+                    });
+            },
+        );
+    }
+
     #[test]
     fn old_configuration() {
         let mut config = serde_json::to_value(UserConfig::default()).unwrap();

@@ -123,6 +123,7 @@ fn supports(target: &Target, key: &str, value: &str, generator: &str) -> bool {
 fn providers(target:&Target)->Option<(&'static str,&'static str)> {
     let up = match target.caps.vendor {
         GpuVendor::Amd => "fsr",
+        GpuVendor::Intel if target.project==HomeProjectCard::LarpMoreBetter => "xess",
         GpuVendor::Nvidia if target.caps.dlss_upscaling() => "dlss",
         _ => return None,
     };
@@ -160,7 +161,7 @@ fn extra_fields(adapter:Adapter)->Vec<Change>{
             let entries=match p {
                 Jaxe=>jaxe_catalog::entries(), MiniXs=>minixs_catalog::entries(),
                 ProjectKovak=>kovak_catalog::entries(), Shadder=>shadder_catalog::entries(),
-                SherexAmd=>sherex_catalog::entries(), StivenLvdk|Clancy|RadeonCity=>new_ports::entries(p),
+                SherexAmd=>sherex_catalog::entries(), LarpMoreBetter|VictoryBogdy|StivenLvdk|Clancy|RadeonCity=>new_ports::entries(p),
                 _=>Vec::new(),
             };
             for e in entries {add(e.persistence_key,e.section,&e.options,e.environment);}
@@ -218,7 +219,7 @@ fn custom_fields(target:&Target)->Vec<CustomField>{
                 ProjectKovak=>for e in kovak_catalog::entries(){push_custom_field(&mut fields,e.persistence_key,e.section,e.options);},
                 Shadder=>for e in shadder_catalog::entries(){push_custom_field(&mut fields,e.persistence_key,e.section,e.options);},
                 SherexAmd=>for e in sherex_catalog::entries(){push_custom_field(&mut fields,e.persistence_key,e.section,e.options);},
-                StivenLvdk|Clancy|RadeonCity=>for e in new_ports::entries(project){push_custom_field(&mut fields,e.persistence_key,e.section,e.options);},
+                LarpMoreBetter|VictoryBogdy|StivenLvdk|Clancy|RadeonCity=>for e in new_ports::entries(project){push_custom_field(&mut fields,e.persistence_key,e.section,e.options);},
                 _=>{}
             }
             // Include launch/quick-profile fields which are intentionally outside some
@@ -1404,6 +1405,10 @@ mod tests {
             for profile in Profile::SELECTABLE {
                 let mut ini=IniFile::parse("[picture]\nresolution = 3840x2160\nframe_rate = 120\nupscaler = fsr\nframe_generation = off\nunknown = keep\n");
                 let changes=plan(&ini,&t,profile);
+                if card==HomeProjectCard::VictoryBogdy && profile==Profile::NativeScale {
+                    assert!(changes.is_empty());
+                    continue;
+                }
                 assert!(!changes.is_empty(),"{card:?} {profile:?}");
                 apply_plan(&mut ini,&t,&changes);
                 assert_fg(card,&ini);
@@ -1679,6 +1684,7 @@ mod tests {
                         if card==HomeProjectCard::Jaxe && key=="taa" {assert!(ini.get(key).is_none());continue;}
                         if card==HomeProjectCard::Jaxe && key=="frame_generation"{assert_eq!(ini.get(key).as_deref(),Some("off"));continue;}
                         if xess::switch(card).is_some() && matches!(key,"frame_generator"|"frame_generation"){assert!(ini.get(key).is_none());continue;}
+                        if key=="reflex" && card==HomeProjectCard::VictoryBogdy {assert!(ini.get(key).is_none());continue;}
                         if key=="reflex" && card==HomeProjectCard::VodkaRdna && adapter!=Adapter::Native {continue;}
                         assert_eq!(ini.get(key).as_deref(),Some(want),"{card:?} {vendor:?} {key}");
                     }

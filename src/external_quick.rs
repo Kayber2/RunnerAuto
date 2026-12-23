@@ -2,6 +2,54 @@
 use super::*;
 pub struct Field { pub key: &'static str, pub values: &'static [&'static str], pub env: Option<&'static str> }
 
+/// One common selector across every port in the Home Profile panel. These four values are
+/// present in the native game catalogs and the managed external engine catalogs.
+pub const PROFILE_RESOLUTIONS: &[&str] = &["1280x720", "1664x936", "1920x1080", "2560x1440"];
+
+pub fn resolution_value(project: HomeProjectCard, path: &Path, ini: &ini::IniFile) -> String {
+    let value = match project {
+        HomeProjectCard::Vodka | HomeProjectCard::VodkaRdna => {
+            fs::read_to_string(path.with_file_name("runnerauto-resolution")).ok()
+        }
+        HomeProjectCard::RadeonCity => ini.get_in_section("rc_resolution", "runnerauto"),
+        _ => ini.get("resolution"),
+    };
+    value.map(|v| v.trim().to_owned())
+        .filter(|v| profile_resolution_supported(project, v))
+        .unwrap_or_else(|| "default".to_owned())
+}
+
+pub fn profile_resolution_supported(project: HomeProjectCard, value: &str) -> bool {
+    match project {
+        HomeProjectCard::Vodka | HomeProjectCard::VodkaRdna => crate::vodka_catalog::RESOLUTIONS.contains(&value),
+        HomeProjectCard::RadeonCity => PROFILE_RESOLUTIONS.contains(&value),
+        _ => crate::quick_settings::is_valid_output_resolution(value),
+    }
+}
+
+/// Persist the universal Profile resolution using each port's existing native storage contract.
+/// VODKA/RDNA use their already-supported sidecar; RadeonCity stores launch overrides in [runnerauto].
+pub fn set_resolution(project: HomeProjectCard, path: &Path, ini: &mut ini::IniFile, value: &str) -> anyhow::Result<()> {
+    anyhow::ensure!(value == "default" || profile_resolution_supported(project, value), "Resolução não suportada pelo projeto.");
+    match project {
+        HomeProjectCard::Vodka | HomeProjectCard::VodkaRdna => {
+            let sidecar = path.with_file_name("runnerauto-resolution");
+            if value == "default" {
+                match fs::remove_file(&sidecar) {
+                    Ok(()) => {},
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {},
+                    Err(e) => return Err(e.into()),
+                }
+            } else {
+                integrations::atomic_write(&sidecar, value.as_bytes())?;
+            }
+        }
+        HomeProjectCard::RadeonCity => set(ini, "rc_resolution", value, "runnerauto"),
+        _ => set(ini, "resolution", value, "picture"),
+    }
+    Ok(())
+}
+
 // engines/jaxe/crates/jaxe-game/src/settings.rs
 const JAXE: &[Field] = &[
     // line 438
@@ -150,14 +198,14 @@ pub fn experimental_cap(project: HomeProjectCard, key: &str, value: &str) -> boo
 pub fn fields(project: HomeProjectCard) -> &'static [Field] {
     match project {
         HomeProjectCard::Jaxe => JAXE, HomeProjectCard::MiniXs => MINIXS,
-        HomeProjectCard::StivenLvdk | HomeProjectCard::RadeonCity | HomeProjectCard::Clancy => new_ports::quick(project),
+        HomeProjectCard::LarpMoreBetter | HomeProjectCard::VictoryBogdy | HomeProjectCard::StivenLvdk | HomeProjectCard::RadeonCity | HomeProjectCard::Clancy => new_ports::quick(project),
         HomeProjectCard::ProjectKovak => PROJECTKOVAK, HomeProjectCard::Shadder => SHADDER,
         HomeProjectCard::SherexAmd => SHEREXAMD, HomeProjectCard::Vodka => VODKA, HomeProjectCard::VodkaRdna => RDNA,
         _ => &[],
     }
 }
 pub fn allows(project: HomeProjectCard, key: &str, value: &str, generator: &str, caps: gpu_caps::GpuCaps) -> bool {
-    if matches!(project,HomeProjectCard::StivenLvdk | HomeProjectCard::RadeonCity|HomeProjectCard::Clancy) && !new_ports::allowed(project,key,value,generator,caps) {return false;}
+    if matches!(project,HomeProjectCard::LarpMoreBetter | HomeProjectCard::VictoryBogdy | HomeProjectCard::StivenLvdk | HomeProjectCard::RadeonCity|HomeProjectCard::Clancy) && !new_ports::allowed(project,key,value,generator,caps) {return false;}
     if project == HomeProjectCard::VodkaRdna && value != "default" {
         if let Some(field) = RDNA.iter().find(|f| f.key == key) { return field.values.contains(&value); }
     }
@@ -165,6 +213,10 @@ pub fn allows(project: HomeProjectCard, key: &str, value: &str, generator: &str,
         return generator=="mvfg" || (generator=="dlss" && caps.dlss_upscaling());
     }
     if project == HomeProjectCard::Clancy && key=="frame_generation" && generator=="mvfg" { return matches!(value,"default"|"off"|"2x"|"3x"|"4x"|"5x"|"6x"); }
+    if key=="frame_generation" && matches!(value,"3x"|"4x"|"5x"|"6x") {
+        if project==HomeProjectCard::VictoryBogdy {return generator=="bogdy" && caps.vendor==GpuVendor::Amd;}
+        if project==HomeProjectCard::LarpMoreBetter {return generator=="mvfg" || (generator=="dlss" && caps.nvidia==Some(gpu_caps::NvidiaClass::Rtx50OrNewer));}
+    }
     let bundled_mfg = matches!(project, HomeProjectCard::StivenLvdk | HomeProjectCard::Vodka | HomeProjectCard::Shadder)
         && caps.vendor == GpuVendor::Nvidia && caps.dlss_upscaling();
     if key == "frame_generation" && matches!(value, "5x" | "6x") {
@@ -237,7 +289,7 @@ pub fn normalize(ini: &mut ini::IniFile, project: HomeProjectCard, key: &str, va
     if key == "frame_generator" {
         if let Some(multiplier) = ini.get("frame_generation") {
             let valid = match project {
-                HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => allows(project, "frame_generation", &multiplier, value, caps),
+                HomeProjectCard::LarpMoreBetter | HomeProjectCard::VictoryBogdy | HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy | HomeProjectCard::RadeonCity => allows(project, "frame_generation", &multiplier, value, caps),
                 _ => matches!(multiplier.as_str(), "default" | "off" | "2x" | "3x" | "4x"),
             };
             if !valid {

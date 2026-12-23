@@ -15,7 +15,7 @@ mod sherex;
 mod vodka;
 
 use crate::{
-    ini::IniFile, ops, EngineConsoleMode, EngineFrameGeneration, EnginePreset, EngineUpscalerMode, EngineWindowMode,
+    ini::IniFile, EngineConsoleMode, EngineFrameGeneration, EnginePreset, EngineUpscalerMode, EngineWindowMode,
     ExternalEngineInstallation, GpuVendor, HomeProjectCard,
 };
 use anyhow::{bail, Context, Result};
@@ -52,7 +52,39 @@ pub struct LaunchPlan {
     pub stdin_text: Option<String>,
     pub log_name: &'static str,
     pub display_name: &'static str,
-    pub create_new_console: bool,
+}
+
+
+fn apply_profile_resolution(
+    plan: &mut LaunchPlan,
+    record: &ExternalEngineInstallation,
+    root: &Path,
+    gpu: GpuVendor,
+) -> Result<()> {
+    let variable = match record.project {
+        HomeProjectCard::MiniXs | HomeProjectCard::SherexAmd | HomeProjectCard::Shadder
+        | HomeProjectCard::RadeonCity | HomeProjectCard::LarpMoreBetter => "LARP_RESOLUTION",
+        HomeProjectCard::VictoryBogdy => "BOGDY_RESOLUTION",
+        HomeProjectCard::Vodka | HomeProjectCard::VodkaRdna => "LARP_RESOLUTION",
+        HomeProjectCard::Jaxe => "JAXE_RESOLUTION",
+        HomeProjectCard::ProjectKovak => "KOVAK_RESOLUTION",
+        HomeProjectCard::Clancy => "CLANCY_RESOLUTION",
+        HomeProjectCard::StivenLvdk => "STIVENLVDK_RESOLUTION",
+        _ => return Ok(()),
+    };
+    let path = crate::external_quick::settings_path(root, record, gpu)?;
+    let ini = crate::external_quick::read(&path)?;
+    let stored = crate::external_quick::resolution_value(record.project, &path, &ini);
+    let value = (stored != "default").then_some(stored);
+    let key = OsString::from(variable);
+    plan.environment.retain(|(name, _)| name != &key);
+    plan.clear_environment.retain(|name| name != &key);
+    if let Some(value) = value {
+        plan.environment.push((key, value.into()));
+    } else {
+        plan.clear_environment.push(key);
+    }
+    Ok(())
 }
 
 pub trait PortAdapter: Sync {
@@ -68,6 +100,36 @@ static SHEREX: sherex::SherexAdapter = sherex::SherexAdapter;
 static JAXE: jaxe::JaxeAdapter = jaxe::JaxeAdapter;
 static KOVAK: kovak::KovakAdapter = kovak::KovakAdapter;
 static SHADDER: shadder::ShadderAdapter = shadder::ShadderAdapter;
+static LARP_MORE_BETTER: DirectAdapter = DirectAdapter(HomeProjectCard::LarpMoreBetter);
+static VICTORY_BOGDY: DirectAdapter = DirectAdapter(HomeProjectCard::VictoryBogdy);
+struct DirectAdapter(HomeProjectCard);
+impl PortAdapter for DirectAdapter {
+    fn project(&self) -> HomeProjectCard {self.0}
+    fn build_launch_plan(&self,c:&LaunchContext<'_>)->Result<LaunchPlan>{
+        let program=crate::direct_ports::runtime(self.0,&c.record.path)?;
+        anyhow::ensure!(program==c.record.executable && crate::new_ports::game_file(c.game_executable),"RA-PORT-CLI");
+        let working_dir=program.parent().context("RA-PORT-CLI")?.to_owned();
+        let victory=self.0==HomeProjectCard::VictoryBogdy;
+        let prefix=if victory {"BOGDY"}else{"LARP"};
+        let mut environment=vec![
+            env_pair(&format!("{prefix}_DATA_DIR"),c.data_dir),
+            env_pair(&format!("{prefix}_CACHE_DIR"),c.cache_dir),
+        ];
+        if victory {environment.push(env_pair("BOGDY_GAME_DIR",c.game_dir));}
+        else {
+            let ini=crate::external_quick::read(&c.data_dir.join(crate::SAVE_PROFILE).join("settings.ini"))?;
+            if let Some(mode)=ini.get("display_mode").filter(|v| matches!(v.as_str(),"windowed"|"borderless")){
+                environment.push(("LARP_DISPLAY_MODE".into(),mode.into()));
+            }
+        }
+        Ok(LaunchPlan{
+            program,working_dir,environment,clear_environment:vec![],
+            args:vec!["run".into(),c.game_executable.as_os_str().to_owned(),"--execute".into(),"--console".into(),console_name(c.console).into(),"--".into()],
+            stdin_text:None,log_name:if victory {"runnerauto-victory.log"}else{"runnerauto-lmb.log"},
+            display_name:self.0.label(),
+        })
+    }
+}
 
 pub fn adapter_for(project: HomeProjectCard) -> Option<&'static dyn PortAdapter> {
     Some(match project {
@@ -81,6 +143,8 @@ pub fn adapter_for(project: HomeProjectCard) -> Option<&'static dyn PortAdapter>
         HomeProjectCard::Jaxe => &JAXE,
         HomeProjectCard::ProjectKovak => &KOVAK,
         HomeProjectCard::Shadder => &SHADDER,
+        HomeProjectCard::LarpMoreBetter => &LARP_MORE_BETTER,
+        HomeProjectCard::VictoryBogdy => &VICTORY_BOGDY,
         _ => return None,
     })
 }
@@ -97,11 +161,11 @@ pub fn launch(
     if !record.path.is_dir() { bail!("A pasta da instalação não existe: {}", record.path.display()); }
     if !record.executable.is_file() { bail!("O executável do projeto não existe: {}", record.executable.display()); }
     if !record.executable.starts_with(&record.path) { bail!("O executável do projeto está fora da instalação gerenciada."); }
-    if !game_executable.is_file() { bail!("O executável do jogo não existe: {}", game_executable.display()); }
-    if matches!(record.project,HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy|HomeProjectCard::RadeonCity) {
+    if !game_executable.is_file() { bail!("O executável informado não existe: {}", game_executable.display()); }
+    if matches!(record.project,HomeProjectCard::LarpMoreBetter | HomeProjectCard::VictoryBogdy | HomeProjectCard::StivenLvdk | HomeProjectCard::Clancy|HomeProjectCard::RadeonCity) {
         anyhow::ensure!(crate::new_ports::game_file(game_executable),"RA-PORT-GAME-002 · game_scarlett_master.exe");
     }
-    let game_dir = game_executable.parent().context("O executável do jogo não possui pasta-pai.")?;
+    let game_dir = game_executable.parent().context("RA-PORT-GAME-002")?;
 
     let data_dir = crate::storage_layout::engine_data(root, record, gpu);
     let cache_dir = crate::storage_layout::engine_dir(root, "cache", record, gpu);
@@ -128,6 +192,7 @@ pub fn launch(
     adapter.apply_settings(&context)?;
     runtimes::prepare(record.project, &record.executable, gpu, &logs_dir, root, None)?;
     let mut plan = adapter.build_launch_plan(&context)?;
+    apply_profile_resolution(&mut plan, record, root, gpu)?;
     if let Some((_,_,_,var))=crate::xess::switch(record.project) {
         let ini=crate::external_quick::read(&context.data_dir.join(crate::SAVE_PROFILE).join("settings.ini"))?;
         if crate::xess::selected(record.project,&ini) {
@@ -207,8 +272,7 @@ pub fn launch(
         let program = if show_console { plan.program.clone() } else { PathBuf::from(crate::proton::wine_path(plan.program.as_os_str())?) };
         let mut cmd=crate::proton::command(record.project,&program)?;
         crate::proton::record(&cmd, &log)?;
-        crate::wine_console::configure(&mut cmd, show_console);
-        if let Some(dir)=capture {crate::monitor::linux::configure(&mut cmd,dir);}
+        if let Some(dir)=capture {crate::monitor::linux::configure_proton(&mut cmd,dir,record.project);}
         // Exit code 3 alone says nothing: keep Proton's own log (missing DLLs, crashes).
         cmd.env("PROTON_LOG","1").env("PROTON_LOG_DIR",&context.logs_dir);
         cmd
@@ -222,15 +286,13 @@ pub fn launch(
         .stdout(Stdio::from(stdout))
         .stderr(Stdio::from(stderr));
     #[cfg(target_os = "windows")]
-    if plan.create_new_console {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x00000010);
-    }
+    crate::ops::configure_project_console(&mut command, show_console);
+    #[cfg(target_os="linux")]
+    let console = crate::wine_console::configure(&mut command, show_console);
     let child = command.spawn().with_context(|| format!("Não foi possível iniciar {} diretamente pelo RunnerAuto.", plan.display_name))?;
-    if plan.create_new_console { ops::apply_child_console_visibility(&child, show_console); }
     writeln!(log, "[RunnerAuto] PID iniciado: {}", child.id())?;
     #[cfg(target_os="linux")]
-    crate::wine_console::minimize(child.id(), show_console);
+    crate::wine_console::hide(child.id(), console);
     Ok((child, log_path, plan.display_name.to_string()))
 }
 

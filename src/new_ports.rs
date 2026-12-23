@@ -15,6 +15,8 @@ struct Definition {
 fn definitions(p: HomeProjectCard) -> &'static [Definition] {
     match p {
         HomeProjectCard::StivenLvdk => include!("stiven_catalog.rs"),
+        HomeProjectCard::LarpMoreBetter => include!("lmb_catalog.rs"),
+        HomeProjectCard::VictoryBogdy => include!("victory_catalog.rs"),
         Clancy => include!("clancy_catalog.rs"),
         RadeonCity => include!("radeon_city_catalog.rs"),
         _ => &[],
@@ -22,6 +24,8 @@ fn definitions(p: HomeProjectCard) -> &'static [Definition] {
 }
 pub(super) fn quick(p: HomeProjectCard) -> &'static [external_quick::Field] {
     use std::sync::OnceLock;
+    static LMB: OnceLock<Vec<external_quick::Field>> = OnceLock::new();
+    static VICTORY: OnceLock<Vec<external_quick::Field>> = OnceLock::new();
     static STIVEN: OnceLock<Vec<external_quick::Field>> = OnceLock::new();
     static CITY: OnceLock<Vec<external_quick::Field>> = OnceLock::new();
     static CLANCY: OnceLock<Vec<external_quick::Field>> = OnceLock::new();
@@ -29,6 +33,8 @@ pub(super) fn quick(p: HomeProjectCard) -> &'static [external_quick::Field] {
         HomeProjectCard::StivenLvdk => &STIVEN,
         RadeonCity => &CITY,
         Clancy => &CLANCY,
+        HomeProjectCard::LarpMoreBetter => &LMB,
+        HomeProjectCard::VictoryBogdy => &VICTORY,
         _ => return &[],
     };
     cache.get_or_init(|| {
@@ -490,7 +496,7 @@ mod tests {
     }
     #[test]
     fn translated_editor_catalogs() {
-        for project in [RadeonCity, Clancy, HomeProjectCard::StivenLvdk] {
+        for project in [RadeonCity, Clancy, HomeProjectCard::StivenLvdk, HomeProjectCard::VictoryBogdy, HomeProjectCard::LarpMoreBetter] {
             for locale in [UiLocale::PtBr, UiLocale::Es] {
                 for item in entries(project) {
                     assert!(
@@ -510,7 +516,7 @@ mod tests {
     }
     #[test]
     fn editor_roundtrips_every_choice() {
-        for p in [RadeonCity, Clancy, HomeProjectCard::StivenLvdk] {
+        for p in [RadeonCity, Clancy, HomeProjectCard::StivenLvdk, HomeProjectCard::VictoryBogdy, HomeProjectCard::LarpMoreBetter] {
             for e in entries(p) {
                 for value in e.options {
                     let mut ini = ini::IniFile::parse("[picture]\nunknown = safe\n");
@@ -762,6 +768,8 @@ pub(super) fn card_art(card: HomeProjectCard) -> egui::ColorImage {
         HomeProjectCard::Clancy => include_bytes!("../assets/cards/art/clancy.webp"),
         HomeProjectCard::ProjectKovak => include_bytes!("../assets/cards/art/project_kovak.webp"),
         HomeProjectCard::Shadder => include_bytes!("../assets/cards/art/shadder.webp"),
+        HomeProjectCard::LarpMoreBetter => include_bytes!("../assets/cards/art/larp_more_better.webp"),
+        HomeProjectCard::VictoryBogdy => include_bytes!("../assets/cards/art/victory_bogdy.webp"),
         HomeProjectCard::PengVIn => include_bytes!("../assets/cards/art/pengvin.webp"),
         HomeProjectCard::LegacyUnsupported => return egui::ColorImage::new([4, 3], egui::Color32::BLACK),
     };
@@ -784,6 +792,8 @@ pub(super) fn hero_art_image(card: HomeProjectCard) -> egui::ColorImage {
         HomeProjectCard::Clancy => include_bytes!("../assets/cards/art/clancy_hero.webp"),
         HomeProjectCard::ProjectKovak => include_bytes!("../assets/cards/art/project_kovak_hero.webp"),
         HomeProjectCard::Shadder => include_bytes!("../assets/cards/art/shadder_hero.webp"),
+        HomeProjectCard::LarpMoreBetter => include_bytes!("../assets/cards/art/larp_more_better_hero.webp"),
+        HomeProjectCard::VictoryBogdy => include_bytes!("../assets/cards/art/victory_bogdy_hero.webp"),
         HomeProjectCard::PengVIn => include_bytes!("../assets/cards/art/pengvin_hero.webp"),
         HomeProjectCard::LegacyUnsupported => return egui::ColorImage::new([4, 3], egui::Color32::BLACK),
     };

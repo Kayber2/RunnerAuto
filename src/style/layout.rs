@@ -119,11 +119,6 @@ pub struct CardFrame {
 }
 
 impl CardFrame {
-    pub(crate) fn static_panel(mut self) -> Self {
-        self.glow = false;
-        self
-    }
-
     pub fn inner_margin(mut self, margin: Margin) -> Self {
         self.frame.inner_margin = margin;
         self
@@ -316,7 +311,7 @@ pub fn trailing_top<R>(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> 
 // ───────────────────────────── pontos de quebra da Home ─────────────────────────────
 /// Número de colunas dos painéis Versões / Perfil / Hardware conforme a largura útil.
 pub fn home_columns_for_width(width: f32) -> u8 {
-    if width >= 1000.0 { 3 } else if width >= 640.0 { 2 } else { 1 }
+    if width >= 900.0 { 3 } else if width >= 640.0 { 2 } else { 1 }
 }
 
 /// Espaço entre as colunas da Home.

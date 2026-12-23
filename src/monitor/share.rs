@@ -9,6 +9,11 @@ struct PublicRun {
     low: Option<f64>,
     maximum: Option<f64>,
     score: Option<f64>,
+    // PNG-only measured samples. Preserve the existing typed JSON/CSV contract.
+    #[serde(skip)]
+    frametime_average: Option<f64>,
+    #[serde(skip)]
+    frametime_tail: Vec<(u64, f64)>,
     settings: std::collections::BTreeMap<String, String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     hardware: Option<std::collections::BTreeMap<String, String>>,
@@ -76,6 +81,13 @@ impl PublicRun {
             low: r.metrics()[1],
             maximum: r.metrics()[2],
             score: r.score,
+            frametime_average: r.s.metrics.frametime_average_ms.filter(|v| v.is_finite() && *v > 0.),
+            frametime_tail: {
+                let mut tail: Vec<_> = r.s.metrics.frametime_tail_ms.iter().rev().take(316).filter(|(_, v)| v.is_finite() && *v > 0.).copied().collect();
+                tail.sort_by_key(|(slot, _)| *slot);
+                tail.dedup_by_key(|(slot, _)| *slot);
+                tail
+            },
             settings,
             hardware,
         }
@@ -150,33 +162,46 @@ fn bench_csv(rows: &[PublicRun]) -> String {
     }
     out
 }
-fn card_png(lines: &[Vec<String>]) -> Result<Vec<u8>> {
+const CARD_W: u32 = 1600;
+const CARD_H: u32 = 900;
+const MAX_PNG_SESSIONS: usize = 16;
+
+fn card_png(app: &RunnerAutoApp, rows: &[PublicRun], dark: bool) -> Result<Vec<u8>> {
     use ab_glyph::{Font, FontRef, PxScale, ScaleFont};
-    let font =
-        FontRef::try_from_slice(include_bytes!("../../assets/fonts/SpaceGrotesk-Medium.ttf"))?;
-    let h = 84 + lines.iter().map(|l| l.len() * 32 + 66).sum::<usize>();
-    anyhow::ensure!(h <= 30000, "PNG");
+    anyhow::ensure!(!rows.is_empty() && rows.len() <= MAX_PNG_SESSIONS, "PNG");
+    // Bundled fonts: no network, browser or platform-specific rasterizer.
+    let body = FontRef::try_from_slice(include_bytes!("../../assets/fonts/SpaceGrotesk-Medium.ttf"))?;
+    let mono = FontRef::try_from_slice(include_bytes!("../../assets/fonts/SpaceMono-Regular.ttf"))?;
+    let doto = FontRef::try_from_slice(include_bytes!("../../assets/fonts/Doto-Round.ttf"))?;
+    let pal = Palette::for_mode(if dark { ThemeMode::Dark } else { ThemeMode::Light });
     let rgb = |c: Color32| image::Rgb([c.r(), c.g(), c.b()]);
-    let mut img = image::RgbImage::from_pixel(1120, h as u32, rgb(kit::BG));
-    let draw = |img: &mut image::RgbImage, s: &str, y: usize, size: f32, c: Color32| {
+    let mut output = image::RgbImage::from_pixel(CARD_W, CARD_H * rows.len() as u32, rgb(pal.bg));
+    let fill = |img: &mut image::RgbImage, x: u32, y: u32, w: u32, h: u32, c: Color32| {
+        for j in y..y.saturating_add(h).min(img.height()) {
+            for i in x..x.saturating_add(w).min(img.width()) { img.put_pixel(i, j, rgb(c)); }
+        }
+    };
+    let box_fill = |img: &mut image::RgbImage, x: u32, y: u32, w: u32, h: u32| {
+        fill(img, x, y, w, h, pal.border_visible);
+        fill(img, x + 1, y + 1, w - 2, h - 2, pal.surface);
+    };
+    let draw = |img: &mut image::RgbImage, font: &FontRef<'_>, text: &str, x: u32, y: u32, max_w: u32, size: f32, color: Color32| {
         let scale = font.as_scaled(PxScale::from(size));
-        let width = s
-            .chars()
-            .map(|v| scale.h_advance(scale.glyph_id(v)))
-            .sum::<f32>();
-        let scale = font.as_scaled(PxScale::from(size * (990. / width).min(1.)));
-        let mut x = 54.;
-        for v in s.chars() {
+        let width: f32 = text.chars().map(|v| scale.h_advance(scale.glyph_id(v))).sum();
+        let scale = font.as_scaled(PxScale::from(size * (max_w as f32 / width.max(1.)).min(1.)));
+        let mut left = x as f32;
+        for v in text.chars() {
             let mut g = scale.scaled_glyph(v);
-            g.position = ab_glyph::point(x, y as f32 + scale.ascent());
-            x += scale.h_advance(g.id);
+            g.position = ab_glyph::point(left, y as f32 + scale.ascent());
+            left += scale.h_advance(g.id);
             if let Some(t) = font.outline_glyph(g) {
                 let b = t.px_bounds();
                 t.draw(|i, j, a| {
-                    let px = (b.min.x as i32 + i as i32) as u32;
-                    let py = (b.min.y as i32 + j as i32) as u32;
-                    if let Some(pixel) = img.get_pixel_mut_checked(px, py) {
-                        for (val, ink) in pixel.0.iter_mut().zip(rgb(c).0) {
+                    let px = b.min.x as i32 + i as i32;
+                    let py = b.min.y as i32 + j as i32;
+                    if px < 0 || py < 0 { return; }
+                    if let Some(pixel) = img.get_pixel_mut_checked(px as u32, py as u32) {
+                        for (val, ink) in pixel.0.iter_mut().zip(rgb(color).0) {
                             *val = (*val as f32 * (1. - a) + ink as f32 * a) as u8;
                         }
                     }
@@ -184,44 +209,124 @@ fn card_png(lines: &[Vec<String>]) -> Result<Vec<u8>> {
             }
         }
     };
-    draw(
-        &mut img,
-        "RunnerAuto    /    BENCHMARKS",
-        18,
-        32.,
-        kit::GREEN,
-    );
-    let mut y = 70;
-    for group in lines {
-        let end = y + group.len() * 32 + 48;
-        for j in y..end {
-            for x in 24..1096 {
-                img.put_pixel(
-                    x,
-                    j as u32,
-                    rgb(if x < 29 { kit::GREEN } else { kit::PANEL }),
-                );
+    let line = |img: &mut image::RgbImage, a: (u32, u32), b: (u32, u32), color: Color32| {
+        let (dx, dy) = (b.0 as f32 - a.0 as f32, b.1 as f32 - a.1 as f32);
+        let steps = dx.abs().max(dy.abs()).ceil().max(1.) as u32;
+        for i in 0..=steps {
+            let t = i as f32 / steps as f32;
+            let x = (a.0 as f32 + dx * t).round() as u32;
+            let y = (a.1 as f32 + dy * t).round() as u32;
+            fill(img, x, y, 2, 2, color);
+        }
+    };
+    for (idx, r) in rows.iter().enumerate() {
+        let mut img = image::RgbImage::from_pixel(CARD_W, CARD_H, rgb(pal.bg));
+        let y = 0_u32;
+        // Instrument-panel hierarchy: hero number, supporting data, technical metadata.
+        draw(&mut img, &body, "RunnerAuto / BENCHMARKS", 40, y + 26, 620, 30., pal.text_display);
+        draw(&mut img, &mono, &format!("v{}", env!("CARGO_PKG_VERSION")), 1400, y + 33, 158, 15., pal.text_secondary);
+        fill(&mut img, 40, y + 75, 1520, 1, pal.border_visible);
+        draw(&mut img, &body, &format!("{} · {}", r.project, r.version), 40, y + 91, 920, 35., pal.text_display);
+        draw(&mut img, &mono, &format!("{} · {} s", r.date, r.seconds), 1000, y + 104, 560, 16., pal.text_secondary);
+
+        let metric_labels = [app.tr("FPS MÉDIO", "AVERAGE FPS", "FPS PROMEDIO"), "1% LOW", app.tr("MÁXIMO", "MAXIMUM", "MÁXIMO"), app.tr("PONTUAÇÃO", "SCORE", "PUNTUACIÓN")];
+        let values = [number_fmt(r.average, 1), number_fmt(r.low, 1), number_fmt(r.maximum, 1), number_fmt(r.score, 2)];
+        // Hero is intentionally larger than the other three metric cells.
+        let starts = [40_u32, 540, 886, 1232];
+        let widths = [484_u32, 330, 330, 328];
+        for i in 0..4 {
+            let x = starts[i];
+            let w = widths[i];
+            box_fill(&mut img, x, y + 151, w, 142);
+            draw(&mut img, &mono, metric_labels[i], x + 20, y + 168, w - 40, 18., pal.text_secondary);
+            let number_ink = if i == 0 && r.average.is_some() { pal.success } else { pal.text_display };
+            draw(&mut img, if i == 0 { &doto } else { &mono }, &values[i], x + 20, y + 199, w - 40, if i == 0 { 72. } else { 52. }, number_ink);
+        }
+
+        // Draw a real measured curve. Never reconstruct a timeline from average FPS.
+        box_fill(&mut img, 40, y + 310, 1520, 216);
+        draw(&mut img, &mono, app.tr("FRAMETIME (MS) · PICO POR 100 MS", "FRAMETIME (MS) · PEAK PER 100 MS", "FRAMETIME (MS) · PICO POR 100 MS"), 60, y + 325, 790, 17., pal.text_secondary);
+        let average = format!("{}: {} ms", app.tr("Média da sessão", "Session average", "Media de sesión"), number_fmt(r.frametime_average, 2));
+        draw(&mut img, &mono, &average, 1040, y + 325, 500, 17., pal.text_secondary);
+        let samples = &r.frametime_tail;
+        if samples.len() >= 2 {
+            let first = samples.first().unwrap().0;
+            let last = samples.last().unwrap().0;
+            let span = last.saturating_sub(first).max(1);
+            let peak = samples.iter().map(|(_, ms)| *ms).fold(0.001_f64, f64::max);
+            let (left, top, width, height) = (135_u32, y + 361, 1372_u32, 122_u32);
+            for i in 0..=4 {
+                let xx = left + width * i / 4;
+                for yy in (top..top + height).step_by(8) { fill(&mut img, xx, yy, 1, 2, pal.border_visible); }
+            }
+            for i in 0..=2 {
+                let yy = top + height * i / 2;
+                for xx in (left..left + width).step_by(8) { fill(&mut img, xx, yy, 2, 1, pal.border_visible); }
+                draw(&mut img, &mono, &format!("{:.1}", peak * (1. - i as f64 / 2.)), 60, yy.saturating_sub(9), 69, 13., pal.text_secondary);
+            }
+            let point = |(slot, ms): (u64, f64)| {
+                (left + ((slot.saturating_sub(first) as f64 / span as f64).clamp(0., 1.) * width as f64) as u32,
+                 top + height - ((ms / peak).clamp(0., 1.) * height as f64) as u32)
+            };
+            for pair in samples.windows(2) {
+                // No connection across gaps where no frames were measured.
+                if pair[1].0.saturating_sub(pair[0].0) <= 1 {
+                    line(&mut img, point(pair[0]), point(pair[1]), pal.success);
+                }
+                let (x, yy) = point(pair[0]);
+                fill(&mut img, x, yy, 2, 2, pal.success);
+            }
+            let (x, yy) = point(*samples.last().unwrap());
+            fill(&mut img, x, yy, 2, 2, pal.success);
+            draw(&mut img, &mono, &format!("-{:.1} s", span as f64 / 10.), left, y + 493, 200, 14., pal.text_secondary);
+            draw(&mut img, &mono, "0 s", left + width - 36, y + 493, 50, 14., pal.text_secondary);
+        } else {
+            draw(&mut img, &body, app.tr("Curva não registrada nesta sessão.", "Curve not recorded for this session.", "Curva no registrada en esta sesión."), 80, y + 407, 1440, 24., pal.text_secondary);
+        }
+
+        let group_top = y + 544;
+        let group_h = 314;
+        // The version/time block, profile and optional hardware are independent.
+        let (profile_x, profile_w, hw_x, hw_w) = if r.hardware.is_some() { (362, 704, 1082, 478) } else { (362, 1198, 0, 0) };
+        box_fill(&mut img, 40, group_top, 306, group_h);
+        draw(&mut img, &mono, app.tr("SESSÃO", "SESSION", "SESIÓN"), 58, group_top + 14, 270, 18., pal.text_secondary);
+        fill(&mut img, 58, group_top + 43, 270, 1, pal.border_visible);
+        for (i, (k, v)) in [
+            (app.tr("Versão", "Version", "Versión"), r.version.clone()),
+            (app.tr("Duração", "Duration", "Duración"), format!("{} s", r.seconds)),
+            (app.tr("Data UTC", "UTC date", "Fecha UTC"), r.date.clone()),
+        ].into_iter().enumerate() {
+            let yy = group_top + 58 + i as u32 * 76;
+            draw(&mut img, &mono, k, 58, yy, 270, 16., pal.text_secondary);
+            draw(&mut img, &body, &v, 58, yy + 25, 270, 23., pal.text_primary);
+        }
+        box_fill(&mut img, profile_x, group_top, profile_w, group_h);
+        draw(&mut img, &mono, app.tr("PERFIL", "PROFILE", "PERFIL"), profile_x + 18, group_top + 14, profile_w - 36, 18., pal.text_secondary);
+        fill(&mut img, profile_x + 18, group_top + 43, profile_w - 36, 1, pal.border_visible);
+        let names = app.setting_names();
+        // Two columns of label/value pairs, with deterministic logical order.
+        let inner = (profile_w - 54) / 2;
+        for (i, (label, val)) in names.iter().filter_map(|label| r.settings.get(*label).map(|val| (*label, val))).enumerate() {
+            let x = profile_x + 18 + (i / 5) as u32 * (inner + 18);
+            let yy = group_top + 56 + (i % 5) as u32 * 49;
+            draw(&mut img, &mono, label, x, yy, inner, 15., pal.text_secondary);
+            draw(&mut img, &body, val, x, yy + 18, inner, 20., pal.text_primary);
+        }
+        if let Some(hw) = &r.hardware {
+            box_fill(&mut img, hw_x, group_top, hw_w, group_h);
+            draw(&mut img, &mono, "HARDWARE", hw_x + 18, group_top + 14, hw_w - 36, 18., pal.text_secondary);
+            fill(&mut img, hw_x + 18, group_top + 43, hw_w - 36, 1, pal.border_visible);
+            for (i, label) in ["GPU", "CPU", "VRAM", "RAM", "Driver"].iter().enumerate() {
+                let yy = group_top + 56 + i as u32 * 49;
+                draw(&mut img, &mono, label, hw_x + 18, yy, hw_w - 36, 15., pal.text_secondary);
+                draw(&mut img, &body, hw.get(*label).map(String::as_str).unwrap_or("—"), hw_x + 18, yy + 18, hw_w - 36, 20., pal.text_primary);
             }
         }
-        for (i, s) in group.iter().enumerate() {
-            draw(
-                &mut img,
-                s,
-                y + 19 + i * 32,
-                if i < 2 { 28. } else { 23. },
-                if i == 1 {
-                    kit::GREEN
-                } else if i == 0 {
-                    kit::FG
-                } else {
-                    kit::SUB
-                },
-            );
-        }
-        y = end + 18;
+        draw(&mut img, &mono, app.tr("DADOS REGISTRADOS NA SESSÃO", "RECORDED SESSION DATA", "DATOS REGISTRADOS EN LA SESIÓN"), 1120, y + 873, 440, 12., pal.text_secondary);
+        image::imageops::replace(&mut output, &img, 0, i64::from(CARD_H) * idx as i64);
     }
     let mut out = std::io::Cursor::new(Vec::new());
-    img.write_to(&mut out, image::ImageFormat::Png)?;
+    output.write_to(&mut out, image::ImageFormat::Png)?;
     Ok(out.into_inner())
 }
 fn wayland() -> bool {
@@ -257,6 +362,8 @@ fn portals() -> (bool, bool) {
 struct Sharing {
     scope: usize,
     hardware: bool,
+    dark: Option<bool>,
+    preview_page: usize,
     key: String,
     feedback: String,
     probe: Option<thread::JoinHandle<(bool, bool)>>,
@@ -452,7 +559,7 @@ impl RunnerAutoApp {
                 ui.painter().rect_stroke(
                     (r * scale).translate(response.rect.min.to_vec2()),
                     0.,
-                    Stroke::new(2_f32, kit::GREEN),
+                    Stroke::new(2_f32, kit::GREEN()),
                 );
             }
             let mut back = false;
@@ -489,13 +596,14 @@ impl RunnerAutoApp {
             for (i, t) in [
                 self.tr("Sessão", "Session", "Sesión"),
                 self.tr("Projeto", "Project", "Proyecto"),
-                self.tr("Tudo", "All", "Todo"),
+                self.tr("Tudo", "Everything", "Todo"),
             ]
             .iter()
             .enumerate()
             {
                 if design::tab(ui, t, sh.scope == i) {
                     sh.scope = i;
+                    sh.preview_page = 0;
                     sh.feedback.clear();
                 }
             }
@@ -521,6 +629,7 @@ impl RunnerAutoApp {
                 ui.available_width(),
             ) {
                 sh.key = filtered[index].id();
+                sh.preview_page = 0;
                 sh.feedback.clear();
                 return;
             }
@@ -543,13 +652,21 @@ impl RunnerAutoApp {
                 .collect::<Vec<_>>()
                 .join("\n\n")
         );
-        ui.label(format!(
-            "{} · {}",
-            self.tr("Prévia", "Preview", "Vista previa"),
-            public.len()
-        ));
+        let mut dark = sh.dark.unwrap_or(self.pal.dark);
+        ui.horizontal_wrapped(|ui| {
+            txt(ui, self.tr("Tema do PNG", "PNG theme", "Tema del PNG"), 13., kit::SUB());
+            for (mode, label) in [(true, self.tr("Escuro", "Dark", "Oscuro")), (false, self.tr("Claro", "Light", "Claro"))] {
+                if design::tab(ui, label, mode == dark) { dark = mode; sh.dark = Some(mode); }
+            }
+        });
+        sh.preview_page = sh.preview_page.min(public.len().saturating_sub(1));
+        ui.horizontal_wrapped(|ui| {
+            txt(ui, format!("{} · {}/{}", self.tr("Prévia", "Preview", "Vista previa"), sh.preview_page + 1, public.len()), 14., kit::FG());
+            if kit::button(ui, self.tr("Anterior", "Previous", "Anterior"), sh.preview_page > 0) { sh.preview_page -= 1; }
+            if kit::button(ui, self.tr("Avançar", "Next", "Siguiente"), sh.preview_page + 1 < public.len()) { sh.preview_page += 1; }
+        });
         let preview = Frame::none()
-            .fill(kit::PANEL)
+            .fill(kit::PANEL())
             .inner_margin(10.)
             .rounding(12.)
             .show(ui, |ui| {
@@ -558,7 +675,24 @@ impl RunnerAutoApp {
                     .id_salt("preview")
                     .max_height((ctx.screen_rect().height() * 0.36).max(94.))
                     .show(ui, |ui| {
-                        txt(ui, &text, 14., kit::FG);
+                        // Exact page of the rasterized PNG, never a truncated text mockup.
+                        let id = egui::Id::new("share-card");
+                        let tex = public.get(sh.preview_page).and_then(|r| {
+                            let key = format!("{dark}|{}|{:?}|{:?}", r.lines(self).join("\n"), r.frametime_average, r.frametime_tail);
+                            if let Some(cached) = ui.data(|d| d.get_temp::<(String, egui::TextureHandle)>(id)).filter(|c| c.0 == key) {
+                                return Some(cached.1);
+                            }
+                            let png = card_png(self, std::slice::from_ref(r), dark).ok()?;
+                            let img = image::load_from_memory(&png).ok()?.into_rgba8();
+                            let color = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
+                            let tex = ui.ctx().load_texture("share-card", color, Default::default());
+                            ui.data_mut(|d| d.insert_temp(id, (key, tex.clone())));
+                            Some(tex)
+                        });
+                        match tex {
+                            Some(t) => { let size = t.size_vec2(); let k = (ui.available_width() / size.x).min(1.); ui.add(egui::Image::new((t.id(), size * k))); }
+                            None => { txt(ui, &text, 14., kit::FG()); }
+                        }
                     });
             })
             .response
@@ -617,7 +751,7 @@ impl RunnerAutoApp {
                                 "Texto demasiado largo. Reduce el alcance.",
                             )
                         },
-                        kit::FG,
+                        kit::FG(),
                         ok,
                         false,
                     )
@@ -633,7 +767,7 @@ impl RunnerAutoApp {
             }
             for ext in ["png", "csv", "json"] {
                 let size_ok =
-                    ext != "png" || lines.iter().map(|l| l.len() * 32 + 66).sum::<usize>() <= 29916;
+                    ext != "png" || (!public.is_empty() && public.len() <= MAX_PNG_SESSIONS);
                 if kit::pill(
                     ui,
                     &ext.to_uppercase(),
@@ -642,12 +776,12 @@ impl RunnerAutoApp {
                         ""
                     } else {
                         self.tr(
-                            "Reduza o escopo para gerar a imagem.",
-                            "Reduce the scope for the image.",
-                            "Reduce el alcance para la imagen.",
+                            "PNG: até 16 sessões por imagem. Use CSV ou JSON para mais.",
+                            "PNG: up to 16 sessions per image. Use CSV or JSON for more.",
+                            "PNG: hasta 16 sesiones por imagen. Usa CSV o JSON para más.",
                         )
                     },
-                    kit::FG,
+                    kit::FG(),
                     files && size_ok,
                     false,
                 )
@@ -656,7 +790,7 @@ impl RunnerAutoApp {
                     && size_ok
                 {
                     sh.feedback = feedback(save_bench(ext, || match ext {
-                        "png" => card_png(&lines),
+                        "png" => card_png(self, &public, dark),
                         "csv" => Ok(bench_csv(&public).into_bytes()),
                         _ => Ok(serde_json::to_vec_pretty(&public)?),
                     }));

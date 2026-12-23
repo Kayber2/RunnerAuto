@@ -1,7 +1,7 @@
 # Créditos, autores e linhagem dos projetos/recomps gerenciados
 
-**RunnerAuto:** 0.2.44
-**Revisão das fontes públicas:** 12 de dezembro de 2026
+**RunnerAuto:** 1.3.9
+**Revisão das fontes públicas:** 23 de dezembro de 2026
 
 
 > **Importante:** um inventário de créditos não substitui os arquivos `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES.md`, `COPYING` ou avisos que acompanham o commit/release exato. Sempre preserve e distribua esses documentos conforme o pacote upstream. Quando o README encaminhar para um NOTICE com atribuição por commit/PR, consulte a versão específica para a relação integral.
@@ -171,7 +171,7 @@ Para Project-Kovak e SHADDER, os botões **JOGAR** e **EDITAR OPÇÕES** abrem a
 
 ## 12. VODKA RDNA
 
-[VGLALALA e colaboradores](https://github.com/VGLALALA/vodka-rdna) mantêm o fork para Radeon do [VODKA de skuza-oss](https://github.com/skuza-oss/vodka). Consulte a [licença GPL-3.0](https://github.com/VGLALALA/vodka-rdna/blob/main/LICENSE), o código da tag correspondente e os avisos de terceiros incluídos na [release](https://github.com/VGLALALA/vodka-rdna/releases).
+[VGLALALA e colaboradores](https://git.gtahub.st/github/VGLALALA--vodka-rdna) mantêm o fork para Radeon do [VODKA de skuza-oss](https://github.com/skuza-oss/vodka). Consulte a [licença GPL-3.0](https://git.gtahub.st/github/VGLALALA--vodka-rdna/src/branch/main/LICENSE), o código da tag correspondente e os avisos de terceiros incluídos na [release](https://git.gtahub.st/github/VGLALALA--vodka-rdna/releases).
 
 O RunnerAuto usa a interface de linha de comando e baixa os pacotes separadamente. O código do motor, os shaders e os binários de terceiros não integram esta distribuição. Os shaders vêm do pacote Windows do VODKA v0.7.7. O Agility SDK da Microsoft, o FidelityFX da AMD e o SDL3 mantêm seus próprios termos e avisos.
 
@@ -195,3 +195,28 @@ Créditos à equipe [PengVIn](https://radicle.network/nodes/iris.radicle.network
 [StivenLVDK](https://github.com/Stiven0101/StivenLVDK) foi criado por **Stiven Melo (Stiven0101)**. [Releases oficiais](https://github.com/Stiven0101/StivenLVDK/releases) · [GPL-3.0](StivenLVDK.txt) · [Créditos e licenças do projeto](https://github.com/Stiven0101/StivenLVDK#créditos).
 
 O projeto utiliza VODKA de skuza, Larp e larp-amd de iceboerg00. Os componentes de terceiros mantêm suas licenças. O RunnerAuto não redistribui os binários do StivenLVDK.
+
+
+## 13. Larp More Better
+
+- Projeto/repositório: <https://github.com/larp-more-better/larp-more-better>
+- Releases: <https://github.com/larp-more-better/larp-more-better/releases>
+- Release integrada: `v0.8.1` · `LarpMoreBetter-0.8.1.zip`.
+- Execução por CLI com `bin/larp.exe`.
+- SHA-256 publicado para o pacote completo: `4366518eda1362ad040477a591da75699098dbb70355e000490974cc29d7c724`.
+- O pacote reconhece contribuições de **CuddlyBlanket** (`larp-frontier`), **skodar**, **Beer**, **Vodka**, **dualsense-ps5-compatibility**, **SAxense**, **RenoDX / clshortfuse** e outros colaboradores listados pelo upstream.
+- Licença do código-fonte indicada pelo upstream: **GPL-3.0-or-later**; componentes individuais podem usar licenças próprias, incluindo MIT. Consulte o [`LICENSE`](https://github.com/larp-more-better/larp-more-better/blob/main/LICENSE), [`CREDITS.md`](https://github.com/larp-more-better/larp-more-better/blob/main/CREDITS.md) e `bin/legal/THIRD-PARTY.txt` da release instalada.
+- O pacote contém `bin/legal/LICENSE.txt` e `bin/legal/THIRD-PARTY.txt`. O RunnerAuto preserva esses arquivos junto aos binários `bin/larp.exe`, `bin/larp-znver5.exe` e às bibliotecas. DLSS/Streamline, AMD FidelityFX e Intel XeSS possuem licenças/avisos próprios.
+- O upstream publica artefatos Windows x64; esta integração executa o motor Windows no Linux por GE-Proton em caráter experimental, sem declarar suporte Linux nativo.
+
+## 14. Victory Bogdy
+
+- Projeto do usuário / Radicle: <https://radicle.network/nodes/oak.radicle.garden/rad%3AzAcnoYcDAjaT2pVwiEwrtdHZ2DRk>
+- Autor/mantenedor: **ByBogdy**.
+- Upstream e releases do motor: <https://git.victorybogdy.com/victory-bogdy/victory-bogdy/releases>
+- Motor AMD Radeon v3.1.0, `victory-amd.exe`.
+- SHA-256 do ZIP reunido em ordem de .001 a .004 — `03402a3f5a4c821f9350c398a9f7201443dba07857cee04717fa6eb84ca3fc26`.
+- Requisitos publicados para a build integrada: Windows x64, CPU com AVX2, BMI2 e FMA; GPU AMD Radeon.
+- Licença do projeto indicada pelo upstream: **GPL-3.0**. Consulte o [`LICENSE`](https://git.victorybogdy.com/victory-bogdy/victory-bogdy/src/branch/main/LICENSE), o [`README`](https://git.victorybogdy.com/victory-bogdy/victory-bogdy) e o `NOTICE.md` das releases para créditos e avisos de terceiros. O NOTICE da release referencia, entre outras bases, VODKA, VODKA RDNA e contribuições de Jarvis e Whiskey.
+- O RunnerAuto baixa as quatro partes do motor e confere o SHA-256 antes de extrair os arquivos.
+- O upstream declara Windows x64, CPU AVX2/BMI2/FMA e AMD Radeon para V3.1.0; não declara build Linux nativa. No Linux, esta integração é experimental via GE-Proton.

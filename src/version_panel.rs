@@ -402,6 +402,7 @@ impl RunnerAutoApp {
                 &pal,
                 Glyph::Cube,
                 self.tr("Versões", "Versions", "Versiones"),
+                self.tr("Gerenciamento de builds e atualizações", "Builds and updates", "Builds y actualizaciones"),
                 |ui| {
                     if style::icon_button(
                         ui,
@@ -498,21 +499,21 @@ impl RunnerAutoApp {
                     .filter(|a| a.size > 0)
                     .map(|a| format_bytes(a.size))
                     .unwrap_or_else(|| self.tr("N/D", "N/A", "N/D").into());
-                style::stat_row_last(
+                style::stat_row(
                     ui,
                     &pal,
                     self.tr("Arquivo", "File", "Archivo"),
                     asset.map_or("--", |a| a.name.as_str()),
                     pal.text_primary,
                 );
-                style::stat_row_last(
+                style::stat_row(
                     ui,
                     &pal,
                     self.tr("Tamanho", "Size", "Tamaño"),
                     &size,
                     pal.text_primary,
                 );
-                style::stat_row_last(
+                style::stat_row(
                     ui,
                     &pal,
                     self.tr("Publicada em", "Published on", "Publicado el"),
@@ -602,7 +603,7 @@ impl RunnerAutoApp {
                 let caption = state.to_uppercase();
                 ui.label(RichText::new(caption).font(style::mono(style::FS_9)).color(pal.text_secondary));
                 ui.add_space(13.);
-                install = style::version_action(ui, &pal, label, enabled).clicked();
+                install = style::version_action(ui, &pal, label, enabled, op == Operation::Update).clicked();
             } else if error.is_none() {
                 let msg=self.version_block(card).unwrap_or_else(||self.tr("Nenhuma versão compatível encontrada. Verifique a plataforma, a GPU e a conexão.","No compatible version found. Check the platform, GPU and connection.","No se encontró una versión compatible. Comprueba la plataforma, la GPU y la conexión."));
                 ui.label(style::body(&pal, msg));
@@ -779,6 +780,8 @@ mod unified_tests {
         app.jaxe_releases = vec![release("jaxe-v2026.12.18.6.zip")];
         app.radeon_city_releases = vec![release("RadeonCity_0.6.0_RX7600.zip")];
         app.clancy_releases = vec![release("Clancy-1.10.0.zip")];
+        app.larp_more_better_releases=vec![GithubRelease{tag_name:"v0.8.1".into(),prerelease:false,..release("LarpMoreBetter-0.8.1.zip")}];
+        app.victory_bogdy_releases=vec![GithubRelease{tag_name:"v3.1.0".into(),prerelease:false,..release(direct_ports::VICTORY)}];
         app.stiven_releases = vec![GithubRelease{tag_name:"v3.9".into(),..release("StivenLVDK-v3.9.zip")}];
         app.kovak_releases = vec![release("kovak-win64.zip")];
         app.shadder_releases = vec![release("shadder-v10.0-windows.zip")];

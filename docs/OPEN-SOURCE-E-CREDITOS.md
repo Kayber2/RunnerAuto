@@ -36,7 +36,7 @@ A MIT do RunnerAuto cobre somente o código próprio do aplicativo — interface
 
 ## Projetos de terceiros
 
-LarpCity, LARP AMD, LarpCity Neo, [Larp Zer0 AMD](https://github.com/Gatewayzero/larp-zer0-amd) (Gatewayzero, GPL-3.0-or-later), MiniXS, VODKA, [VODKA RDNA](https://github.com/VGLALALA/vodka-rdna) (VGLALALA, GPL-3.0), Sherex AMD e JAXE são projetos independentes. Seus autores, mantenedores, licenças, avisos e requisitos permanecem próprios. Consulte [`LICENSES/PORTS-AUTORES.md`](../LICENSES/PORTS-AUTORES.md) e preserve notices recebidos nos pacotes.
+LarpCity, LARP AMD, LarpCity Neo, [Larp Zer0 AMD](https://github.com/Gatewayzero/larp-zer0-amd) (Gatewayzero, GPL-3.0-or-later), MiniXS, VODKA, [VODKA RDNA](https://git.gtahub.st/github/VGLALALA--vodka-rdna) (VGLALALA, GPL-3.0), Sherex AMD e JAXE são projetos independentes. Seus autores, mantenedores, licenças, avisos e requisitos permanecem próprios. Consulte [`LICENSES/PORTS-AUTORES.md`](../LICENSES/PORTS-AUTORES.md) e preserve notices recebidos nos pacotes.
 
 O RunnerAuto não deve redistribuir binários upstream sem revisar a licença da versão exata, seus arquivos `LICENSE`/`NOTICE`, obrigações de código-fonte e dependências empacotadas. Consulte [Distribuição open-source](DISTRIBUICAO-OPENSOURCE.md).
 
@@ -48,3 +48,8 @@ RunnerAuto não é afiliado, endossado ou autorizado pela Rockstar Games ou Take
 ### Catálogos de idioma do aplicativo
 
 Os catálogos JSON em `assets/i18n/` são recursos locais da interface e não alteram o idioma da documentação. A documentação continua em português brasileiro e inglês.
+
+
+### Larp More Better e Victory Bogdy
+
+Os créditos, bases, licenças e hashes de referência desses projetos estão documentados em [`LICENSES/PORTS-AUTORES.md`](../LICENSES/PORTS-AUTORES.md). O RunnerAuto preserva os avisos contidos nos pacotes upstream; a licença MIT do RunnerAuto não se estende aos motores de terceiros.

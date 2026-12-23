@@ -90,7 +90,6 @@ impl PortAdapter for Direct {
                 "runnerauto-clancy.log"
             },
             display_name: self.0.label(),
-            create_new_console: true,
         })
     }
 }

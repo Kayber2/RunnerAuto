@@ -17,7 +17,7 @@ impl PortAdapter for VodkaAdapter {
             program: cli_program(c.record, "vodka.exe")?,
             args: vec!["run".into(), c.game_executable.as_os_str().to_os_string(), "--execute".into(), "--console".into(), console_name(c.console).into()],
             working_dir: c.record.executable.parent().unwrap_or(&c.record.path).to_path_buf(), environment, clear_environment, stdin_text: None,
-            log_name: "runnerauto-vodka-launch.log", display_name: self.0.label(), create_new_console: true,
+            log_name: "runnerauto-vodka-launch.log", display_name: self.0.label(),
         })
     }
 }

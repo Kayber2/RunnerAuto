@@ -47,7 +47,7 @@ A base original incluía nove projetos. A versão 1.1.0 acrescenta o VODKA RDNA.
 
 ## VODKA RDNA
 
-O [ensaio publicado por VGLALALA](https://github.com/VGLALALA/vodka-rdna#readme) em 11/12/2026 registrou 41,1, 41,1 e 42,5 FPS em três rodadas de 120 segundos. A média foi 41,6 FPS. O sistema usou RX 7900 XTX, Ryzen 7 9800X3D e 32 GB de RAM. O perfil Series X rodou a 1920 × 1080, com ray tracing, limite de 60 FPS, cache aquecido, sem upscaling e sem geração de quadros. A memória instalada não indica consumo do processo. Os campos sem medição ficam como N/A.
+O [ensaio publicado por VGLALALA](https://git.gtahub.st/github/VGLALALA--vodka-rdna/src/branch/main/README.md) em 11/12/2026 registrou 41,1, 41,1 e 42,5 FPS em três rodadas de 120 segundos. A média foi 41,6 FPS. O sistema usou RX 7900 XTX, Ryzen 7 9800X3D e 32 GB de RAM. O perfil Series X rodou a 1920 × 1080, com ray tracing, limite de 60 FPS, cache aquecido, sem upscaling e sem geração de quadros. A memória instalada não indica consumo do processo. Os campos sem medição ficam como N/A.
 
 ## Larp Zer0 AMD
 

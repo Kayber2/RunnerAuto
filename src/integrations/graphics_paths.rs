@@ -22,7 +22,8 @@ pub(super) fn configure(
     let prefix = match project {
         ProjectKovak => "KOVAK",
         Jaxe => "JAXE",
-        Vodka | VodkaRdna | Shadder | MiniXs => "LARP",
+        Vodka | VodkaRdna | Shadder | MiniXs | LarpMoreBetter => "LARP",
+        VictoryBogdy => "BOGDY",
         _ => return Ok(()),
     };
     let program = std::path::absolute(executable)?;
@@ -87,7 +88,8 @@ mod tests {
             configure(project, &bin.join("engine.exe"), &mut env, &mut log).unwrap();
             let name = match project {
                 ProjectKovak => "KOVAK_FSR_PATH",
-                Vodka | VodkaRdna | Shadder | MiniXs => "LARP_FSR_PATH",
+                Vodka | VodkaRdna | Shadder | MiniXs | LarpMoreBetter => "LARP_FSR_PATH",
+                VictoryBogdy => "BOGDY_FSR_PATH",
                 Jaxe => "JAXE_FSR_PATH",
                 _ => {
                     assert!(env.is_empty());

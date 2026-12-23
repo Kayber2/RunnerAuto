@@ -23,6 +23,30 @@ pub const UPSCALE_OPTIONS: &[(&str, &str, &str)] = &[
     ("FSR (Desempenho)", "fsr", "performance"),
 ];
 
+/// Interseção segura de resoluções de saída suportadas pelos projetos gerenciados.
+/// Mantida idêntica no seletor Perfil para que a opção seja previsível em qualquer port.
+pub const RESOLUTION_OPTIONS: &[&str] = &[
+    "1280x720",
+    "1664x936",
+    "1920x1080",
+    "2560x1440",
+];
+
+/// Accept a previously saved custom output size while keeping the selector's shared defaults finite.
+pub fn is_valid_output_resolution(value: &str) -> bool {
+    let Some((width, height)) = value.trim().split_once('x') else { return false; };
+    let (Ok(width), Ok(height)) = (width.parse::<u32>(), height.parse::<u32>()) else { return false; };
+    (320..=16_384).contains(&width) && (200..=16_384).contains(&height)
+}
+
+pub fn resolution_label(value: &str, locale: UiLocale) -> String {
+    if value == "default" || value.is_empty() {
+        i18n::tr(locale, "Automático", "Automatic", "Automático").to_owned()
+    } else {
+        value.to_owned()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct QuickSettings {
     pub borderless: bool,
@@ -34,9 +58,11 @@ pub struct QuickSettings {
     pub frame_generator: String,
     /// 0 = sem valor gravado (o jogo usa o padrão dele).
     pub frame_rate: u32,
+    /// Resolução de saída solicitada; vazio = automático / padrão do projeto.
+    pub resolution: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum QuickChange {
     Fullscreen(bool),
     /// Índice em `UPSCALE_OPTIONS`.
@@ -45,6 +71,8 @@ pub enum QuickChange {
     FrameGeneration(u8),
     Generator(&'static str),
     FrameRate(u32),
+    /// Resolução de saída comum aos projetos; "default" devolve ao jogo a escolha automática.
+    Resolution(String),
 }
 
 /// Toda opção da lista é oferecida: o app não limita por GPU, o port decide o que executa.
@@ -107,6 +135,7 @@ pub fn read(record: &Installation) -> QuickSettings {
         frame_generation: parse_multiplier(&get("frame_generation").unwrap_or_default()),
         frame_generator: get("frame_generator").unwrap_or_default(),
         frame_rate: get("frame_rate").and_then(|v| v.trim().parse().ok()).unwrap_or(0),
+        resolution: get("resolution").filter(|v| is_valid_output_resolution(v)).unwrap_or_else(|| "default".into()),
     }
 }
 
@@ -189,6 +218,15 @@ pub fn apply(record: &Installation, caps: GpuCaps, change: QuickChange, locale: 
                 ini.set("frame_rate", &value.to_string(), SECTION);
             }
         }
+        QuickChange::Resolution(value) => {
+            if value == "default" || value.is_empty() {
+                ini.remove_in_section("resolution", SECTION);
+            } else if is_valid_output_resolution(&value) {
+                ini.set("resolution", &value, SECTION);
+            } else {
+                anyhow::bail!("Resolução não suportada pelo seletor Perfil.");
+            }
+        }
     }
 
     if let Some(parent) = path.parent() {
@@ -261,5 +299,22 @@ mod tests {
         assert_eq!(frame_generation_label(&q, caps("GeForce RTX 4080")), "4x (DLSS)");
         assert_eq!(parse_multiplier("6x"), 6);
         assert_eq!(parse_multiplier("off"), 0);
+    }
+}
+
+#[cfg(test)]
+mod resolution_profile_tests {
+    use super::*;
+
+    #[test]
+    fn resolution_choices_are_a_common_supported_intersection() {
+        assert_eq!(RESOLUTION_OPTIONS, &["1280x720", "1664x936", "1920x1080", "2560x1440"]);
+        assert_eq!(resolution_label("default", UiLocale::PtBr), "Automático");
+        assert_eq!(resolution_label("1920x1080", UiLocale::PtBr), "1920x1080");
+        assert!(is_valid_output_resolution("3840x2160"));
+        assert!(is_valid_output_resolution("1280x720"));
+        assert!(!is_valid_output_resolution("auto"));
+        assert!(!is_valid_output_resolution("16385x1080"));
+        assert!(!is_valid_output_resolution("1920x0"));
     }
 }

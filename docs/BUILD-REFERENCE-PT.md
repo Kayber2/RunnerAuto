@@ -141,7 +141,7 @@ O script `cargo check-SHA-256.bat` é uma ferramenta de desenvolvimento/teste. U
 | LARP AMD | Projeto voltado a AMD Radeon | Use apenas pacotes e versões publicados pelo upstream. |
 | MiniXS | Windows x64 · AMD e NVIDIA | O RunnerAuto consulta as releases oficiais e baixa automaticamente o asset `MiniXS.exe`; o MiniXS-Launcher é oferecido apenas como link complementar, não como runtime. |
 | VODKA | Windows x64 · NVIDIA ou AMD Radeon RDNA2+ experimental · CPU AVX2 | Usa o asset oficial `vodka-win64.zip`. O RunnerAuto aplica FPS e escolhe DLSS em NVIDIA ou FSR em AMD no `settings.ini`. O suporte Radeon é experimental e o catálogo AMD mostra somente releases estáveis v0.7.0+. Consulte [Integração VODKA](VODKA-INTEGRATION.md). |
-| [VODKA RDNA](https://github.com/VGLALALA/vodka-rdna/releases) | Windows x64 · AMD Radeon RDNA2+ · AVX2 |
+| [VODKA RDNA](https://git.gtahub.st/github/VGLALALA--vodka-rdna/releases) | Windows x64 · AMD Radeon RDNA2+ · AVX2 |
 | Sherex AMD | Windows x64 · AMD Radeon | Mantém os scripts e componentes distribuídos pelo upstream. |
 | JAXE | Windows · AMD Radeon RX 6000 ou mais recente | Release oficial do Forgejo; inicia por CLI. |
 | Project-Kovak | Windows x64 · NVIDIA · AMD Radeon experimental | Instala `kovak-win64.zip` e usa `kovak.exe` pelo adaptador do RunnerAuto; não abre `kovak-launcher.exe`. |

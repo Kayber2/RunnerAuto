@@ -119,6 +119,16 @@
     "function": "finish_package",
     "origin": "Operation.finished e tr localizam a conclusão e a orientação específica do projeto."
   },
+  "ce5259954b8cad3360756c5431f7e5fd1c125ffcff35229afd10651f16af034c": {
+    "file": "src/library_actions.rs",
+    "function": "activate_installed",
+    "origin": "Revisado: self.status é preenchido imediatamente antes por i18n::ui_message com a chave {project} is now the active project.; o texto do aviso já chega traduzido no locale ativo e preserva o nome do projeto."
+  },
+  "cfa81def6028e373ae005d34d6cda6d243ca52a4d46e80c479576daf292d5619": {
+    "file": "src/performance_profiles.rs",
+    "function": "settings_strip",
+    "origin": "Revisado: NotificationLedger.profile_warning chama profile_message, que usa i18n::ui_message com profile.generator_notice; perfil e projeto usam rótulos localizados e XeSS/FSR são identificadores técnicos."
+  },
   "d0f1ec76c0a6d58ed57844421e41bc2b02bc19435caebcab2f5282e9c72c4b9b": {
     "file": "src/main.rs",
     "function": "draw_smart_game_mode_preferences",
@@ -128,6 +138,11 @@
     "file": "src/save_monitor.rs",
     "function": "draw_backup_preferences",
     "origin": "tr localiza a falha ao salvar as preferências de backup."
+  },
+  "e86376c6b75f93077c1d1acf3020e4a3736e953bd865fac0cfb634cd1141c184": {
+    "file": "src/performance_profiles.rs",
+    "function": "profile_control",
+    "origin": "Revisado: NotificationLedger.profile_warning chama profile_message, que usa i18n::ui_message com profile.generator_notice; perfil e projeto usam rótulos localizados e XeSS/FSR são identificadores técnicos."
   },
   "e94ccf7722ae0ab2daf390c49ab10dbf7ddac758f6bba8b85199153b0da47c2e": {
     "file": "src/performance_profiles.rs",

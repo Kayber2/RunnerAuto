@@ -1,7 +1,7 @@
 //! # Multi Card Glow Hover
 //!
-//! Porte para Rust/OpenGL do efeito "Multi Card Glow Hover" de simeydotme
-//! (<https://codepen.io/simeydotme/pen/gOZRrwb>).
+//! Porte para Rust/OpenGL do efeito "Multi Card Glow Hover" de Simey (@simeydotme)
+//! (<https://codepen.io/simeydotme>; original: <https://codepen.io/simeydotme/pen/gOZRrwb>).
 //!
 //! No original o `#cards` tem um `pointermove` que grava, em CADA `.card`, a posição do ponteiro
 //! relativa ao cartão (`--mouse-x/y`) e a razão posição/tamanho (`--ratio-x/y`). No RunnerAuto,
@@ -127,11 +127,8 @@ pub fn css_ease(progress: f32) -> f32 {
 /// para que somente o cartão sob o cursor (ou a até 4 px da borda) receba luz.
 pub fn update_group(ctx: &Context, group: Rect, layer: LayerId) {
     let pointer = ctx.input(|i| i.pointer.hover_pos());
-    // Nested sidebars, popup layers and clipped setting rows still belong to the same editor
-    // interaction region. Requiring a single top-most LayerId made cards lose hover glow whenever
-    // an embedded control or child layer occupied the pointer.
-    let inside = pointer.map(|pos| group.contains(pos)).unwrap_or(false);
-    let _ = layer;
+    // Ignore other top-level layers (dialogs); child UIs share their parent's layer.
+    let inside = pointer.map(|pos| group.contains(pos) && ctx.layer_id_at(pos).map_or(true, |top| top == layer)).unwrap_or(false);
     let mut state = ctx.data(|d| d.get_temp::<GroupState>(state_id())).unwrap_or_default();
     if inside {
         if let Some(pos) = pointer { state.pointer = pos; }
@@ -226,7 +223,7 @@ pub fn card_shape(ctx: &Context, rect: Rect, radius: f32) -> Option<Shape> {
         after_opacity: intensity * AFTER_MAX_OPACITY,
         radius,
         light_theme: !ctx.style().visuals.dark_mode,
-        localized: false,
+        localized: true,
     };
     let callback = egui_glow::CallbackFn::new(move |info, painter| {
         draw(painter, info.pixels_per_point, params);
@@ -551,13 +548,13 @@ fn scrolled_editor_rows_receive_glow_in_both_themes() {
 pub(crate) fn local_card(ui:&Ui,rect:Rect,key:Id,reduced:bool)->Option<Shape>{
  if !is_enabled(ui.ctx())|| !ui.is_rect_visible(rect){return None;}
  let ctx=ui.ctx();
- let hover=ui.rect_contains_pointer(rect.intersect(ui.clip_rect()));
+ let hover=ui.is_enabled() && ctx.pointer_hover_pos().is_some_and(|p| rect.intersect(ui.clip_rect()).contains(p) && ctx.layer_id_at(p).map_or(true, |top| top == ui.layer_id()));
  let id=key.with("local-light");
  let at=id.with("mouse");
  if hover{if let Some(pos)=ctx.pointer_hover_pos(){ctx.data_mut(|d|d.insert_temp(at,local_mouse(rect,pos)));}}
  let intensity=if reduced{if hover{1.}else{0.}}else{css_ease(ctx.animate_bool_with_time(id,hover,FADE_SECONDS))};
  if intensity<=0.001{return None;}
- let params=CardParams{size:[rect.width(),rect.height()],mouse:ctx.data(|d|d.get_temp(at))?,before_opacity:intensity,after_opacity:intensity*AFTER_MAX_OPACITY,radius:20.,light_theme:false,localized:true};
+ let params=CardParams{size:[rect.width(),rect.height()],mouse:ctx.data(|d|d.get_temp(at))?,before_opacity:intensity,after_opacity:intensity*AFTER_MAX_OPACITY,radius:20.,light_theme:!ctx.style().visuals.dark_mode,localized:true};
  let callback=egui_glow::CallbackFn::new(move|info,painter|draw(painter,info.pixels_per_point,params));
  Some(Shape::Callback(PaintCallback{rect,callback:Arc::new(callback)}))
 }

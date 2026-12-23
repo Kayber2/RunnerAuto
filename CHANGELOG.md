@@ -1,10 +1,57 @@
 # Histórico de alterações
 
+## [1.3.9] - 2026-12-23
+
+### Revisão final de distribuição
+- Corrigido o teste responsivo do cabeçalho para verificar o rótulo visual completo no modo desktop; no modo compacto, as abas mantêm o nome acessível e a dica ao passar o ponteiro.
+- Corrigido o literal de traço para `f32` explícito.
+- Corrigida a expectativa do teste de exportação de saves para respeitar o idioma PT-BR (`Salvar`), evitando falso negativo por rótulo em inglês.
+- Anonimizados caminhos locais e identificadores de perfil exibidos na demonstração de importação de saves; quadros, duração e sequência da animação foram preservados.
+- Generalizados os caminhos pessoais nos logs de build, sem remover os registros.
+- Alinhadas traduções divergentes e adicionadas quatro chaves ausentes nos catálogos PT-BR, inglês e espanhol.
+- O inventário de privacidade, mídia e pendências de licenças está em `docs/REVISAO-PRIVACIDADE-MIDIA-1.3.9.md`.
+
+### Projetos
+- Execução direta do Larp More Better 0.8.1 e do Victory Bogdy 3.1.0 com Perfil, editor de presets, saves e cache integrados.
+- Validação de `bin/legal/LICENSE.txt` no Larp e do ZIP multipartes do Victory. A pasta de instalação só é criada depois de validar o pacote.
+
+### Linux e Proton
+- Larp More Better e Victory Bogdy podem ser iniciados via GE-Proton em caráter experimental; não há declaração de suporte Linux nativo pelos upstreams.
+- GE-Proton permanece como runtime automático. O Perfil reconhece Proton-CachyOS, Proton-EM, Proton 11.0-3 e Proton Experimental quando instalados, e pede confirmação antes de salvar uma escolha manual.
+- UMU-Proton deixa de aparecer como runtime selecionável; o wrapper `umu-run` continua sendo usado para iniciar Proton no Linux.
+
+### Compatibilidade e créditos
+- Créditos, licenças, requisitos e hashes publicados dos dois projetos foram documentados em `LICENSES/PORTS-AUTORES.md`.
+
+### Correções
+- Corrigida a paleta dos selos de Larp More Better e Victory Bogdy na Home, cobrindo os dois novos cartões na compilação.
+- Declarados explicitamente como `f32` os pesos de traço do HUD animado, removendo avisos de inferência numérica futura.
+
+### Interface
+- Onda digital pontilhada no carrossel sem benchmarks, com estado estático quando a coleta está desligada e reação a amostras reais de FPS.
+- Removidos os indicadores vazios de recorde, progresso e telemetria do carrossel.
+- Reativado o brilho individual nas três colunas da Home e nos cartões de monitoramento; aplicado aos blocos de métricas de Benchmarks e à página Sobre.
+- Brilho localizado no ponteiro para reduzir a iluminação de grandes superfícies.
+
+- Barra de título e contorno nativo do Windows em preto OLED no tema escuro; correção do fundo da janela e das superfícies em ambos os temas.
+- Capa de Instalados com motivo sem fundo opaco, paleta adaptativa, texto legível e versão reposicionada.
+- Botão Jogar com as mesmas dimensões, tipografia e ícone nos estados disponível e bloqueado.
+- Histórico de Benchmarks com gráfico compacto de sessões recentes, seleção sincronizada e lista responsiva.
+- Comparação com sessões A/B identificadas, diferenças absolutas e percentuais, barras relativas e grupos de configurações e hardware.
+- Exportação PNG 1600×900 inspirada no Nothing Design, com temas claro/escuro, prévia por sessão e frametime medido quando disponível.
+- Registro das amostras reais de frametime dos últimos 31,5 s de captura; históricos antigos sem curva permanecem compatíveis.
+- Complementadas as traduções do painel Benchmarks e da página de versões nos três idiomas.
+
+---
+
+
 ## [1.3.8] - 2026-12-21
 
 - Linux: o build gera um instalador `.run` por usuário com verificação SHA-256 interna, entrada no menu de aplicativos, ícone e atalho na área de trabalho configurada.
 - Publicador: a release inclui o instalador Linux `.run`, o executável nativo e o checksum conjunto; a validação confirma o nome, o hash, os tamanhos e os assets remotos.
 - CI: teste de integração instala e desinstala em um HOME temporário com espaços e aspas, verifica o menu, o ícone e o atalho, e confirma que configurações alheias são preservadas.
+- Home: barra do carrossel exibe somente os segmentos, sem nomes sob as barras; nomes completos continuam acessíveis ao passar o mouse. O HUD sem dados sinaliza “Transição do carrossel · animando” durante a troca e mantém o radar/varredura ativos.
+- VODKA RDNA: repositório e versões migrados para GTA HUB; a consulta de releases prioriza o espelho Forgejo e as referências públicas não apontam mais para o repositório GitHub.
 
 - Benchmarks reúne Ranking, Histórico e Comparar. O filtro por projeto funciona com as sessões gravadas nas diferentes GPUs.
 - O perfil no início da sessão registra as opções disponíveis. Os históricos antigos continuam legíveis e não recebem configurações atuais.
@@ -199,7 +246,7 @@
 
 ### VODKA RDNA para AMD Radeon
 
-- O catálogo passa a ter dez projetos. O [VODKA RDNA](https://github.com/VGLALALA/vodka-rdna/releases), de VGLALALA, ganhou cartão próprio, filtro AMD e acesso às versões oficiais.
+- O catálogo passa a ter dez projetos. O [VODKA RDNA](https://git.gtahub.st/github/VGLALALA--vodka-rdna/releases), de VGLALALA, ganhou cartão próprio, filtro AMD e acesso às versões oficiais.
 - A instalação prepara o Agility SDK 1.620.2, o FidelityFX, o SDL3 e os shaders de substituição. O pacote neural opcional fica separado.
 - O editor permite configurar Series S ou X, resolução, FSR, geração de quadros 2x e limite de FPS.
 - A biblioteca mantém instalações, presets, saves, cache e backups do RDNA separados do VODKA original.

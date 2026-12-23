@@ -1,22 +1,33 @@
+pub static LIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+use std::sync::atomic::Ordering::Relaxed;
 use super::{glow, icons, sans, sans_medium, Icon};
 use eframe::egui;
 use eframe::egui::*;
-pub const BG: Color32 = Color32::BLACK;
-pub const PANEL: Color32 = Color32::from_gray(17);
-pub const SELECT: Color32 = Color32::from_gray(26);
-pub const EDGE: Color32 = Color32::from_gray(38);
-pub const GREEN: Color32 = Color32::from_rgb(31, 245, 166);
-pub const RED: Color32 = Color32::from_rgb(255, 107, 107);
-pub const SUB: Color32 = Color32::from_rgb(154, 159, 156);
-pub const FG: Color32 = Color32::from_rgb(242, 244, 243);
-pub const WARN: Color32 = Color32::from_rgb(242, 190, 87);
+#[allow(non_snake_case)]
+pub fn BG() -> Color32 { if LIGHT.load(Relaxed) { Color32::from_rgb(243,246,245) } else { Color32::BLACK } }
+#[allow(non_snake_case)]
+pub fn PANEL() -> Color32 { if LIGHT.load(Relaxed) { Color32::from_rgb(255,255,255) } else { Color32::from_gray(17) } }
+#[allow(non_snake_case)]
+pub fn SELECT() -> Color32 { if LIGHT.load(Relaxed) { Color32::from_rgb(228,240,235) } else { Color32::from_gray(26) } }
+#[allow(non_snake_case)]
+pub fn EDGE() -> Color32 { if LIGHT.load(Relaxed) { Color32::from_rgb(203,214,209) } else { Color32::from_gray(38) } }
+#[allow(non_snake_case)]
+pub fn GREEN() -> Color32 { if LIGHT.load(Relaxed) { Color32::from_rgb(0,122,90) } else { Color32::from_rgb(31, 245, 166) } }
+#[allow(non_snake_case)]
+pub fn RED() -> Color32 { if LIGHT.load(Relaxed) { Color32::from_rgb(190,45,45) } else { Color32::from_rgb(255, 107, 107) } }
+#[allow(non_snake_case)]
+pub fn SUB() -> Color32 { if LIGHT.load(Relaxed) { Color32::from_rgb(84,96,91) } else { Color32::from_rgb(154, 159, 156) } }
+#[allow(non_snake_case)]
+pub fn FG() -> Color32 { if LIGHT.load(Relaxed) { Color32::from_rgb(17,25,22) } else { Color32::from_rgb(242, 244, 243) } }
+#[allow(non_snake_case)]
+pub fn WARN() -> Color32 { if LIGHT.load(Relaxed) { Color32::from_rgb(146,94,0) } else { Color32::from_rgb(242, 190, 87) } }
 pub fn surface(ui: &Ui, r: Rect, selected: bool) {
     let p = ui.painter();
     p.rect(
         r,
         20.,
-        if selected { SELECT } else { PANEL },
-        Stroke::new(1_f32, if selected { GREEN } else { EDGE }),
+        if selected { SELECT() } else { PANEL() },
+        Stroke::new(1_f32, if selected { GREEN() } else { EDGE() }),
     );
 }
 pub fn light(ui: &Ui, r: Rect, reduced: bool, key: Id) {
@@ -28,15 +39,19 @@ pub fn shell(ui: &Ui, r: Rect, selected: bool, reduced: bool, key: Id) {
     surface(ui, r, selected);
     light(ui, r, reduced, key);
 }
+/// Fade only the text side of the cover into the current surface.
 pub fn fade(ui: &Ui, r: Rect) {
+    let surface = PANEL();
     let mut mesh = Mesh::default();
-    for (y, a) in [(r.top(), 40), (r.bottom(), 255)] {
-        for x in [r.left(), r.right()] {
-            mesh.colored_vertex(pos2(x, y), Color32::from_rgba_unmultiplied(17, 17, 17, a));
+    for (x, alpha) in [(r.left(), 255), (r.left() + r.width() * 0.40, 255), (r.left() + r.width() * 0.68, 0)] {
+        for y in [r.top(), r.bottom()] {
+            mesh.colored_vertex(pos2(x, y), super::tint(surface, alpha));
         }
     }
-    mesh.add_triangle(0, 1, 2);
-    mesh.add_triangle(1, 2, 3);
+    for i in [0, 2] {
+        mesh.add_triangle(i, i + 1, i + 2);
+        mesh.add_triangle(i + 1, i + 2, i + 3);
+    }
     ui.painter().add(mesh);
 }
 pub fn width(ui: &Ui, label: &str, icon: Icon) -> f32 {
@@ -44,7 +59,7 @@ pub fn width(ui: &Ui, label: &str, icon: Icon) -> f32 {
         super::CONTROL_HEIGHT
     } else {
         ui.painter()
-            .layout_no_wrap(label.into(), sans_medium(super::FS_BUTTON), FG)
+            .layout_no_wrap(label.into(), sans_medium(super::FS_BUTTON), FG())
             .size()
             .x
             .ceil()
@@ -73,11 +88,11 @@ pub fn pill(
     let name = if hint.is_empty() { label } else { hint };
     res.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, name));
     let p = ui.painter();
-    let primary = color == GREEN && enabled;
+    let primary = color == GREEN() && enabled;
     let ink = if !enabled {
-        Color32::from_gray(116)
+        SUB()
     } else if primary {
-        BG
+        BG()
     } else {
         color
     };
@@ -85,22 +100,22 @@ pub fn pill(
         r,
         16.,
         if primary {
-            GREEN
+            GREEN()
         } else if enabled && res.hovered() {
-            SELECT
+            SELECT()
         } else {
             Color32::TRANSPARENT
         },
         Stroke::new(
             if res.has_focus() { 2_f32 } else { 1_f32 },
             if res.has_focus() {
-                Color32::WHITE
+                FG()
             } else if primary {
-                GREEN
-            } else if enabled && color == RED {
-                RED.gamma_multiply(0.55)
+                GREEN()
+            } else if enabled && color == RED() {
+                RED().gamma_multiply(0.55)
             } else {
-                Color32::from_gray(60)
+                EDGE()
             },
         ),
     );
@@ -156,7 +171,7 @@ pub fn pill(
     }
 }
 pub fn button(ui: &mut Ui, label: &str, enabled: bool) -> bool {
-    pill(ui, label, Icon::None, "", FG, enabled, false).clicked() && enabled
+    pill(ui, label, Icon::None, "", FG(), enabled, false).clicked() && enabled
 }
 pub fn popup(ui: &mut Ui, r: &Response, body: impl FnOnce(&mut Ui)) {
     let id = r.id.with("menu");
@@ -167,8 +182,8 @@ pub fn popup(ui: &mut Ui, r: &Response, body: impl FnOnce(&mut Ui)) {
         return;
     }
     let original = ui.style().clone();
-    ui.visuals_mut().window_fill = SELECT;
-    ui.visuals_mut().window_stroke = Stroke::new(1_f32, EDGE);
+    ui.visuals_mut().window_fill = SELECT();
+    ui.visuals_mut().window_stroke = Stroke::new(1_f32, EDGE());
     ui.style_mut().override_font_id = Some(sans(super::FS_BUTTON));
     egui::popup::popup_above_or_below_widget(
         ui,

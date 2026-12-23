@@ -14,7 +14,9 @@
 >
 > RunnerAuto foi criado originalmente por **Kayber**. Consulte a seção de licença e créditos para informações sobre forks.
 
-## RunnerAuto 1.3.8
+## RunnerAuto 1.3.9
+
+O RunnerAuto 1.3.9 inicia Larp More Better e Victory Bogdy diretamente pela linha de comando. Configure a pasta do jogo em Instalados e use a engrenagem do Perfil para editar os presets. No Linux, a execução dos motores Windows via GE-Proton é experimental.
 
 A Home ganhou um carrossel infinito e o catálogo inclui o [StivenLVDK](https://github.com/Stiven0101/StivenLVDK), de Stiven Melo.
 
@@ -23,10 +25,10 @@ A Home ganhou um carrossel infinito e o catálogo inclui o [StivenLVDK](https://
 
 **[PengVIn](https://radicle.network/nodes/iris.radicle.network/rad%3Az2K8fticzSEZb5PF9YDFk2GHY3V3b) 0.3.0** · Equipe PengVIn · [GPL-3.0-or-later](LICENSES/PengVIn.txt) · [Presets](docs/PENGVIN.md)
 
-No Linux x86_64, baixe `RunnerAuto-1.3.8-Linux-r25-x86_64.run` para a pasta Downloads. Abra um terminal nessa pasta (no gerenciador de arquivos, use **Abrir no terminal**) e execute:
+No Linux x86_64, baixe `RunnerAuto-1.3.9-Linux-r25-x86_64.run` para a pasta Downloads. Abra um terminal nessa pasta (no gerenciador de arquivos, use **Abrir no terminal**) e execute:
 
 ```bash
-bash RunnerAuto-1.3.8-Linux-r25-x86_64.run
+bash RunnerAuto-1.3.9-Linux-r25-x86_64.run
 ```
 
 Não use `sudo` nem precisa aplicar `chmod`. O instalador cria a entrada no menu de aplicativos e, quando a pasta de área de trabalho está disponível, um atalho com o ícone do RunnerAuto. Para abrir depois, procure **RunnerAuto** no menu ou use o atalho. Em Início, selecione PengVIn e confirme o destino. O assistente prepara o Radicle e vincula o executável após a compilação. Use Perfil → Editor de presets e clique em Aplicar antes de jogar.
@@ -98,17 +100,17 @@ O RunnerAuto automatiza tarefas repetitivas de gerenciamento de projetos. Consul
 | Arquivo / plataforma | Tipo | Qual escolher? |
 | --- | --- | --- |
 | `RunnerAuto-setup-x64.exe` | Instalador | **Recomendado** para a maioria dos jogadores. |
-| `RunnerAuto-1.3.8-Linux-r25-x86_64.run` | Instalador Linux por usuário | **Recomendado** no Linux x86_64; cria entrada no menu e atalho na área de trabalho. |
+| `RunnerAuto-1.3.9-Linux-r25-x86_64.run` | Instalador Linux por usuário | **Recomendado** no Linux x86_64; cria entrada no menu e atalho na área de trabalho. |
 | `RunnerAuto-linux-x86_64-Experimental` | Executável Linux nativo | Alternativa manual/experimental; glibc 2.39 ou superior. |
 
 Baixe apenas **uma** opção. O nome e a versão dos arquivos podem mudar entre releases; confira os assets publicados. A distribuição do executável portátil está temporariamente suspensa para análise de um alerta de antivírus. Não baixe o arquivo automático **Source code** se você só deseja jogar.
 
 #### Linux x86_64 — como executar
 
-Baixe `RunnerAuto-1.3.8-Linux-r25-x86_64.run` em **Assets**. Abra o terminal diretamente na pasta Downloads e execute:
+Baixe `RunnerAuto-1.3.9-Linux-r25-x86_64.run` em **Assets**. Abra o terminal diretamente na pasta Downloads e execute:
 
 ```bash
-bash RunnerAuto-1.3.8-Linux-r25-x86_64.run
+bash RunnerAuto-1.3.9-Linux-r25-x86_64.run
 ```
 
 O instalador é executado como usuário comum, sem `sudo` e sem `chmod`. Ele instala o aplicativo em `~/.local/share/runnerauto-app`, registra RunnerAuto no menu de aplicativos e cria `RunnerAuto.desktop` na pasta de área de trabalho configurada pelo sistema. Atalhos existentes criados manualmente são preservados. Para conferir o payload antes da instalação, acrescente `--verify`; para desinstalar, execute o mesmo arquivo com `--uninstall`. Configurações e saves do usuário são preservados.
@@ -213,7 +215,7 @@ Os modos inteligentes dependem do motor e da plataforma. Os ajustes recentes sã
 | [Larp AMD](https://git.gtahub.st/github/iceboerg00--larp-amd) | AMD Radeon. |
 | [MiniXS](https://git.gtahub.st/github/Androtim--MiniVI) | Windows x64 · AMD / NVIDIA. |
 | [VODKA](https://github.com/skuza-oss/vodka) | Windows x64 · NVIDIA RTX e CPU AVX2; outros caminhos são experimentais/não confirmados. |
-| [VODKA RDNA](https://github.com/VGLALALA/vodka-rdna/releases) | Windows x64 · AMD Radeon RDNA2+ · AVX2 |
+| [VODKA RDNA](https://git.gtahub.st/github/VGLALALA--vodka-rdna/releases) | Windows x64 · AMD Radeon RDNA2+ · AVX2 |
 | [Sherex AMD](https://github.com/lyrio4148-code/Sherex-AMD) | Windows x64 · AMD Radeon. |
 | [JAXE](https://git.gtahub.st/MrEikka/jaxe) | Windows · AMD Radeon, RDNA2+ conforme requisitos. |
 | [Project-Kovak](https://git.gtahub.st/github/wagnur--Project-Kovak) | Windows x64 · NVIDIA / AMD; Radeon experimental. |

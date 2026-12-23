@@ -118,7 +118,7 @@ fn build_wrapper_plan(c: &LaunchContext<'_>) -> Result<LaunchPlan> {
             working_dir,
             environment: vec![env_pair("RUNNERAUTO_SHEREX_GAME_DIR", &game_dir)],
             clear_environment: vec![], stdin_text: None,
-            log_name: "runnerauto-sherex-launch.log", display_name: "Sherex JOGAR-sem-launcher", create_new_console: true,
+            log_name: "runnerauto-sherex-launch.log", display_name: "Sherex JOGAR-sem-launcher",
         })
 }
 
@@ -133,12 +133,12 @@ mod tests {
             let mut plan = LaunchPlan {
                 program: "cmd.exe".into(), args: vec![], working_dir: PathBuf::new(),
                 environment: vec![], clear_environment: vec![], stdin_text: None,
-                log_name: "test.log", display_name: "test", create_new_console: false,
+                log_name: "test.log", display_name: "test",
             };
             let mut scale_plan = LaunchPlan {
                 program: "cmd.exe".into(), args: vec![], working_dir: PathBuf::new(),
                 environment: vec![], clear_environment: vec![], stdin_text: None,
-                log_name: "test.log", display_name: "test", create_new_console: false,
+                log_name: "test.log", display_name: "test",
             };
             apply_scale(&mut scale_plan, &IniFile::parse("[picture]\nupscaler = fsr\nupscaler_mode = performance\n"));
             assert!(scale_plan.environment.contains(&("LARP_UPSCALER_SCALE".into(), "0.5".into())));
